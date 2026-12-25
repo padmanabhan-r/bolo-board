@@ -21,7 +21,7 @@
 
 ## Log
 
-### 2026-12-25 - e526d60
+### 2026-12-25 - a6743a6
 Set up the page and its server. The page lists English and the ten Indian languages the tutor will speak
 (`shared/languages.ts`, `web/main.tsx`). The server answers a health check and will hold the Sarvam key, so the browser
 never sees it (`worker/index.ts`).
@@ -30,7 +30,7 @@ never sees it (`worker/index.ts`).
 - **Tests:** `npm test` ran, 3 passed. `npm run build` passed. `npm run check-key` passed with a live Sarvam key.
 - **Next:** One voice session that draws one diagram on the page.
 
-### 2026-12-25 - b5fd867
+### 2026-12-25 - 4437466
 The lesson works. The learner speaks, the server writes it down, finds the matching facts among 566 written answers, and the tutor
 answers aloud sentence by sentence while a drawing is made. Sessions, minutes, uploaded files, interview questions and marks are all
 kept (`worker/`, `migrations/0001_start.sql`).
@@ -42,7 +42,7 @@ kept (`worker/`, `migrations/0001_start.sql`).
   and the drawing can be kept in step.
 - **Tests:** `npm test` ran, 77 passed.
 
-### 2026-12-25 - 1d4940d
+### 2026-12-25 - a20569d
 The page: a white board beside a conversation in speech balloons. It draws sketches, sequence and state diagrams, mind maps, data
 models, charts and formulas. While the tutor talks, the part being named turns red (`shared/follow.ts`). After an English answer, the
 parts that were never mentioned fade (`web/BoardPanel.tsx`).
@@ -53,7 +53,7 @@ parts that were never mentioned fade (`web/BoardPanel.tsx`).
   for a correction if nothing would be drawn (`worker/plot.ts`).
 - **Tests:** `npm test` ran, 90 passed.
 
-### 2026-12-25 - a19db04, 6c01706
+### 2026-12-25 - b7e7c7e, ed3e956
 First deployment, on Cloudflare. The first live lesson took 6.6 seconds to start speaking, against 1.7 on a laptop.
 
 - **Cause and fix:** The server was running in Europe, the database in Hong Kong and Sarvam in India. The server is now placed in
@@ -64,7 +64,7 @@ First deployment, on Cloudflare. The first live lesson took 6.6 seconds to start
 - **Fixed:** The server did 1,155 ms of computing in a cold lesson. It now does 113 ms.
 - **Tests:** `npm test` ran, 97 passed.
 
-### 2026-12-25 - e71acfa, 5dde60d, 42c8427, 59cbc46
+### 2026-12-25 - 947abc4, 265cb14, 6d4ff4e, c7650f5
 A visitor can now play a sample lesson in any of the eleven languages without signing in. It starts speaking 7 seconds after the page
 is opened. Blocked microphone, no connection, silence, a wrong code and used-up minutes each say what happened and what to do.
 
@@ -78,7 +78,7 @@ is opened. Blocked microphone, no connection, silence, a wrong code and used-up 
 - **Tests:** `npm test` ran, 99 passed. `SETUP.md` was followed from a fresh clone: install, build, tests and database all worked.
 - **Next:** Google sign-in, a native speaker's ear on each voice, and the demo video.
 
-### 2026-12-25 - 24b20b2, ac6237e, 26e76ff, 04c1a6b
+### 2026-12-25 - 8e27ec2, 1577544, c96dc98, 8b1a26d
 Drawings are now made the way a comic is. A light pencil sketch comes first, and each part is inked in the sentence that names it,
 with the arrow that leads to it (`shared/follow.ts`, `web/Drawing.tsx`). Outlines have the small slips of a real pen (`web/pen.ts`),
 and drawings grow to fill the board, with larger words wherever they fit (`shared/enlarge.ts`).
