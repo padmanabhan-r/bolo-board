@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="assets/banner.jpg" width="100%" alt="Bolo Board: a Tamil question about RAG, the answer being spoken, and the diagram it draws with one part lit up in red">
+<img src="assets/banner.jpg" width="100%" alt="Bolo Board: a Hindi question about RAG, the answer being spoken, and the diagram half inked and half still in pencil">
 
 # बोलो Board
 
@@ -59,7 +59,7 @@ the button and play it again.
    inked when the tutor gets to it. The part being explained turns red.
 3. **Dig in.** Tap any part of the drawing to ask about it, or interrupt and ask something else.
 
-![A Tamil question about RAG. The spoken sentence is highlighted and one part of the diagram is outlined in red](assets/screens/study.jpg)
+![A Tamil question about retrievers. The spoken sentence is highlighted, the parts named so far are inked and the rest are still in pencil](assets/screens/study.jpg)
 
 4. **Say it in English.** Up to 90 seconds, out loud. You get marks for being correct, complete and clear.
 5. **See the gap.** What you covered gets a tick. What you never mentioned goes back to a dashed sketch, and the board names it. The tutor explains the biggest gap in your own language,
@@ -71,8 +71,8 @@ the button and play it again.
 <th width="30%">On a phone</th>
 </tr>
 <tr>
-<td valign="top"><img src="assets/screens/marks.jpg" width="100%" alt="An English answer marked 7.7 out of 10. Two parts it missed, reranking and citations, are faded on the drawing"></td>
-<td valign="top"><img src="assets/screens/phone.jpg" width="100%" alt="The same session on a phone, with a stronger answer in English under the drawing"></td>
+<td valign="top"><img src="assets/screens/marks.jpg" width="100%" alt="An English answer marked 8.1 out of 10. The parts it covered have ticks, and the two it missed, the tokenizer and the answer, are dashed"></td>
+<td valign="top"><img src="assets/screens/phone.jpg" width="100%" alt="The same session on a phone, with the marks under the drawing"></td>
 </tr>
 </table>
 
