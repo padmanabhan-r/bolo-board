@@ -87,6 +87,8 @@ and drawings grow to fill the board, with larger words wherever they fit (`share
   1440-pixel screen, 99% of the small print in the 148 ready-made drawings is 13 pixels or larger.
 - **Pace:** parts the tutor never names are spread across the answer, so a drawing is about 43% inked by the third of seven sentences.
 - **Fixed:** A chart's slider was drawn below the edge of the board, where nobody could reach it. It now sits under the chart.
+- **Fixed:** Drawings about RAG sometimes carried a side list on retrying failed requests, picked up from the example that shows how a
+  drawing is written. The example is now about a kettle, and none of its words turned up in 11 new drawings (`worker/draw.ts`).
 - **New sample lesson:** a drawing made by hand for it, and a second half where the learner answers in English, is marked and hears what
   they left out (`scripts/sample-board.ts`, `scripts/build-samples.ts`). The marks come from the same marker as a live lesson.
   Recording it in eleven languages cost Rs 16.46.

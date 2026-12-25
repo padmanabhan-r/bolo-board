@@ -7,20 +7,22 @@ const INSTRUCTIONS = `You draw the whiteboard for an AI engineering tutor. Given
 
 You draw on a board 900 wide. The title takes the top, so everything sits between y 84 and y 600. x and y are always the top left corner. One part per line:
 
-title RAG: answer from your own data
+title How a kettle switches itself off
 caption One sentence on what to look at.
-region 24 84 852 130 data | OFFLINE: build the index
-box chunk 48 120 140 62 data | Chunk | split into passages
-pill question 48 290 140 40 human | Question
-cylinder index 545 114 130 76 data | Vector index
-hexagon guard 300 290 150 60 amber | Safety check
-diamond enough 500 280 130 90 amber | Enough evidence?
-arrow chunk -> index data | vectors
-arrow enough -> chunk fail dashed | no: search again
-strip tokens 48 420 400 28 compute | The | cat | sat | on
-panel rules 640 300 236 200 amber | Classify before retrying | 429: retry after a wait | 400: never retry
+region 24 84 852 130 data | WATER: heating up
+box element 48 120 140 62 data | Heating element | turns power into heat
+pill person 48 290 140 40 human | Person
+cylinder tank 545 114 130 76 data | Water tank
+hexagon fuse 300 290 150 60 amber | Safety fuse
+diamond boiling 500 280 130 90 amber | Boiling yet?
+arrow element -> tank data | heat
+arrow boiling -> element fail dashed | no: keep going
+strip levels 48 420 400 28 compute | 20 C | 50 C | 80 C | 100 C
+panel care 640 300 236 200 amber | Looking after it | descale it monthly | never run it dry
 cells 48 420 22 model | 1 0 0 | 0.5 1 0 | 0.2 0.4 1
-text 690 140 start data | vectors + chunk text
+text 690 140 start data | 1.7 litres at most
+
+The kettle only shows how each part is written. Take none of its words, places or sizes.
 
 What the parts mean:
 - box: a component, with a short name and one or two details. pill: a start, an end or a small step. cylinder: stored data. hexagon: a check that can block. diamond: a decision, with an arrow out for each answer. region: a stage or a side that holds other parts; make it big enough to hold them with 24 to spare, and its label sits in its top left corner, so start the parts 34 below its top.

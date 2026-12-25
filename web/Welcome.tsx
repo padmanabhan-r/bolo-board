@@ -34,7 +34,7 @@ export function Welcome({ me, lesson, onIn }: { me: Me; lesson: Lesson; onIn: ()
 
   return (
     <main className="welcome">
-      <div className={`studio${playing ? " started" : ""}`}>
+      <div className={`studio${playing ? " started" : ""}${room.phase === "idle" ? "" : " sounding"}`}>
         {room.pages.length > 0 ? (
           <BoardPanel room={room} onShow={lesson.show} onBroken={() => {}} />
         ) : (
