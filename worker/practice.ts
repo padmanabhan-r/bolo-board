@@ -22,8 +22,8 @@ const SCALES = {
   },
   complete: {
     type: "score",
-    instructions: "How much of what matters in the reference did the learner explain in their own answer?",
-    criteria: ["Almost nothing", "One small part", "About half", "Most of it", "Everything that matters"],
+    instructions: "Did the learner answer the interview question fully for a 90-second spoken answer? The reference is longer than anyone would say, so look for its main idea and main steps, not its details.",
+    criteria: ["Says almost nothing about it", "Touches one main point", "Explains the main idea but skips several main steps", "Explains the main idea and most main steps", "Explains the main idea, the main steps and a trade-off or example"],
   },
   clear: {
     type: "score",
@@ -70,7 +70,7 @@ export async function mark({ learner, clips, topic, board, explanation }: Practi
           {
             role: "system",
             content:
-              "Rewrite the learner's interview answer as the strong version they could say next time. Keep their order and their good phrases, correct what is wrong, and add what is missing from the reference. Plain spoken English, first sentence answers the question, 80 to 110 words, short sentences. No lists, symbols, headings or quotation marks. Reply with the answer only.",
+              "Rewrite the learner's interview answer as the strong version they could say next time. Keep their order and their good phrases, correct what is wrong, and add what is missing from the reference. Plain spoken English. The first sentence answers the question. Five or six short sentences, at most 95 words in all. No lists, symbols, headings or quotation marks. Reply with the answer only.",
           },
           { role: "user", content: about },
         ],

@@ -96,7 +96,9 @@ export function readSketch(text: string): { drawing: Drawing | null; problems: s
 
   const height = Math.round(Math.max(...items.map((i) => boxOf(i).y + boxOf(i).h)) + 26);
   const blocks = items.filter((i) => i.kind !== "region").map(boxOf);
-  const { arrows, mess } = route(named, links.filter((l) => !lost.includes(l) && l.from !== l.to), blocks);
+  // Arrow labels keep clear of the shapes, and of the names the regions wear in their corners.
+  const names = items.filter((i) => i.kind === "region").map((r) => ({ x: r.x + 12, y: r.y + 8, w: widthOf(r.label, 12.5, true) + 8, h: 20 }));
+  const { arrows, mess } = route(named, links.filter((l) => !lost.includes(l) && l.from !== l.to), blocks, names);
   // Regions go behind everything; arrows come before words so that no label is crossed out.
   const rank = (i: Item) => (i.kind === "region" ? 0 : i.kind === "arrow" ? 2 : i.kind === "text" ? 3 : 1);
   return { drawing: { title, caption, width: CANVAS, height, items: inOrder([...items, ...arrows], rank) }, problems, mess: mess + lost.length * 4 };
@@ -277,11 +279,12 @@ const port = (s: Box, side: Side, shift = 0): Point =>
   side === "left" ? [s.x, s.y + s.h / 2 + shift] : side === "right" ? [s.x + s.w, s.y + s.h / 2 + shift] : side === "top" ? [s.x + s.w / 2 + shift, s.y] : [s.x + s.w / 2 + shift, s.y + s.h];
 
 /** Finds a path for every arrow that goes round the other shapes, with as few bends as it can. */
-function route(named: Named[], links: Link[], blocks: Box[]): { arrows: Arrow[]; mess: number } {
+function route(named: Named[], links: Link[], blocks: Box[], names: Box[]): { arrows: Arrow[]; mess: number } {
   const byId = new Map(named.map((s) => [s.id, s]));
   const others = (a: Named, b: Named) => blocks.filter((o) => ![a, b].some((s) => o.x === s.x && o.y === s.y));
   const busy = new Map<string, number>();
   const taken: Point[][] = [];
+  const labels = [...blocks, ...names];
   let mess = 0;
   const arrows = links.map((link): Arrow => {
     const a = byId.get(link.from)!;
@@ -305,8 +308,12 @@ function route(named: Named[], links: Link[], blocks: Box[]): { arrows: Arrow[];
     for (const end of best!.ends) busy.set(end, (busy.get(end) ?? 0) + 1);
     mess += 3 * crossings(best!.points, inTheWay, 0) + taken.reduce((sum, other) => sum + clashes(best!.points, other), 0) / 2;
     taken.push(best!.points);
-    const { labelAt, labelAnchor, free } = place(best!.points, link.label, blocks);
-    if (link.label && !free) mess += 1;
+    const { labelAt, labelAnchor, free } = place(best!.points, link.label, labels);
+    if (link.label) {
+      if (!free) mess += 1;
+      const w = widthOf(link.label, 11.5, true);
+      labels.push({ x: labelAnchor === "middle" ? labelAt[0] - w / 2 : labelAnchor === "end" ? labelAt[0] - w : labelAt[0], y: labelAt[1] - 7, w, h: 14 });
+    }
     return {
       kind: "arrow",
       points: best!.points,
@@ -358,6 +365,17 @@ function* paths(a: Box, b: Box, out: Side, into: Side, shapes: Box[]): Generator
     const c2: Point = flatOut ? [at, q[1]] : [q[0], at];
     if (at > 6 && at < (flatOut ? CANVAS - 6 : TALLEST + 20) && leaves(c1) && arrives(c2)) yield [p, c1, c2, q];
   }
+  // Something stands right between the two: step out, go round it, and come back in line.
+  const near = p[axis] + 14 * OUT[out][axis];
+  const far = q[axis] + 14 * OUT[into][axis];
+  if (out === into || (far - near) * OUT[out][axis] < 0) return;
+  for (const s of shapes)
+    for (const side of flatOut ? [s.y - 14, s.y + s.h + 14] : [s.x - 14, s.x + s.w + 14]) {
+      if (side < 6 || side > (flatOut ? TALLEST + 20 : CANVAS - 6)) continue;
+      const bend = (along: number, across: number): Point => (flatOut ? [along, across] : [across, along]);
+      const across = flatOut ? 1 : 0;
+      yield [p, bend(near, p[across]), bend(near, side), bend(far, side), bend(far, q[across]), q];
+    }
 }
 
 const segments = (points: Point[]) => points.slice(1).map((end, i): [Point, Point] => [points[i]!, end]);
@@ -389,10 +407,10 @@ function place(points: Point[], label: string, shapes: Box[]): { labelAt: Point;
       const y = (p[1] + q[1]) / 2;
       return p[1] === q[1]
         ? [-10, 13, -26, 29, -40, 43, -54, 57].map((dy) => ({ at: [x, y + dy], anchor: "middle", x: x - w / 2 }))
-        : [
-            { at: [x + 9, y], anchor: "start", x: x + 9 },
-            { at: [x - 9, y], anchor: "end", x: x - 9 - w },
-          ];
+        : [y, y + (q[1] - p[1]) * 0.25, y - (q[1] - p[1]) * 0.25].flatMap((at): { at: Point; anchor: Arrow["labelAnchor"]; x: number }[] => [
+            { at: [x + 9, at], anchor: "start", x: x + 9 },
+            { at: [x - 9, at], anchor: "end", x: x - 9 - w },
+          ]);
     });
   const free = options.find((o) => o.x > 4 && o.x + w < CANVAS - 4 && !shapes.some((s) => o.x < s.x + s.w + 1 && o.x + w > s.x - 1 && o.at[1] - 7 < s.y + s.h && o.at[1] + 7 > s.y));
   const { at, anchor } = free ?? options[0]!;

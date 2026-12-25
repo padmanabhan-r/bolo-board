@@ -1,0 +1,32 @@
+// What the page says when something goes wrong: what happened, and what to do about it.
+import type { Problem } from "./room";
+
+export const PROBLEMS: Record<Problem, string> = {
+  not_signed_in: "You have been signed out. Sign in again to carry on.",
+  minutes_used_up: "Your 30 free minutes are used up. Your sessions and drawings stay here for you to read.",
+  busy: "Too many people are learning right now. Try again in a minute.",
+  no_speech: "I didn't catch that. Tap the button, wait for the red ring, then speak.",
+  too_long: "That was too long. Keep it under the time shown and try again.",
+  bad_request: "That didn't work. Refresh the page and try again.",
+  wrong_code: "That code isn't right. Check it and try again.",
+  too_many_files: "You have reached the limit of 5 files or 40 pages. Remove one to make room.",
+  unreadable: "That file type can't be read. Use a PDF, Word file, photo, .txt or .md.",
+  not_found: "That session is no longer here.",
+  failed: "Something broke on our side. Nothing you said is lost. Try again.",
+  offline: "The connection dropped. Check your internet and try again.",
+  blocked: "Your browser is blocking the microphone. Allow it from the icon beside the address, or type your question.",
+  missing: "No microphone was found. Plug one in, or type your question.",
+};
+export const problemOf = (error: unknown) => PROBLEMS[(error as { code?: Problem }).code ?? "failed"] ?? PROBLEMS.failed;
+
+/** Short enough for a phone's top bar. The page adds "left" where there is room. */
+export const minutesLeft = (seconds: number) => (seconds <= 0 ? "0 min" : seconds < 60 ? "Under 1 min" : `${Math.floor(seconds / 60)} min`);
+
+/** SQLite times are UTC without saying so. */
+export function whenWas(sqlTime: string, now = new Date()): string {
+  const date = new Date(`${sqlTime.replace(" ", "T")}Z`);
+  const days = Math.round((new Date(now).setHours(0, 0, 0, 0) - new Date(date).setHours(0, 0, 0, 0)) / 86_400_000);
+  if (days <= 0) return `Today, ${date.toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" })}`;
+  if (days === 1) return "Yesterday";
+  return date.toLocaleDateString("en-IN", { day: "numeric", month: "short", ...(date.getFullYear() === now.getFullYear() ? {} : { year: "numeric" }) });
+}

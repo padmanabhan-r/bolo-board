@@ -1,0 +1,197 @@
+// What a visitor sees before signing in: a real drawing on the board, a lesson they can play, and the way in.
+import { useEffect, useState, useSyncExternalStore } from "react";
+import type { Drawing as DrawingData } from "../shared/drawing";
+import { LANGUAGES, languageFor, type LanguageCode } from "../shared/languages";
+import type { LessonEvent, Me } from "../shared/lesson";
+import { api } from "./api";
+import { BoardPanel } from "./BoardPanel";
+import { Drawing } from "./Drawing";
+import { Icon } from "./Icons";
+import { Link } from "./router";
+import type { Lesson } from "./room";
+import { Conversation } from "./Talk";
+import { problemOf } from "./words";
+import poster from "./poster.json";
+
+interface Sample {
+  events: LessonEvent[];
+}
+
+export function Welcome({ me, lesson, onIn }: { me: Me; lesson: Lesson; onIn: () => void }) {
+  const room = useSyncExternalStore(lesson.subscribe, lesson.read);
+  const [code, setCode] = useState<LanguageCode>("hi-IN");
+  const [problem, setProblem] = useState(new URLSearchParams(location.search).get("signin") === "failed" ? "Google sign-in didn't finish. Try again." : "");
+  const playing = room.steps.length > 0;
+  useEffect(() => lesson.stop, [lesson]);
+
+  const play = async () => {
+    setProblem("");
+    try {
+      const res = await fetch(`/samples/${code}/lesson.json`);
+      if (!res.ok || !res.headers.get("content-type")?.includes("json")) throw new Error("missing");
+      const { events } = (await res.json()) as Sample;
+      await lesson.play(events, async (i) => (await fetch(`/samples/${code}/${i}.mp3`)).arrayBuffer());
+    } catch {
+      setProblem("The sample didn't load. Check your connection and try again.");
+    }
+  };
+
+  return (
+    <main className="welcome">
+      <div className={`studio${playing ? " started" : ""}`}>
+        {room.pages.length > 0 ? (
+          <BoardPanel pages={room.pages} shown={room.shown} live={room.live} onShow={lesson.show} onBroken={() => {}} />
+        ) : (
+          <section className="panel board" aria-label="Board">
+            <header>
+              <h2>{(poster as unknown as DrawingData).title}</h2>
+            </header>
+            <div className="canvas">
+              <Drawing drawing={poster as unknown as DrawingData} inking />
+            </div>
+            <footer>
+              <p className="caption">{poster.caption}</p>
+            </footer>
+          </section>
+        )}
+        <aside>
+          {playing ? (
+            <Conversation room={room} language={code} />
+          ) : (
+            <div className="pitch">
+              <h1>Ask in your language. Watch it get drawn. Say it in English.</h1>
+              <p>A voice tutor for AI engineering interviews. It explains out loud in eleven languages, draws every answer as it talks, then listens while you practise yours.</p>
+            </div>
+          )}
+          <div className="dock">
+            <div className="row">
+              <label className="select">
+                <span className="hidden">Language of the sample</span>
+                <select
+                  value={code}
+                  onChange={(e) => {
+                    lesson.begin("study");
+                    setCode(e.target.value as LanguageCode);
+                  }}
+                >
+                  {LANGUAGES.map((l) => (
+                    <option key={l.code} value={l.code} lang={l.code}>
+                      {l.nativeName}
+                    </option>
+                  ))}
+                </select>
+                <Icon name="down" size={18} />
+              </label>
+              {room.phase === "idle" ? (
+                <button className="plain" onClick={() => void play()}>
+                  <Icon name="play" size={18} /> {playing ? "Play it again" : "Hear a sample lesson"}
+                </button>
+              ) : (
+                <button className="plain" onClick={lesson.stop}>
+                  <Icon name="stop" size={18} /> Stop
+                </button>
+              )}
+            </div>
+            <SignIn me={me} onIn={onIn} />
+            {problem && (
+              <p className="problem" role="alert">
+                {problem}
+              </p>
+            )}
+          </div>
+        </aside>
+      </div>
+      <Strip language={languageFor(code)!.name} />
+      <footer className="foot">
+        <span>Free until launch, 30 minutes for each person.</span>
+        <Link href="/privacy">Privacy</Link>
+      </footer>
+    </main>
+  );
+}
+
+function SignIn({ me, onIn }: { me: Me; onIn: () => void }) {
+  const [asking, setAsking] = useState(!me.google);
+  const [code, setCode] = useState("");
+  const [problem, setProblem] = useState("");
+  const [busy, setBusy] = useState(false);
+  return (
+    <>
+      {me.google && (
+        <a className="go" href="/api/auth/google">
+          <Google /> Continue with Google
+        </a>
+      )}
+      {me.invite &&
+        (asking ? (
+          <form
+            className="typed"
+            onSubmit={async (e) => {
+              e.preventDefault();
+              setBusy(true);
+              setProblem("");
+              try {
+                await api.invite(code);
+                onIn();
+              } catch (error) {
+                setProblem(problemOf(error));
+              }
+              setBusy(false);
+            }}
+          >
+            <input value={code} onChange={(e) => setCode(e.target.value)} placeholder="Invite code" aria-label="Invite code" autoComplete="off" autoCapitalize="none" spellCheck={false} />
+            <button className="go short" disabled={busy || !code.trim()}>
+              {busy ? "Checking…" : "Start learning"}
+            </button>
+          </form>
+        ) : (
+          <button className="link" onClick={() => setAsking(true)}>
+            I have an invite code
+          </button>
+        ))}
+      {problem && (
+        <p className="problem" role="alert">
+          {problem}
+        </p>
+      )}
+    </>
+  );
+}
+
+const Google = () => (
+  <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+    <circle cx="12" cy="12" r="12" fill="#fff" />
+    <path fill="#4285F4" d="M18.6 12.2c0-.5 0-.9-.1-1.3H12v2.5h3.7a3.2 3.2 0 0 1-1.4 2.1v1.7h2.2c1.300-1.200 2.100-3 2.100-5Z" />
+    <path fill="#34A853" d="M12 19c1.900 0 3.500-.6 4.600-1.700l-2.200-1.700c-.6.4-1.400.7-2.400.7a4.200 4.200 0 0 1-3.900-2.900H5.800v1.800A7 7 0 0 0 12 19Z" />
+    <path fill="#FBBC05" d="M8.100 13.400a4.200 4.200 0 0 1 0-2.700V8.900H5.800a7 7 0 0 0 0 6.300l2.300-1.800Z" />
+    <path fill="#EA4335" d="M12 7.800c1 0 2 .4 2.700 1.100l2-2A7 7 0 0 0 5.800 8.900l2.300 1.800A4.200 4.200 0 0 1 12 7.800Z" />
+  </svg>
+);
+
+/** Three panels of a strip, each a real moment from the app. */
+function Strip({ language }: { language: string }) {
+  return (
+    <section className="strip" aria-label="What you can do here">
+      <article className="study">
+        <h2>Study it</h2>
+        <p>Stuck on attention at eleven at night? Ask the way you'd ask a friend, in {language === "English" ? "Hindi, Tamil or any of eleven languages" : `${language} or any of ten others`}. The technical words stay in English, so you learn the ones the interviewer will use.</p>
+        <p className="scripts" aria-hidden="true">
+          {LANGUAGES.map((l) => (
+            <span key={l.code} lang={l.code}>
+              {l.nativeName}
+            </span>
+          ))}
+        </p>
+      </article>
+      <article className="face">
+        <h2>Face it</h2>
+        <p>Upload your resume and get asked about your own project, the one you know best and explain worst.</p>
+        <p className="balloon tutor">You used a vector database there. Why not plain keyword search?</p>
+      </article>
+      <article className="fix">
+        <h2>Fix it</h2>
+        <p>Answer out loud in English. See your marks, the parts you left out on the drawing, and a stronger version in your own words.</p>
+      </article>
+    </section>
+  );
+}

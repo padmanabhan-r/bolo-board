@@ -40,13 +40,19 @@ test("a sequence diagram is split into title, caption and source", async () => {
   });
 });
 
+test("a mistake in the source is sent back once, with what is wrong", async () => {
+  const { fake, calls } = sarvam({ drawings: ["A\nB\nsequenceDiagram\n  App->>: question", "A\nB\nsequenceDiagram\n  App->>LLM: question"] });
+  expect(await mermaid("sequence", subject, { key: "k", fetch: fake })).toMatchObject({ code: "sequenceDiagram\n  App->>LLM: question" });
+  expect(calls[1]!.body.messages.at(-1).content).toContain("line 2");
+});
+
 test.each(["Sorry, no.", "A\nB\nflowchart LR\n  a-->b\n  click a \"https://evil.test\"", "A\nB\nsequenceDiagram\n  %%{init: {}}%%"])("Mermaid we would not run is dropped: %s", async (reply) => {
   const { fake } = sarvam({ drawings: [reply] });
   expect(await mermaid("sequence", subject, { key: "k", fetch: fake })).toBeNull();
 });
 
 test("a chart comes back ready to plot", async () => {
-  const spec = { data: { values: [{ x: 1, y: 2 }] }, mark: "line", encoding: {} };
+  const spec = { data: { values: [{ x: 1, y: 2 }] }, mark: "point", encoding: { x: { field: "x", type: "quantitative" }, y: { field: "y", type: "quantitative" } } };
   const { fake } = sarvam({ drawings: [`\`\`\`json\n${JSON.stringify({ title: "Loss", caption: "Illustrative numbers.", spec })}\n\`\`\``] });
   expect(await chart(subject, { key: "k", fetch: fake })).toEqual({ kind: "chart", title: "Loss", caption: "Illustrative numbers.", spec });
 });

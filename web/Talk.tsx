@@ -1,0 +1,207 @@
+// What was said, in balloons, and the button to talk.
+import { useEffect, useRef, useState } from "react";
+import { MAX_CLIP_SECONDS, MAX_PRACTICE_SECONDS, type Marks } from "../shared/lesson";
+import { Icon } from "./Icons";
+import type { Lesson, Room, Step } from "./room";
+import { PROBLEMS } from "./words";
+
+export function Conversation({ room, language }: { room: Room; language: string }) {
+  const box = useRef<HTMLDivElement>(null);
+  const last = room.steps.at(-1);
+  const speaking = room.sentence !== null;
+  // Follows the sentence being spoken. Between sentences it keeps the newest thing in view.
+  useEffect(() => {
+    const view = box.current;
+    if (!view) return;
+    const now = view.querySelector<HTMLElement>(".now");
+    if (now) {
+      const from = now.getBoundingClientRect();
+      const to = view.getBoundingClientRect();
+      view.scrollBy({ top: from.top + from.height / 2 - (to.top + to.height * 0.45), behavior: "smooth" });
+    } else if (!speaking) view.scrollTo({ top: view.scrollHeight, behavior: "smooth" });
+  }, [room.sentence, speaking, room.steps.length, last?.heard, last?.marks, last?.problem]);
+  return (
+    <div className="talk" role="log" aria-label="Conversation" ref={box}>
+      {room.steps.map((step, i) => (
+        <Exchange key={step.key} step={step} language={language} speaking={i === room.steps.length - 1 ? room.sentence : null} busy={i === room.steps.length - 1 && room.phase === "thinking"} />
+      ))}
+    </div>
+  );
+}
+
+function Exchange({ step, language, speaking, busy }: { step: Step; language: string; speaking: number | null; busy: boolean }) {
+  const { kind, heard, said, marks, sources, stronger, problem } = step;
+  return (
+    <>
+      {kind !== "question" && (heard || busy) && (
+        <p className={`balloon you${heard ? "" : " faint"}`} lang={kind === "practice" ? "en-IN" : language}>
+          {heard || "Listening back…"}
+        </p>
+      )}
+      {marks && <Result marks={marks} />}
+      {said.length > 0 && kind !== "question" && (
+        <div className="balloon tutor" lang={language}>
+          <p>
+            {said.map((sentence, i) => (
+              <span key={i} className={speaking === i ? "now" : undefined}>
+                {sentence}{" "}
+              </span>
+            ))}
+          </p>
+          {sources.length > 0 && (
+            <p className="sources">
+              <Icon name="file" size={16} /> From {sources.join(", ")}
+            </p>
+          )}
+        </div>
+      )}
+      {busy && heard && !said.length && !marks && <Thinking label={kind === "practice" ? "Marking your answer" : "Thinking"} />}
+      {kind === "question" && busy && !said.length && <Thinking label="Choosing a question" />}
+      {stronger && (
+        <details className="stronger" open>
+          <summary>
+            A stronger answer <Icon name="down" size={18} />
+          </summary>
+          <p lang="en-IN">{stronger}</p>
+        </details>
+      )}
+      {problem && (
+        <p className="problem" role="alert">
+          {PROBLEMS[problem]}
+        </p>
+      )}
+    </>
+  );
+}
+
+const Thinking = ({ label }: { label: string }) => (
+  <p className="balloon tutor thinking" role="status" aria-label={label}>
+    <i />
+    <i />
+    <i />
+  </p>
+);
+
+/** Whole marks lose the ".0". */
+const mark = (n: number) => String(Math.round(n * 10) / 10);
+function Result({ marks }: { marks: Marks }) {
+  const rows = [
+    ["Correct", marks.correct],
+    ["Complete", marks.complete],
+    ["Clear", marks.clear],
+  ] as const;
+  return (
+    <section className="result" aria-label={`${mark(marks.total)} out of 10`}>
+      <p className="total">
+        <strong>{mark(marks.total)}</strong> out of 10
+      </p>
+      <dl>
+        {rows.map(([name, value]) => (
+          <div key={name}>
+            <dt>{name}</dt>
+            <dd>
+              <span className="meter">
+                <span style={{ width: `${value * 10}%` }} />
+              </span>
+              {mark(value)}
+            </dd>
+          </div>
+        ))}
+      </dl>
+    </section>
+  );
+}
+
+const clock = (seconds: number) => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, "0")}`;
+
+export function Dock({ lesson, room, minutes, open }: { lesson: Lesson; room: Room; minutes: number; open: boolean }) {
+  const [typing, setTyping] = useState(false);
+  const [text, setText] = useState("");
+  const button = useRef<HTMLButtonElement>(null);
+  const time = useRef<HTMLSpanElement>(null);
+  const page = room.pages.at(-1);
+  const problem = room.steps.at(-1)?.problem;
+  const micProblem = problem === "blocked" || problem === "missing";
+  useEffect(() => {
+    if (micProblem) setTyping(true);
+  }, [micProblem]);
+  useEffect(() => {
+    lesson.onLevel = (level, seconds) => {
+      button.current?.style.setProperty("--level", level.toFixed(3));
+      if (time.current) time.current.textContent = clock(seconds);
+    };
+    return () => void (lesson.onLevel = () => {});
+  }, [lesson]);
+
+  if (minutes <= 0) return <p className="closed">Your 30 free minutes are used up. Everything you made is still here: open past sessions, drawings and marks any time.</p>;
+  if (!open) return <p className="closed">Lessons are paused because today's shared credit ran out. Your past sessions still open, and new lessons return soon.</p>;
+
+  const { phase, hearing, mode } = room;
+  const listening = phase === "listening";
+  // An interview question waits for its answer. Everything else starts with a question.
+  const toAnswer = mode === "interview" && page?.state === "hidden";
+  const answered = mode === "interview" && page && !toAnswer;
+  const main = listening
+    ? { label: "Tap when you're done", run: () => void lesson.talk(hearing ?? "ask") }
+    : phase === "thinking"
+      ? { label: "Stop", run: lesson.stop }
+      : toAnswer
+        ? { label: phase === "speaking" ? "Answer now" : "Answer out loud", run: () => void lesson.talk("practice") }
+        : answered
+          ? { label: "Next question", run: () => lesson.question("any") }
+          : { label: phase === "speaking" ? "Interrupt and ask" : page ? "Ask your next question" : "Tap and ask", run: () => void lesson.talk("ask") };
+  const idle = phase === "idle" || phase === "speaking";
+
+  return (
+    <div className="dock">
+      {idle && page && !toAnswer && page.state !== "waiting" && (
+        <div className="row">
+          <button className={`plain${room.invited ? " invited" : ""}`} onClick={() => void lesson.talk("practice")}>
+            <Icon name="mic" size={18} /> {page.marks ? "Try it again" : "Now say it in English"}
+          </button>
+          {mode === "interview" && (
+            <button className="plain" onClick={() => void lesson.ask(`Explain this to me: ${page.topic.question}`)}>
+              Explain it to me
+            </button>
+          )}
+        </div>
+      )}
+      {typing && !toAnswer && !listening ? (
+        <form
+          className="typed"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (!text.trim()) return;
+            void lesson.ask(text.trim());
+            setText("");
+          }}
+        >
+          <input value={text} onChange={(e) => setText(e.target.value)} maxLength={400} placeholder="Type your question" aria-label="Type your question" autoFocus />
+          <button className="round go" disabled={!text.trim()} aria-label="Ask">
+            <Icon name="send" />
+          </button>
+          <button type="button" className="round" onClick={() => setTyping(false)} aria-label="Use the microphone instead">
+            <Icon name="mic" />
+          </button>
+        </form>
+      ) : (
+        <div className="row main">
+          <button ref={button} className={`go ${phase}`} onClick={main.run}>
+            <Icon name={listening || phase === "thinking" ? "stop" : answered ? "next" : "mic"} />
+            <span>{main.label}</span>
+            {listening && (
+              <span className="time">
+                <span ref={time}>0:00</span> / {clock(hearing === "practice" ? MAX_PRACTICE_SECONDS : MAX_CLIP_SECONDS)}
+              </span>
+            )}
+          </button>
+          {!listening && !toAnswer && phase !== "thinking" && (
+            <button className="round big" onClick={() => setTyping(true)} aria-label="Type instead">
+              <Icon name="type" />
+            </button>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}

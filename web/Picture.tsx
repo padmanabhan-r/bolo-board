@@ -1,0 +1,157 @@
+// Pictures that need a library of their own: Mermaid diagrams, charts and formulas. Each library loads on first use.
+import { useEffect, useRef, useState } from "react";
+import type { Board } from "../shared/lesson";
+
+const FONT = '"Anek Latin Variable", sans-serif';
+const INK = "#1b1f4b";
+let count = 0;
+
+/** Draws Mermaid source. Asks for something else when the source does not work. */
+export function Mermaid({ code, title, onBroken }: { code: string; title: string; onBroken: () => void }) {
+  const [svg, setSvg] = useState("");
+  const broken = useRef(onBroken);
+  broken.current = onBroken;
+  useEffect(() => {
+    let gone = false;
+    void (async () => {
+      const { default: mermaid } = await import("mermaid");
+      mermaid.initialize({
+        startOnLoad: false,
+        securityLevel: "strict",
+        theme: "base",
+        fontFamily: FONT,
+        flowchart: { curve: "basis" },
+        sequence: { mirrorActors: false, actorFontFamily: FONT, noteFontFamily: FONT, messageFontFamily: FONT },
+        themeVariables: {
+          fontSize: "15px",
+          background: "#ffffff",
+          textColor: INK,
+          lineColor: "#4a5078",
+          primaryColor: "#E7F0FF",
+          primaryBorderColor: "#2F6FE4",
+          primaryTextColor: "#1B418C",
+          secondaryColor: "#FFF4D6",
+          secondaryBorderColor: "#C98A06",
+          secondaryTextColor: "#7A5300",
+          tertiaryColor: "#E3F6F2",
+          tertiaryBorderColor: "#0E8C7E",
+          tertiaryTextColor: "#0A5A51",
+          actorBkg: "#E7F0FF",
+          actorBorder: "#2F6FE4",
+          actorTextColor: "#1B418C",
+          signalColor: INK,
+          signalTextColor: INK,
+          noteBkgColor: "#FFF4D6",
+          noteBorderColor: "#C98A06",
+          noteTextColor: "#7A5300",
+          labelBoxBkgColor: "#E3F6F2",
+          labelBoxBorderColor: "#0E8C7E",
+          labelTextColor: "#0A5A51",
+          loopTextColor: "#0A5A51",
+          activationBkgColor: "#F1ECFF",
+          activationBorderColor: "#6D4AE0",
+          ...Object.fromEntries(["#6D4AE0", "#2F6FE4", "#0E8C7E", "#A56D00", "#3E8E2F", "#D0443A", "#B8357A", "#667085"].flatMap((c, i) => [[`cScale${i}`, c], [`cScaleLabel${i}`, "#ffffff"], [`cScalePeer${i}`, c]])),
+        },
+      });
+      await document.fonts.load(`15px ${FONT}`);
+      const { svg: drawn } = await mermaid.render(`mermaid-${++count}`, code);
+      if (!gone) setSvg(drawn);
+    })().catch(() => {
+      if (!gone) broken.current();
+    });
+    return () => void (gone = true);
+  }, [code]);
+  return svg ? <div className="mermaid" role="img" aria-label={title} dangerouslySetInnerHTML={{ __html: svg }} /> : <Sketching />;
+}
+
+/** Plots a chart, with its slider when it has one. */
+export function Chart({ spec, title, onBroken }: { spec: Record<string, unknown>; title: string; onBroken: () => void }) {
+  const box = useRef<HTMLDivElement>(null);
+  const [ready, setReady] = useState(false);
+  const broken = useRef(onBroken);
+  broken.current = onBroken;
+  useEffect(() => {
+    let gone = false;
+    let close = () => {};
+    void (async () => {
+      const [{ default: embed }, { expressionInterpreter }, { loader }] = await Promise.all([import("vega-embed"), import("vega-interpreter"), import("vega")]);
+      if (gone || !box.current) return;
+      // A chart carries its own numbers, so it never needs to load anything.
+      const shut = loader();
+      shut.load = () => Promise.reject(new Error("Charts cannot load files."));
+      const whole = "hconcat" in spec || "vconcat" in spec || "facet" in spec;
+      const result = await embed(box.current, { ...(whole ? {} : { width: "container", height: "container" }), autosize: { type: "fit", contains: "padding" }, ...spec } as never, {
+        actions: false,
+        renderer: "svg",
+        ast: true,
+        expr: expressionInterpreter,
+        loader: shut,
+        tooltip: { theme: "bolo" },
+        config: {
+          background: "transparent",
+          font: FONT,
+          view: { stroke: null },
+          axis: { labelOverlap: true, labelSeparation: 10, labelFontSize: 14, titleFontSize: 15, titleFontWeight: 600, labelColor: "#4a5078", titleColor: INK, gridColor: "#e6e8f0", domainColor: "#9aa0bd", tickColor: "#9aa0bd", titlePadding: 10 },
+          axisX: { labelAngle: 0 },
+          legend: { labelFontSize: 14, titleFontSize: 14, labelColor: INK, titleColor: INK, symbolStrokeWidth: 3 },
+          line: { strokeWidth: 3, color: "#2F6FE4" },
+          area: { color: "#2F6FE4", fillOpacity: 0.25 },
+          bar: { color: "#2F6FE4", cornerRadiusEnd: 4 },
+          point: { size: 90, color: "#2F6FE4", filled: true },
+          text: { fontSize: 14, color: INK },
+          range: { category: ["#2F6FE4", "#D9331F", "#0E8C7E", "#B27600", "#6D4AE0"] },
+        },
+      });
+      close = () => result.finalize();
+      if (gone) return close();
+      setReady(true);
+    })().catch(() => {
+      if (!gone) broken.current();
+    });
+    return () => {
+      gone = true;
+      close();
+    };
+  }, [spec]);
+  return (
+    <>
+      {!ready && <Sketching />}
+      <div className={ready ? "chart" : "chart loading"} ref={box} role="img" aria-label={title} />
+    </>
+  );
+}
+
+export function Formula({ tex }: { tex: string }) {
+  const [html, setHtml] = useState("");
+  useEffect(() => {
+    let gone = false;
+    void Promise.all([import("katex"), import("katex/dist/katex.min.css")]).then(([{ default: katex }]) => {
+      if (!gone) setHtml(katex.renderToString(tex, { displayMode: true, throwOnError: false, output: "htmlAndMathml" }));
+    });
+    return () => void (gone = true);
+  }, [tex]);
+  return <div className="formula" dangerouslySetInnerHTML={{ __html: html }} />;
+}
+
+/** Stands in for a picture that is on its way: faint pencil lines being laid out. */
+export function Sketching() {
+  return (
+    <div className="sketching" role="status">
+      <svg viewBox="0 0 900 460" aria-hidden="true">
+        <rect x="40" y="60" width="190" height="90" rx="14" />
+        <path d="M230 105h110" />
+        <rect x="340" y="60" width="210" height="90" rx="14" />
+        <path d="M550 105h110" />
+        <rect x="660" y="60" width="190" height="90" rx="45" />
+        <path d="M445 150v110" />
+        <rect x="300" y="260" width="290" height="120" rx="14" />
+        <path d="M755 150v170H590" />
+      </svg>
+      <p>Drawing it for you…</p>
+    </div>
+  );
+}
+
+export function Picture({ board, onBroken }: { board: Exclude<Board, { kind: "sketch" }>; onBroken: () => void }) {
+  return board.kind === "mermaid" ? <Mermaid code={board.code} title={board.title} onBroken={onBroken} /> : <Chart spec={board.spec} title={board.title} onBroken={onBroken} />;
+}

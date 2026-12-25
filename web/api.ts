@@ -1,0 +1,58 @@
+// Talking to our own server.
+import type { Board, ErrorCode, Exchange, LessonEvent, Me, Mode, Progress, SessionSummary, StoredFile } from "../shared/lesson";
+
+export class ApiError extends Error {
+  constructor(readonly code: ErrorCode | "offline") {
+    super(code);
+  }
+}
+
+async function call(path: string, init?: RequestInit): Promise<Response> {
+  const res = await fetch(path, init).catch((error: unknown) => {
+    if (error instanceof DOMException && error.name === "AbortError") throw error;
+    throw new ApiError("offline");
+  });
+  if (res.ok) return res;
+  const body = (await res.json().catch(() => null)) as { error?: ErrorCode } | null;
+  throw new ApiError(body?.error ?? "failed");
+}
+const get = async <T>(path: string) => (await (await call(path)).json()) as T;
+const send = async <T>(method: string, path: string, body?: unknown) => (await (await call(path, { method, ...(body ? { body: body instanceof FormData ? body : JSON.stringify(body) } : {}) })).json()) as T;
+
+export const api = {
+  me: () => get<Me>("/api/me"),
+  setUp: (details: { language: string; goal: string; agreed: boolean }) => send<Me>("PUT", "/api/me", details),
+  invite: (code: string) => send("POST", "/api/invite", { code }),
+  signOut: () => send("POST", "/api/sign-out"),
+  deleteAccount: () => send("DELETE", "/api/me"),
+  sessions: () => get<SessionSummary[]>("/api/sessions"),
+  session: (id: string) => get<{ session: { id: string; mode: Mode; language: string; title: string }; exchanges: Exchange[] }>(`/api/sessions/${id}`),
+  deleteSession: (id: string) => send("DELETE", `/api/sessions/${id}`),
+  progress: () => get<Progress>("/api/progress"),
+  files: () => get<StoredFile[]>("/api/files"),
+  deleteFile: (id: string) => send("DELETE", `/api/files/${id}`),
+  redraw: (session: string) => send<{ board: Board | null }>("POST", "/api/redraw", { session }),
+  upload: (file: File, kind: StoredFile["kind"]) => {
+    const form = new FormData();
+    form.append("kind", kind);
+    form.append("file", file);
+    return send<StoredFile[]>("POST", "/api/files", form);
+  },
+};
+
+/** Sends one part of a lesson and hands over each event as it arrives. */
+export async function streamLesson(path: "/api/turn" | "/api/practice" | "/api/question", form: FormData, signal: AbortSignal, onEvent: (event: LessonEvent) => void): Promise<void> {
+  const res = await call(path, { method: "POST", body: form, signal });
+  const reader = res.body!.pipeThrough(new TextDecoderStream()).getReader();
+  let waiting = "";
+  for (;;) {
+    const { done, value } = await reader.read().catch((error: unknown) => {
+      if (error instanceof DOMException && error.name === "AbortError") throw error;
+      throw new ApiError("offline");
+    });
+    if (done) return;
+    const lines = (waiting + value).split("\n");
+    waiting = lines.pop()!;
+    for (const line of lines) if (line) onEvent(JSON.parse(line) as LessonEvent);
+  }
+}

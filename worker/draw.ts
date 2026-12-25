@@ -98,7 +98,7 @@ export async function sketch(subject: Subject, options: DrawOptions): Promise<Dr
 /** Pictures with a layout of their own, written as Mermaid. */
 export type MermaidKind = "sequence" | "states" | "overview" | "named";
 const MERMAID: Record<MermaidKind, string> = {
-  sequence: "a sequenceDiagram. Three to five participants with short names, six to twelve messages, and alt, loop or Note blocks where the behaviour really branches or repeats.",
+  sequence: "a sequenceDiagram. Three to five participants with short names, five to nine messages, and at most two alt, loop or Note blocks, where the behaviour really branches or repeats.",
   states: "a stateDiagram-v2. Five to ten states with readable names (state \"Waiting for tool\" as Waiting), a label on every transition, and the failure path.",
   overview: "a mindmap. One root, three to six branches, two to four leaves on each. Leaves are specific: names, numbers or trade-offs, not categories.",
   named: "the kind of diagram the learner asked for by name: classDiagram, erDiagram, timeline, gantt, quadrantChart, sequenceDiagram, stateDiagram-v2, mindmap or flowchart TB with subgraphs.",
@@ -106,49 +106,63 @@ const MERMAID: Record<MermaidKind, string> = {
 const STARTS = /^(sequenceDiagram|stateDiagram-v2|mindmap|classDiagram|erDiagram|timeline|gantt|quadrantChart|flowchart (TB|LR))\b/;
 
 export async function mermaid(kind: MermaidKind, subject: Subject, options: DrawOptions): Promise<Extract<Board, { kind: "mermaid" }> | null> {
-  const reply = await ask(
-    [
-      {
-        role: "system",
-        content: `You draw for an AI engineering tutor. Draw the answer as ${MERMAID[kind]}\n\nReply with the title on the first line, one sentence on how to read it on the second, then the Mermaid source from the third line on. Plain text, no code fence. Labels are in English and a few words long, with no semicolons, quotes or brackets inside them. No styling, colours, classDef, links or init lines. Draw how the thing really works, with the real names of its parts, and leave out what you are not sure of.`,
-      },
-      { role: "user", content: about(subject) },
-    ],
-    0.3,
-    options,
+  const messages: Message[] = [
+    {
+      role: "system",
+      content: `You draw for an AI engineering tutor. Draw the answer as ${MERMAID[kind]}\n\nReply with the title on the first line, one sentence on how to read it on the second, then the Mermaid source from the third line on. Plain text, no code fence. Labels are in English and a few words long, with no semicolons, quotes or brackets inside them. No styling, colours, classDef, links or init lines. Draw how the thing really works, with the real names of its parts, and leave out what you are not sure of.`,
+    },
+    { role: "user", content: about(subject) },
+  ];
+  for (let attempt = 1; attempt <= 2; attempt++) {
+    const reply = await ask(messages, 0.3, options);
+    const [title = "", caption = "", ...rest] = reply.replace(/^```\w*$/gm, "").trim().split("\n");
+    const code = rest.join("\n").trim();
+    const problem = await faultIn(code);
+    const clean = (text: string) => text.replace(/^(?:title|caption|#+)\s*:?\s*/i, "").trim();
+    if (!problem) return { kind: "mermaid", title: clean(title).slice(0, 100), caption: clean(caption).slice(0, 240), code };
+    messages.push({ role: "assistant", content: reply }, { role: "user", content: `That does not work: ${problem.slice(0, 600)}\nSend the title, the sentence and all the source again with this fixed.` });
+  }
+  return null;
+}
+
+/** What is wrong with a piece of Mermaid, or null when it can be drawn. */
+async function faultIn(code: string): Promise<string | null> {
+  if (!STARTS.test(code)) return "The third line must start the Mermaid source, with the kind of diagram asked for.";
+  if (/%%\{|\bclick\b|https?:/i.test(code)) return "Links, clicks and init lines are not allowed.";
+  const { default: checker } = await import("mermaid");
+  return checker.parse(code).then(
+    () => null,
+    (error: Error) => error.message,
   );
-  const [title = "", caption = "", ...rest] = reply.replace(/^```\w*$/gm, "").trim().split("\n");
-  const code = rest.join("\n").trim();
-  if (!STARTS.test(code) || /%%\{|\bclick\b|https?:/i.test(code)) return null;
-  const clean = (text: string) => text.replace(/^(?:title|caption|#+)\s*:?\s*/i, "").trim();
-  return { kind: "mermaid", title: clean(title).slice(0, 100), caption: clean(caption).slice(0, 240), code };
 }
 
 /** Curves and comparisons, written as Vega-Lite. A slider lets the learner turn the knob the idea is about. */
 export async function chart(subject: Subject, options: DrawOptions): Promise<Extract<Board, { kind: "chart" }> | null> {
-  const reply = await ask(
-    [
+  const messages: Message[] = [
       {
         role: "system",
         content: `You draw charts for an AI engineering tutor. Reply with one line of compact JSON: {"title": string, "caption": string, "spec": Vega-Lite v6 spec}.
 - No $schema, width, height, config, url or colours in the spec. Title both axes.
-- For a curve, make the points: "data": {"sequence": {"start": 0, "stop": 10, "step": 0.1, "as": "x"}} and "transform": [{"calculate": "...", "as": "y"}]. Expressions are Vega's: exp, log, pow, sqrt, abs, min, max, + - * / and a ? b : c. For several curves, calculate each and use fold. Pick simple formulas whose shape shows the idea plainly.
+- For a curve, make the points: "data": {"sequence": {"start": 0, "stop": 10, "step": 0.1, "as": "x"}} and "transform": [{"calculate": "exp(-datum.x / 5)", "as": "y"}]. In an expression a field is always written datum.name, and a slider by its name alone. Expressions are Vega's: exp, log, pow, sqrt, abs, min, max, + - * / and a ? b : c. For several curves, calculate each, then fold them: {"fold": ["small", "large"], "as": ["curve", "y"]}. Use one mark, or layer, never both. Pick simple formulas whose shape shows the idea plainly.
 - For a comparison, use "data": {"values": [...]} with at most 40 rows.
 - When the idea is how something responds to a setting (temperature, learning rate, a threshold), add one slider: "params": [{"name": "T", "value": 1, "bind": {"input": "range", "min": 0.1, "max": 3, "step": 0.1, "name": "Temperature "}}] and use it in calculate.
 - caption: one sentence on what to look at. If the numbers are made up to show a shape, the caption says "Illustrative numbers."`,
       },
       { role: "user", content: about(subject) },
-    ],
-    0.3,
-    options,
-  );
-  try {
-    const { title, caption, spec } = JSON.parse(reply.replace(/^```\w*$/gm, "").trim()) as { title: string; caption: string; spec: Record<string, unknown> };
-    const text = JSON.stringify(spec);
-    const drawable = ["mark", "layer", "hconcat", "vconcat", "facet"].some((k) => k in spec);
-    if (!drawable || text.length > 20_000 || /"(?:url|href|image)"\s*:/.test(text)) return null;
-    return { kind: "chart", title: String(title).slice(0, 100), caption: String(caption ?? "").slice(0, 240), spec };
-  } catch {
-    return null;
+  ];
+  for (let attempt = 1; attempt <= 2; attempt++) {
+    const reply = await ask(messages, 0.3, options);
+    let problem: string;
+    try {
+      const { title, caption, spec } = JSON.parse(reply.replace(/^```\w*$/gm, "").trim()) as { title: string; caption: string; spec: Record<string, unknown> };
+      const { problemWith } = await import("./plot");
+      const found = await problemWith(spec);
+      if (!found) return { kind: "chart", title: String(title).slice(0, 100), caption: String(caption ?? "").slice(0, 240), spec };
+      problem = found;
+    } catch (error) {
+      problem = error instanceof Error ? error.message : String(error);
+    }
+    messages.push({ role: "assistant", content: reply }, { role: "user", content: `That does not plot: ${problem.slice(0, 400)}\nSend the whole JSON again with this fixed.` });
   }
+  return null;
 }
