@@ -7,6 +7,7 @@ import { chart, mermaid, sketch, type MermaidKind, type Subject } from "./draw";
 import { byId, closest, drawingFor, examplesFor, topicFor, type Known } from "./knowledge";
 import type { Message, Question, Sarvam } from "./sarvam";
 import type { Passage } from "./store";
+import { termsFor } from "./terms";
 
 export type Send = (event: LessonEvent) => void;
 export interface Clip {
@@ -97,7 +98,7 @@ const QUESTIONS = {
 
 export async function teach(turn: Turn, sarvam: Sarvam, send: Send): Promise<void> {
   const { learner, clip, history, board } = turn;
-  const text = clip ? await sarvam.transcribe(clip.wav, clip.seconds, learner.language.code) : (turn.text ?? "");
+  const text = clip ? await sarvam.transcribe(clip.wav, clip.seconds, learner.language.code, termsFor(board)) : (turn.text ?? "");
   if (!text) return send({ type: "error", code: "no_speech" });
   send({ type: "heard", text });
 

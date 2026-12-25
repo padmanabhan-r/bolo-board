@@ -50,12 +50,13 @@ export class Sarvam {
   ) {}
 
   /** Speech to text. Technical English stays in English letters; the rest stays in the speaker's own script. */
-  async transcribe(wav: Uint8Array<ArrayBuffer>, seconds: number, language: LanguageCode): Promise<string> {
+  async transcribe(wav: Uint8Array<ArrayBuffer>, seconds: number, language: LanguageCode, terms: string[] = []): Promise<string> {
     const form = new FormData();
     form.append("file", new Blob([wav], { type: "audio/wav" }), "speech.wav");
     form.append("model", "saaras:v4");
     form.append("mode", language === "en-IN" ? "transcribe" : "codemix");
     form.append("language_code", language);
+    if (terms.length) form.append("keyterms", JSON.stringify(terms));
     const { transcript } = await this.#send<{ transcript: string }>("/speech-to-text", form);
     this.rupees += seconds * PRICE.hearPerSecond;
     return transcript.trim();

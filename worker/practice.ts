@@ -6,6 +6,7 @@ import { takeSentences } from "../shared/sentences";
 import { byId, drawingFor, examplesFor } from "./knowledge";
 import { Speech, drawPicture, type Before, type Clip, type Learner, type Send } from "./lesson";
 import type { Question, Sarvam } from "./sarvam";
+import { termsFor } from "./terms";
 
 export interface Practice extends Before {
   learner: Learner;
@@ -43,7 +44,7 @@ export function marksFrom(scores: Record<"correct" | "complete" | "clear", numbe
 
 export async function mark({ learner, clips, topic, board, explanation }: Practice, sarvam: Sarvam, send: Send): Promise<void> {
   const { language } = learner;
-  const parts = await Promise.all(clips.map((c) => sarvam.transcribe(c.wav, c.seconds, "en-IN")));
+  const parts = await Promise.all(clips.map((c) => sarvam.transcribe(c.wav, c.seconds, "en-IN", termsFor(board))));
   const said = parts.join(" ").trim();
   if (said.split(/\s+/).length < 5) return send({ type: "error", code: "no_speech" });
   send({ type: "heard", text: said });
