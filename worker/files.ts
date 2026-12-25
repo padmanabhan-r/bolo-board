@@ -72,6 +72,17 @@ export class Files {
     return { id };
   }
 
+  async hasRoom(personId: string): Promise<boolean> {
+    const files = await this.store.files(personId);
+    return files.length < MAX_FILES && files.reduce((sum, f) => sum + f.pages, 0) < MOST_PAGES;
+  }
+
+  /** Files a spoken note like any other, named after its first words. */
+  addSpoken(personId: string, text: string): Promise<{ id: string } | { error: ErrorCode }> {
+    const start = text.split(/\s+/).slice(0, 6).join(" ").replace(/[.,;:!?।]+$/, "");
+    return this.add(personId, new File([text], `${start.slice(0, 80)}.txt`, { type: "text/plain" }), "notes");
+  }
+
   /** Checks on a file that is still being read, and files its text away once it is done. */
   async advance(personId: string, file: { id: string; jobId: string | null; kind: StoredFile["kind"] }): Promise<boolean> {
     if (!file.jobId) return true;

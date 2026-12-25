@@ -211,6 +211,26 @@ export class Store {
     ]);
   }
 
+  /** One of this person's stronger answers, with its translation if there is one. An empty translation is still being made. */
+  answer(personId: string, sessionId: string, stronger: string, language: string): Promise<{ id: number; meaning: string | null } | null> {
+    return this.db
+      .prepare(
+        `SELECT e.id, json_extract(e.meaning, ?4) AS meaning FROM exchanges e JOIN sessions s ON s.id = e.session_id
+         WHERE s.id = ?1 AND s.person_id = ?2 AND e.stronger = ?3 ORDER BY e.id DESC LIMIT 1`,
+      )
+      .bind(sessionId, personId, stronger, `$."${language}"`)
+      .first();
+  }
+  /** True for one caller only, so two taps never pay twice. */
+  async claimMeaning(id: number, language: string): Promise<boolean> {
+    return Boolean(await this.db.prepare("UPDATE exchanges SET meaning = json_set(meaning, ?2, '') WHERE id = ?1 AND json_extract(meaning, ?2) IS NULL RETURNING id").bind(id, `$."${language}"`).first());
+  }
+  /** Saves the translation, or clears the claim so it can be tried again. */
+  async saveMeaning(id: number, language: string, text: string | null): Promise<void> {
+    const path = `$."${language}"`;
+    await (text ? this.db.prepare("UPDATE exchanges SET meaning = json_set(meaning, ?2, ?3) WHERE id = ?1").bind(id, path, text) : this.db.prepare("UPDATE exchanges SET meaning = json_remove(meaning, ?2) WHERE id = ?1").bind(id, path)).run();
+  }
+
   /** Replaces a picture that could not be shown. */
   async replaceBoard(sessionId: string, board: Board): Promise<void> {
     await this.db.prepare("UPDATE exchanges SET board = ? WHERE id = (SELECT MAX(id) FROM exchanges WHERE session_id = ? AND board IS NOT NULL)").bind(write(board), sessionId).run();

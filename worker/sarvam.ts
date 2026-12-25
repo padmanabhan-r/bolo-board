@@ -13,6 +13,8 @@ const PRICE = {
   drawOut: 55 / 1e6,
   decideIn: 4 / 1e6,
   readPerPage: 0.5,
+  dictatePerSecond: 0.5 / 60,
+  translatePerCharacter: 2 / 1000,
 };
 /** Bulbul's MP3s are 128 kbit/s, so their length follows from their size. */
 const MP3_BYTES_PER_SECOND = 16_000;
@@ -60,6 +62,32 @@ export class Sarvam {
     const { transcript } = await this.#send<{ transcript: string }>("/speech-to-text", form);
     this.rupees += seconds * PRICE.hearPerSecond;
     return transcript.trim();
+  }
+
+  /** Dictate: what the speaker meant to write, without the "um"s and false starts. */
+  async dictate(wav: Uint8Array<ArrayBuffer>, seconds: number, language: LanguageCode): Promise<string> {
+    const form = new FormData();
+    form.append("file", new Blob([wav], { type: "audio/wav" }), "note.wav");
+    form.append("model", "dictate-v1");
+    // Dictate spells Odia's code its own way.
+    form.append("language_code", language === "od-IN" ? "or-IN" : language);
+    if (language !== "en-IN") form.append("mode", "codemix");
+    const { text } = await this.#send<{ text: string }>("/v2/dictate", form);
+    this.rupees += seconds * PRICE.dictatePerSecond;
+    return text.trim();
+  }
+
+  /** Mayura: English into everyday speech in another language, with technical terms left in English. */
+  async translate(english: string, language: LanguageCode): Promise<string> {
+    const { translated_text } = await this.#send<{ translated_text: string }>("/translate", {
+      input: english,
+      source_language_code: "en-IN",
+      target_language_code: language,
+      model: "mayura:v1",
+      mode: "modern-colloquial",
+    });
+    this.rupees += english.length * PRICE.translatePerCharacter;
+    return translated_text.trim();
   }
 
   /** Text to speech, as a base64 MP3. */

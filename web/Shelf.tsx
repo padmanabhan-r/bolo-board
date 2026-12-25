@@ -1,12 +1,13 @@
 // Everything a learner comes back to: past sessions, marks by subject, and the files the tutor teaches from.
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { languageFor } from "../shared/languages";
-import { FILE_TYPES, MAX_FILES, type Me, type Progress, type SessionSummary, type StoredFile } from "../shared/lesson";
+import { FILE_TYPES, MAX_CLIP_SECONDS, MAX_FILES, type Me, type Progress, type SessionSummary, type StoredFile } from "../shared/lesson";
 import { api } from "./api";
 import { Icon } from "./Icons";
 import { Link, go } from "./router";
 import { SetUp } from "./SetUp";
-import { problemOf, whenWas } from "./words";
+import { MicError, listen, prepare, type Listening } from "./recorder";
+import { PROBLEMS, problemOf, whenWas } from "./words";
 
 function useLoad<T>(load: () => Promise<T>) {
   const [data, setData] = useState<T | null>(null);
@@ -180,10 +181,84 @@ export function ProgressPage() {
 
 const STATUS: Record<StoredFile["status"], string> = { reading: "Being read. This takes a few seconds a page", ready: "Ready", failed: "Couldn't be read. Try a clearer copy or a PDF" };
 
-export function Files() {
+/** Say a note instead of writing it. It comes back tidied up, and the tutor can search it. */
+function SpokenNote({ me, off, onSaved }: { me: Me; off: boolean; onSaved: (files: StoredFile[], secondsLeft: number) => void }) {
+  const [phase, setPhase] = useState<"idle" | "opening" | "listening" | "writing">("idle");
+  const [text, setText] = useState("");
+  const [problem, setProblem] = useState("");
+  const [left, setLeft] = useState(MAX_CLIP_SECONDS);
+  const mic = useRef<Listening | null>(null);
+  const gone = useRef(false);
+  useEffect(() => {
+    gone.current = false;
+    void prepare().catch(() => {});
+    return () => {
+      gone.current = true;
+      mic.current?.cancel();
+    };
+  }, []);
+
+  const record = async () => {
+    if (phase === "listening") return mic.current?.stop();
+    setProblem("");
+    setText("");
+    setLeft(MAX_CLIP_SECONDS);
+    setPhase("opening");
+    try {
+      mic.current = await listen({
+        quiet: 4,
+        longest: MAX_CLIP_SECONDS,
+        onLevel: (_, seconds) => {
+          if (!seconds || gone.current) return;
+          setPhase("listening");
+          setLeft(Math.ceil(MAX_CLIP_SECONDS - seconds));
+        },
+      });
+      if (gone.current) return mic.current.cancel();
+      const clips = await mic.current.done;
+      mic.current = null;
+      if (gone.current) return;
+      if (!clips?.[0]) setProblem(PROBLEMS.no_speech);
+      else {
+        setPhase("writing");
+        const note = await api.speakNote(clips[0], me.language);
+        onSaved(note.files, note.secondsLeft);
+        setText(note.text);
+      }
+    } catch (error) {
+      setProblem(error instanceof MicError ? (error.problem === "blocked" ? "Your browser is blocking the microphone. Allow it from the icon beside the address." : "No microphone was found. Plug one in and try again.") : problemOf(error));
+    }
+    setPhase("idle");
+  };
+  const label = { idle: "Speak a note", opening: "Turning on your microphone", listening: `Done, ${left} s left`, writing: "Writing it up…" }[phase];
+  return (
+    <div className="spoken">
+      <button className={phase === "listening" ? "go" : "plain"} disabled={off || phase === "opening" || phase === "writing"} onClick={() => void record()}>
+        <Icon name={phase === "listening" ? "stop" : "mic"} size={18} /> {label}
+      </button>
+      {phase === "idle" && !text && !problem && <p className="note">Up to {MAX_CLIP_SECONDS} seconds, in {languageFor(me.language)?.name ?? "your language"}. The "um"s and false starts are taken out.</p>}
+      {text && (
+        <div role="status">
+          <p className="saved">
+            <Icon name="check" size={18} /> Saved to your notes
+          </p>
+          <blockquote lang={me.language}>{text}</blockquote>
+        </div>
+      )}
+      {problem && (
+        <p className="problem" role="alert">
+          {problem}
+        </p>
+      )}
+    </div>
+  );
+}
+
+export function Files({ me, onMinutes }: { me: Me; onMinutes: (secondsLeft: number) => void }) {
   const { data, setData, problem, setProblem, reload } = useLoad(api.files);
   const [busy, setBusy] = useState<StoredFile["kind"] | null>(null);
   const [over, setOver] = useState(false);
+  const [noted, setNoted] = useState(false);
   const picker = useRef<HTMLInputElement>(null);
   const kind = useRef<StoredFile["kind"]>("notes");
   const reading = data?.some((f) => f.status === "reading");
@@ -249,6 +324,17 @@ export function Files() {
           </button>
           <h2>Notes</h2>
           {notes.length > 0 && <ul className="rows">{notes.map(row)}</ul>}
+          {(data.length < MAX_FILES || noted) && (
+            <SpokenNote
+              me={me}
+              off={busy !== null || data.length >= MAX_FILES || me.secondsLeft <= 0 || !me.open}
+              onSaved={(files, secondsLeft) => {
+                setNoted(true);
+                setData(files);
+                onMinutes(secondsLeft);
+              }}
+            />
+          )}
           {data.length < MAX_FILES && (
             <button
               className={`drop${over ? " over" : ""}`}
@@ -339,7 +425,7 @@ export const Privacy = () => (
       <h1>What happens to your words</h1>
       <p>You are trusting बोलो Board with your voice, your resume and your wrong answers. Here is all of it.</p>
       <h2>Your voice</h2>
-      <p>The microphone is on only while the button says it is listening. The recording goes to our server and straight on to Sarvam AI, an Indian company, which turns it into text. We do not store the recording.</p>
+      <p>The microphone is on only while the button says it is listening. A spoken note is kept as text, never as a recording. The recording goes to our server and straight on to Sarvam AI, an Indian company, which turns it into text. We do not store the recording.</p>
       <h2>What we keep</h2>
       <p>If you sign in with Google, your name, email address and picture. The language and goal you chose. The text of what you asked and what the tutor said, the drawings, and your marks. The files you upload, and the searchable passages made from them. It all sits in our Cloudflare account, and only you can open it from the app.</p>
       <h2>Who else handles it</h2>

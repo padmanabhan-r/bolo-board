@@ -34,6 +34,13 @@ export const api = {
   progress: () => get<Progress>("/api/progress"),
   files: () => get<StoredFile[]>("/api/files"),
   deleteFile: (id: string) => send("DELETE", `/api/files/${id}`),
+  speakNote: (audio: Blob, language: string) => {
+    const form = new FormData();
+    form.append("language", language);
+    form.append("audio", audio);
+    return send<{ text: string; secondsLeft: number; files: StoredFile[] }>("POST", "/api/notes", form);
+  },
+  meaning: (session: string, answer: string, language: string) => send<{ text: string }>("POST", "/api/meaning", { session, answer, language }),
   redraw: (session: string) => send<{ board: Board | null }>("POST", "/api/redraw", { session }),
   upload: (file: File, kind: StoredFile["kind"]) => {
     const form = new FormData();

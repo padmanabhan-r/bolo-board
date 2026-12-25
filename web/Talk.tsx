@@ -3,7 +3,9 @@ import { useEffect, useRef, useState } from "react";
 import { MAX_CLIP_SECONDS, MAX_PRACTICE_SECONDS, WIKIPEDIA, type Marks } from "../shared/lesson";
 import { Icon } from "./Icons";
 import type { Lesson, Room, Step } from "./room";
-import { PROBLEMS } from "./words";
+import { api } from "./api";
+import { languageFor } from "../shared/languages";
+import { PROBLEMS, problemOf } from "./words";
 import { glide } from "./motion";
 
 export function Conversation({ room, language, greeting }: { room: Room; language: string; greeting?: string }) {
@@ -33,13 +35,13 @@ export function Conversation({ room, language, greeting }: { room: Room; languag
         </div>
       )}
       {room.steps.map((step, i) => (
-        <Exchange key={step.key} step={step} language={language} speaking={i === room.steps.length - 1 ? room.sentence : null} busy={i === room.steps.length - 1 && room.phase === "thinking"} />
+        <Exchange key={step.key} step={step} session={i < room.steps.length - 1 || room.phase === "idle" ? room.sessionId : null} language={language} speaking={i === room.steps.length - 1 ? room.sentence : null} busy={i === room.steps.length - 1 && room.phase === "thinking"} />
       ))}
     </div>
   );
 }
 
-function Exchange({ step, language, speaking, busy }: { step: Step; language: string; speaking: number | null; busy: boolean }) {
+function Exchange({ step, session, language, speaking, busy }: { step: Step; session: string | null; language: string; speaking: number | null; busy: boolean }) {
   const { kind, heard, said, marks, sources, stronger, problem } = step;
   return (
     <>
@@ -88,6 +90,7 @@ function Exchange({ step, language, speaking, busy }: { step: Step; language: st
             A stronger answer <Icon name="down" size={18} />
           </summary>
           <p lang="en-IN">{stronger}</p>
+          {session && language !== "en-IN" && <Meaning key={language} session={session} answer={stronger} language={language} />}
         </details>
       )}
       {problem && (
@@ -95,6 +98,32 @@ function Exchange({ step, language, speaking, busy }: { step: Step; language: st
           {PROBLEMS[problem]}
         </p>
       )}
+    </>
+  );
+}
+
+/** The stronger answer in the learner's own language, fetched when they ask for it. */
+function Meaning({ session, answer, language }: { session: string; answer: string; language: string }) {
+  const [text, setText] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState("");
+  if (text) return <p lang={language} className="meaning">{text}</p>;
+  const read = async () => {
+    setBusy(true);
+    setProblem("");
+    try {
+      setText((await api.meaning(session, answer, language)).text);
+    } catch (error) {
+      setProblem(problemOf(error));
+    }
+    setBusy(false);
+  };
+  return (
+    <>
+      <button className="plain small" disabled={busy} onClick={() => void read()}>
+        {busy ? "Translating…" : <>Read it in <span lang={language}>{languageFor(language)?.nativeName}</span></>}
+      </button>
+      {problem && <p className="problem" role="alert">{problem}</p>}
     </>
   );
 }

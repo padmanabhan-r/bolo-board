@@ -145,6 +145,10 @@ async function answer(call: Call, pathname: string): Promise<Response> {
       return json(await files().list(person.id));
     case "POST /api/files":
       return upload(call, person, files());
+    case "POST /api/notes":
+      return spokenNote(call, person, files);
+    case "POST /api/meaning":
+      return meaning(call, person);
     case "POST /api/redraw":
       return redraw(call, person);
   }
@@ -253,6 +257,59 @@ async function redraw({ request, env, store }: Call, person: Person): Promise<Re
   } finally {
     await store.refund(HOLD_RUPEES - sarvam.rupees);
   }
+}
+
+/** A note said out loud: Dictate tidies it, then the tutor can search it like any other file. */
+async function spokenNote({ request, env, store }: Call, person: Person, files: () => Files): Promise<Response> {
+  if (!person.agreed) throw new Refusal();
+  if (Number(request.headers.get("content-length") ?? 0) > MAX_BODY) throw new Refusal("too_long");
+  const form = await request.formData().catch(() => null);
+  const language = languageFor(form?.get("language"));
+  const audio = form?.get("audio");
+  if (!language || !audio) throw new Refusal();
+  const clip = await readClip(audio);
+  const shelf = files();
+  if (!(await shelf.hasRoom(person.id))) throw new Refusal("too_many_files");
+  const hold = await store.hold(person.id, MAX_CLIP_SECONDS, 1);
+  if (typeof hold === "string") throw new Refusal(hold);
+  const sarvam = new Sarvam(env.SARVAM_API_KEY);
+  let text = "";
+  let secondsLeft = person.secondsLeft;
+  try {
+    text = await sarvam.dictate(clip.wav, clip.seconds, language.code);
+  } finally {
+    secondsLeft = await store.settle(hold, sarvam.rupees > 0 ? clip.seconds : 0, sarvam.rupees);
+  }
+  if (text.split(/\s+/).filter(Boolean).length < 2) throw new Refusal("no_speech");
+  const added = await shelf.addSpoken(person.id, text);
+  if ("error" in added) throw new Refusal(added.error);
+  return json({ text, secondsLeft, files: await shelf.list(person.id) });
+}
+
+/** The stronger answer in the learner's own language, so they know what they are about to practise. */
+async function meaning({ request, env, store }: Call, person: Person): Promise<Response> {
+  const { session, answer, language: code } = await body(request);
+  const language = languageFor(code);
+  if (typeof session !== "string" || typeof answer !== "string" || !answer || !language || language.code === "en-IN") throw new Refusal();
+  const found = await store.answer(person.id, session, answer, language.code);
+  if (!found) throw new Refusal("not_found");
+  if (found.meaning) return json({ text: found.meaning });
+  if (!(await store.claimMeaning(found.id, language.code))) throw new Refusal("busy");
+  const HOLD_RUPEES = 2;
+  let text: string | null = null;
+  try {
+    if (!(await store.spend(HOLD_RUPEES))) throw new Refusal("busy");
+    const sarvam = new Sarvam(env.SARVAM_API_KEY);
+    try {
+      // Mayura takes 1,000 characters. A stronger answer is about 600.
+      text = await sarvam.translate(answer.slice(0, 1000), language.code);
+    } finally {
+      await store.refund(HOLD_RUPEES - sarvam.rupees);
+    }
+  } finally {
+    await store.saveMeaning(found.id, language.code, text);
+  }
+  return json({ text });
 }
 
 /** Runs one part of a lesson, streams it to the page as it happens, and saves what was said. */

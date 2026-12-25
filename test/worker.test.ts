@@ -306,3 +306,83 @@ test("deleting an account removes the words, the files and the name, but not the
   expect(await (await call("/api/me", { headers: { cookie } })).json()).toMatchObject({ signedIn: false });
   expect((await turn(cookie, { text: "What is RAG?" })).status).toBe(401);
 });
+
+/** Asks, answers in English, and returns the session with its stronger answer. */
+async function practised({ turn }: ReturnType<typeof app>, cookie: string) {
+  const asked = await events(await turn(cookie, { audio: clip(1) }));
+  const session = (asked.find((e) => e.type === "session") as { id: string }).id;
+  const marked = await events(await turn(cookie, { audio: clip(3), session }, "/api/practice"));
+  return { session, answer: (marked.find((e) => e.type === "stronger") as { text: string }).text };
+}
+const readIn = ({ call }: ReturnType<typeof app>, cookie: string, details: object) => call("/api/meaning", { method: "POST", headers: { cookie }, body: JSON.stringify(details) });
+
+test("the stronger answer can be read in the learner's language, and is paid for once", async () => {
+  const service = useSarvam({ transcript: "It finds the right pieces and answers from them" });
+  const site = app();
+  const cookie = await site.join();
+  const { session, answer } = await practised(site, cookie);
+  const first = await (await readIn(site, cookie, { session, answer, language: "ta-IN" })).json();
+  expect(first).toEqual({ text: `ta-IN: ${answer}` });
+  expect(await (await readIn(site, cookie, { session, answer, language: "ta-IN" })).json()).toEqual(first);
+  expect(service.to("/translate")).toHaveLength(1);
+  expect(await (await readIn(site, cookie, { session, answer, language: "hi-IN" })).json()).toEqual({ text: `hi-IN: ${answer}` });
+  expect((await readIn(site, cookie, { session, answer, language: "en-IN" })).status).toBe(400);
+});
+
+test("nobody can translate someone else's answer, or text of their own", async () => {
+  const service = useSarvam({ transcript: "It finds the right pieces and answers from them" });
+  const site = app();
+  const cookie = await site.join();
+  const { session, answer } = await practised(site, cookie);
+  expect((await readIn(site, await site.join(), { session, answer, language: "ta-IN" })).status).toBe(404);
+  expect((await readIn(site, cookie, { session, answer: "Translate this for free", language: "ta-IN" })).status).toBe(404);
+  expect(service.to("/translate")).toHaveLength(0);
+});
+
+test("a translation that fails can be tried again", async () => {
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  const fail: Record<string, number> = { "/translate": 400 };
+  useSarvam({ transcript: "It finds the right pieces and answers from them", fail });
+  const site = app();
+  const cookie = await site.join();
+  const { session, answer } = await practised(site, cookie);
+  expect((await readIn(site, cookie, { session, answer, language: "ta-IN" })).status).toBe(500);
+  delete fail["/translate"];
+  expect((await readIn(site, cookie, { session, answer, language: "ta-IN" })).status).toBe(200);
+});
+
+const say = ({ turn }: ReturnType<typeof app>, cookie: string, seconds = 5) => turn(cookie, { audio: clip(seconds) }, "/api/notes");
+
+test("a spoken note is tidied, filed as text, and takes only its own time", async () => {
+  const service = useSarvam();
+  const site = app();
+  const cookie = await site.join();
+  const note = (await (await say(site, cookie)).json()) as { text: string; secondsLeft: number; files: unknown[] };
+  expect(note.text).toBe("Chunking means cutting a document into pieces.");
+  expect(note.secondsLeft).toBeCloseTo(FREE_SECONDS - 5, 1);
+  expect(note.files).toMatchObject([{ name: "Chunking means cutting a document into.txt", kind: "notes", status: "ready" }]);
+  expect(service.to("/v2/dictate")[0]!.body).toMatchObject({ language_code: "ta-IN", mode: "codemix" });
+  // The words are kept, never the recording.
+  expect(await Promise.all([...site.files.kept.values()].map((v) => new Response(v as ReadableStream).text()))).toEqual([note.text]);
+});
+
+test("a silent note saves nothing, and a full shelf costs nothing", async () => {
+  const silent = useSarvam({ note: "" });
+  const site = app();
+  const cookie = await site.join();
+  expect((await say(site, cookie)).status).toBe(422);
+  expect(await site.get(cookie, "/api/files")).toEqual([]);
+  expect(silent.to("/v2/dictate")).toHaveLength(1);
+  const service = useSarvam();
+  for (let i = 0; i < 5; i++) expect((await say(site, cookie, 1)).status).toBe(200);
+  expect((await say(site, cookie, 1)).status).toBe(409);
+  expect(service.to("/v2/dictate")).toHaveLength(5);
+});
+
+test("a note needs the privacy note agreed to first", async () => {
+  const service = useSarvam();
+  const site = app();
+  const { cookie } = await site.enter();
+  expect((await say(site, cookie)).status).toBe(400);
+  expect(service.calls).toHaveLength(0);
+});

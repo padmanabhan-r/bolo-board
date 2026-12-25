@@ -85,7 +85,7 @@ function App() {
     ) : path === "/progress" ? (
       <ProgressPage />
     ) : path === "/files" ? (
-      <Files />
+      <Files me={me} onMinutes={(secondsLeft) => setMe({ ...me, secondsLeft })} />
     ) : path === "/you" ? (
       <You me={me} onChange={setMe} />
     ) : (

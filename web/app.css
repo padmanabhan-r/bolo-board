@@ -233,6 +233,8 @@ dialog.large .canvas.zoomed > .drawing, dialog.large .canvas.zoomed > .mermaid {
 .stronger summary { display: flex; align-items: center; justify-content: space-between; font-weight: 700; cursor: pointer; list-style: none; min-height: 32px; }
 .stronger summary::-webkit-details-marker { display: none; }
 .stronger[open] summary .icon { rotate: 180deg; }
+.stronger .plain { margin: 0.2rem 0 0.5rem; }
+.stronger .meaning { border-top: 2px solid var(--hair); margin-top: 0.3rem; padding-top: 0.7rem; }
 .stronger p { padding: 0.3rem 0 0.4rem; font-size: 1.125rem; line-height: 1.55; }
 
 /* The talk button */
@@ -294,6 +296,8 @@ dialog.large .canvas.zoomed > .drawing, dialog.large .canvas.zoomed > .mermaid {
 .areas td:nth-child(2) { width: 42%; font-variant-numeric: tabular-nums; }
 .areas td .meter { display: inline-block; width: calc(100% - 3.5rem); margin-right: 0.75rem; vertical-align: middle; }
 .areas td:last-child { width: 5rem; font-variant-numeric: tabular-nums; }
+.spoken { width: 100%; display: grid; justify-items: start; gap: 0.6rem; margin-bottom: 1rem; }
+.spoken blockquote { margin: 0.4rem 0 0; padding: 0.7rem 1.1rem; background: var(--marigold-pale); border: var(--line); border-radius: 8px; font-size: 1.125rem; line-height: 1.55; max-width: 65ch; }
 .drop { width: 100%; display: grid; justify-items: center; gap: 0.3rem; padding: 1.75rem 1rem; border: 2.5px dashed var(--ink-soft); border-radius: 12px; background: none; transition: background 0.18s; }
 .drop small { color: var(--ink-soft); }
 .drop.over { background: var(--marigold-pale); border-color: var(--ink); }

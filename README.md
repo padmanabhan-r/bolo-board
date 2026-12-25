@@ -63,7 +63,7 @@ the button and play it again.
 
 4. **Say it in English.** Up to 90 seconds, out loud. You get marks for being correct, complete and clear.
 5. **See the gap.** What you covered gets a tick. What you never mentioned goes back to a dashed sketch, and the board names it. The tutor explains the biggest gap in your own language,
-   then shows a stronger answer in English.
+   then shows a stronger answer in English. One tap puts it into your own language, so you know what you are practising.
 
 <table>
 <tr>
@@ -119,7 +119,7 @@ request got stuck; a spare one now starts after 5.5 s. After an English answer, 
 | The same wrong answer, marked five times | 3.0 out of 10, every time |
 | A one-page resume, from upload to ready | 4.9 s |
 
-The code has 116 automated tests. They use no key and make no paid calls.
+The code has 122 automated tests. They use no key and make no paid calls.
 
 ## The tech, part by part
 
@@ -135,6 +135,8 @@ The code has 116 automated tests. They use no key and make no paid calls.
 | Following the voice | Our own code | Finds the part being named and when ([`shared/follow.ts`](shared/follow.ts)) |
 | Marking | Sarvam Prism and `sarvam-105b-conversations` | Prism scores the answer, 105B explains the gap ([`worker/practice.ts`](worker/practice.ts)) |
 | Reading your files | Sarvam Document AI | Turns PDFs, Word files and photos into text ([`worker/files.ts`](worker/files.ts)) |
+| Spoken notes | Sarvam Dictate, `dictate-v1` | Turns up to 28 seconds of talking into a tidy note the tutor can search ([`worker/files.ts`](worker/files.ts)) |
+| Reading the stronger answer | Sarvam `mayura:v1` | Puts it into everyday speech in your language, keeping technical terms in English ([`worker/index.ts`](worker/index.ts)) |
 | Diagrams, charts, formulas | Mermaid 13, Vega-Lite 6, KaTeX | Drawn in the board's own colours ([`web/Picture.tsx`](web/Picture.tsx)) |
 | Server | Cloudflare Workers | Runs beside Sarvam in Mumbai and keeps the key away from the browser ([`worker/index.ts`](worker/index.ts)) |
 | Storage | Cloudflare D1 and R2 | Sessions, marks, minutes and files ([`worker/store.ts`](worker/store.ts)) |

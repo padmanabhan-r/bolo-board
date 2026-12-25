@@ -8,6 +8,7 @@ export function database(): D1Database {
   const db = new DatabaseSync(":memory:");
   db.exec(readFileSync("migrations/0001_start.sql", "utf8"));
   db.exec(readFileSync("migrations/0002_trials.sql", "utf8"));
+  db.exec(readFileSync("migrations/0003_meaning.sql", "utf8"));
   const prepare = (sql: string) => {
     const statement = (values: any[]) => ({
       bind: (...next: any[]) => statement(next),
@@ -40,6 +41,8 @@ arrow search -> answer | chunks`;
 
 export interface Script {
   transcript?: string;
+  /** What Dictate writes down. */
+  note?: string;
   kind?: string;
   picture?: string;
   subject?: string;
@@ -78,6 +81,10 @@ export function sarvam(script: Script = {}) {
     switch (path) {
       case "/speech-to-text":
         return Response.json({ transcript: script.transcript ?? "What is RAG?" });
+      case "/v2/dictate":
+        return Response.json({ text: script.note ?? "Chunking means cutting a document into pieces." });
+      case "/translate":
+        return Response.json({ translated_text: `${body.target_language_code}: ${body.input}` });
       case "/text-to-speech":
         return Response.json({ audios: [Buffer.from(`mp3:${body.text}`).toString("base64")] });
       case "/v2/embeddings": {

@@ -14,8 +14,8 @@
 - **External services:** Sarvam AI (speech to text, text to speech, chat, decisions, embeddings, document reading, Token Factory)
 - **AI models (product):** `saaras:v4`, `bulbul:v4-flash`, `sarvam-105b-conversations`, `sarvam-prism`, `embeddinggemma-2`, `deepseekv4.1-flash-1214`
 - **Track:** Learn a New Skill
-- **Sarvam products used:** Saaras v4, Bulbul v4 Flash, Sarvam 105B, Prism, Embeddings, Document AI, Token Factory, Mayura (the greetings)
-- **Credits spent:** about Rs 125
+- **Sarvam products used:** Saaras v4, Bulbul v4 Flash, Sarvam 105B, Prism, Embeddings, Document AI, Token Factory, Mayura, Dictate
+- **Credits spent:** about Rs 155
 - **Started:** 2026-12-25T18:15:43+05:30
 - **Last updated:** 2026-12-25T20:46:00+05:30
 
@@ -96,6 +96,10 @@ and drawings grow to fill the board, with larger words wherever they fit (`share
 - **Answers with sources:** Outside the written set, the subject is looked up in Wikipedia first and the pages used are named and linked under
   the answer (`worker/search.ts`). Only a few topic words are sent.
 - **Fixed:** "GST" in a Tamil sentence was once heard as "KV cache". AI words are now listened for only when the learner studies AI (`worker/terms.ts`).
+- **Read it in your language:** The stronger answer is in English, and it is hard to practise what you only half understand. Mayura now puts it into
+  the learner's own language on request, in about 1.3 seconds, and saves it with the answer (`worker/index.ts`, `web/Talk.tsx`).
+- **Spoken notes:** On My files, "Speak a note" takes up to 28 seconds of talking. Dictate tidies it, and the tutor searches it like any other file. The
+  recording is never stored (`worker/files.ts`, `web/Shelf.tsx`).
 - **Open to everyone:** "Try it now" gives anyone five minutes without signing in. It is limited to 20 new tries a day and 3 from one network, and
   stops at three quarters of the budget (`worker/store.ts`).
 - **Clearer sketches:** No words under 12 px in 23 new drawings, where 8 parts had them before. Arrows keep off the captions and each way
@@ -114,7 +118,7 @@ and drawings grow to fill the board, with larger words wherever they fit (`share
   request starts after 5.5 s.
 - **Checked on the live site:** two people asking at once each got their own answer. One person cannot open, delete or practise in
   another's session. When the 30 minutes run out, lessons stop and old sessions still open.
-- **Tests:** `npm test` ran, 116 passed.
+- **Tests:** `npm test` ran, 122 passed.
 
 ## Known limitations
 
