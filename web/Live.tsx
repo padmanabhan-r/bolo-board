@@ -157,7 +157,7 @@ export function Live({ me, lesson, onMinutes }: { me: Me; lesson: Lesson; onMinu
           <label className="agree">
             <input type="checkbox" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} disabled={phase === "connecting"} />
             <span>
-              I agree that Sarvam AI records this call. बोलो Board can't switch that off or delete the recording. <Link href="/privacy">How this works</Link>
+              I agree that Sarvam AI records this call and keeps the recording for a day. बोलो Board can't switch that off. <Link href="/privacy">How this works</Link>
             </span>
           </label>
           {trouble}

@@ -168,7 +168,7 @@ npm run build && npm run server  # and in a second terminal: npm run dev
 ## Your voice and your files
 
 Recordings are sent to Sarvam to be written down, and we do not keep them. Live interviews are the exception: Sarvam records those
-calls, so the app asks you before each one. Uploaded files are used only for your own lessons. You
+calls and is set to keep them for one day, so the app asks you before each one. Uploaded files are used only for your own lessons. You
 can delete any session, any file or the whole account from the app.
 
 ## Status and limits

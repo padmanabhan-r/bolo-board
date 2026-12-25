@@ -7,17 +7,17 @@
 - **Status:** working end to end
 - **Live app:** https://bolo-board.limbofleviticus.workers.dev
 - **Demo:** not recorded
-- **Repo:** private
+- **Repo:** https://github.com/padmanabhan-r/bolo-board
 - **Stack:** TypeScript 7, React 19, Vite 8, Mermaid 13, Vega-Lite 6, KaTeX
 - **Hosting:** Cloudflare Workers (placed in Mumbai), D1, R2
 - **Auth:** invite code; Google sign-in is built and waits for its client
-- **External services:** Sarvam AI (speech to text, text to speech, chat, decisions, embeddings, document reading, Token Factory)
+- **External services:** Sarvam AI (speech to text, text to speech, chat, decisions, embeddings, document reading, voice agents, Token Factory)
 - **AI models (product):** `saaras:v4`, `bulbul:v4-flash`, `sarvam-105b-conversations`, `sarvam-prism`, `embeddinggemma-2`, `deepseekv4.1-flash-1214`
 - **Track:** Learn a New Skill
-- **Sarvam products used:** Saaras v4, Bulbul v4 Flash, Sarvam 105B, Prism, Embeddings, Document AI, Token Factory, Mayura, Dictate
-- **Credits spent:** about Rs 165
+- **Sarvam products used:** Saaras v4, Bulbul v4 Flash, Sarvam 105B, Prism, Embeddings, Document AI, Token Factory, Mayura, Dictate, Voice Agents
+- **Credits spent:** about Rs 180
 - **Started:** 2026-12-25T18:15:43+05:30
-- **Last updated:** 2026-12-25T20:46:00+05:30
+- **Last updated:** 2026-12-25T23:45:00+05:30
 
 ## Log
 
@@ -120,8 +120,22 @@ and drawings grow to fill the board, with larger words wherever they fit (`share
   another's session. When the 30 minutes run out, lessons stop and old sessions still open.
 - **Tests:** `npm test` ran, 122 passed.
 
+### 2026-12-25 - Live interviews
+A real conversation, out loud, for up to five minutes. The interviewer asks, listens, follows up on what was just said and can be interrupted.
+Feedback, a stronger answer and the whole conversation are saved with the learner's sessions (`worker/live.ts`, `web/Live.tsx`).
+
+- **Decision:** This is the one place a hosted agent fits: nothing is drawn, so the talk can flow. The voice agent key stays on the server, and each
+  call gets an address that works once.
+- **Decision:** Sarvam records these calls, so the learner agrees before every one. Recordings are set to be kept for one day.
+- **Limits:** English, an invite code, four calls at once, Rs 3.50 for each started minute.
+- **Measured:** two calls connected in 0.6 and 0.9 seconds. Asked to stop, the interviewer hung up by itself.
+- **Fixed:** The feedback once praised an answer to a question that was never answered. An unanswered last question is no longer shown to the coach.
+- **Fixed:** The interviewer's opening question was spoken but missing from the written conversation.
+- **Tests:** `npm test` ran, 129 passed.
+
 ## Known limitations
 
 - Entry is by invite code until Google sign-in is switched on.
 - The board follows the voice on sketches, not yet on diagrams and charts.
+- In a live interview, a misheard word can be repeated in the feedback.
 - The eleven voices have not yet been checked by a fluent speaker of each language.
