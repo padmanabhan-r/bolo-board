@@ -8,7 +8,7 @@ import { Icon } from "./Icons";
 import { Link } from "./router";
 import { problemOf } from "./words";
 
-const GOALS = ["AI engineer", "ML engineer", "Data scientist", "Moving from software to AI"];
+const GOALS = ["AI engineer", "Software engineer", "Class 12 science", "UPSC", "MBA interviews"];
 
 export function SetUp({ me, onDone }: { me: Me; onDone: (me: Me) => void }) {
   const [language, setLanguage] = useState(me.language);
@@ -60,7 +60,7 @@ export function SetUp({ me, onDone }: { me: Me; onDone: (me: Me) => void }) {
         <legend>
           What are you preparing for? <small>Optional</small>
         </legend>
-        <input className="field" value={goal} onChange={(e) => setGoal(e.target.value)} maxLength={200} placeholder="AI engineer at a startup" aria-label="What are you preparing for?" />
+        <input className="field" value={goal} onChange={(e) => setGoal(e.target.value)} maxLength={200} placeholder="A job, an exam, a subject" aria-label="What are you preparing for?" />
         <div className="chips">
           {GOALS.map((g) => (
             <button key={g} type="button" className="chip-button" aria-pressed={goal === g} onClick={() => setGoal(g)}>

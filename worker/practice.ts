@@ -3,7 +3,7 @@
 import { isShape } from "../shared/drawing";
 import type { Board, Marks, Topic } from "../shared/lesson";
 import { takeSentences } from "../shared/sentences";
-import { byId, drawingFor, examplesFor } from "./knowledge";
+import { byId, drawingFor, examplesFor, isAI } from "./knowledge";
 import { Speech, drawPicture, type Before, type Clip, type Learner, type Send } from "./lesson";
 import type { Question, Sarvam } from "./sarvam";
 import { termsFor } from "./terms";
@@ -58,12 +58,12 @@ export async function mark({ learner, clips, topic, board, explanation }: Practi
 
   const [picture, scores, gap] = await Promise.all([
     board ?? firstPicture(topic, reference, sarvam, send),
-    sarvam.decide({ interview_question: topic.question, reference: reference || "Judge by what a senior AI engineer would expect.", learner_answer: said }, SCALES),
+    sarvam.decide({ interview_question: topic.question, reference: reference || "Judge by what an expert in the subject would expect.", learner_answer: said }, SCALES),
     sarvam.writeAll(
       [
         {
           role: "system",
-          content: `You coach someone for an AI engineering interview. They just answered out loud in English. Tell them, in ${language.name === "English" ? "plain English" : `everyday spoken ${language.name} in ${language.script} script with technical terms kept in English letters`}, the one thing that would improve their answer most: something wrong if there is something wrong, otherwise the most important thing they left out. Say what it is and what they should have said. Two short sentences. This is speech: no lists, symbols or headings. No praise and no greeting. Speak to them directly.`,
+          content: `You coach someone who has to explain things well in English, in an interview, an exam or at work. They just answered out loud in English. Tell them, in ${language.name === "English" ? "plain English" : `everyday spoken ${language.name} in ${language.script} script with technical terms kept in English letters`}, the one thing that would improve their answer most: something wrong if there is something wrong, otherwise the most important thing they left out. Say what it is and what they should have said. Two short sentences. This is speech: no lists, symbols or headings. No praise and no greeting. Speak to them directly.`,
         },
         { role: "user", content: about },
       ],
@@ -98,7 +98,7 @@ async function firstPicture(topic: Topic, reference: string, sarvam: Sarvam, sen
   const drawing = drawingFor(topic.id);
   const board: Board | null = drawing
     ? { kind: "sketch", drawing }
-    : await drawPicture("system", { question: topic.question, notes: reference.slice(0, 2400), examples: examplesFor(await sarvam.embed(topic.question)) }, sarvam);
+    : await drawPicture("system", { question: topic.question, notes: reference.slice(0, 2400), examples: isAI(topic.area) ? examplesFor(await sarvam.embed(topic.question)) : [] }, sarvam);
   if (board) send({ type: "board", board });
   return board;
 }

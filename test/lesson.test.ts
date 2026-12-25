@@ -55,6 +55,16 @@ test("a finished diagram that does not fit the question is not shown", async () 
   expect(run.of("board")[0]!.board).toMatchObject({ drawing: { title: "RAG: answer from your own data" } });
 });
 
+test("a question on another subject is taught, and kept apart from the AI set", async () => {
+  // "What is recursion?" sits close to an AI question, but not close enough to be the same one.
+  const near = embeddingOf("00-q02").map((n, i) => n + (i % 2 ? 0.035 : -0.035));
+  const run = await lesson({}, { transcript: "What is recursion?", subject: "Software and computing", embedding: near, yes: () => true });
+  expect(run.of("topic")[0]!.topic).toEqual({ id: "", question: "What is recursion?", area: "Software and computing" });
+  expect(run.of("say").length).toBeGreaterThan(0);
+  const drawn = JSON.stringify(run.to("/v2/chat/completions").find((c) => !c.body.stream)!.body.messages);
+  expect(drawn).not.toContain("Example 1, on a nearby subject");
+});
+
 test("the tutor speaks the learner's language in its own voice", async () => {
   const run = await lesson();
   expect(run.to("/speech-to-text")[0]!.body).toMatchObject({ mode: "codemix", language_code: "ta-IN" });
@@ -170,6 +180,18 @@ test("the interviewer asks about the resume, in English", async () => {
   await askNext({ learner: { ...learner, background: "Built a claims chatbot." }, source: "resume", asked: [], progress: none }, run.client, run.send);
   expect(run.of("topic")[0]).toMatchObject({ drawing: false, topic: { id: "", area: "Your experience" } });
   expect(run.to("/text-to-speech")[0]!.body.language_code).toBe("en-IN");
+});
+
+test("the interviewer asks about what the learner is preparing for", async () => {
+  const run = listen({ answer: "Why does a heart attack cause pain in the arm?" });
+  await askNext({ learner: { ...learner, goal: "Staff nurse exam" }, source: "goal", asked: [], progress: none }, run.client, run.send);
+  expect(run.of("topic")[0]!.topic).toEqual({ id: "", question: "Why does a heart attack cause pain in the arm?", area: "Staff nurse exam" });
+});
+
+test("someone preparing for an AI job is asked from the written set", async () => {
+  const run = listen({});
+  await askNext({ learner: { ...learner, goal: "AI engineer" }, source: "goal", asked: [], progress: none }, run.client, run.send);
+  expect(run.of("topic")[0]!.topic.id).toMatch(/^00-/);
 });
 
 test("the interviewer goes to the weakest subject and does not repeat itself", () => {

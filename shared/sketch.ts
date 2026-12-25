@@ -125,6 +125,8 @@ export function readSketch(text: string): { drawing: Drawing | null; problems: s
     if (crossed(captionOf({ ...r, scale: 1.25 }))) r.at = ["tr", "bl", "br"].find((at) => !covers(at)) ?? "tl";
   }
   if (names().some(crossed)) ({ arrows, mess } = route(named, joins, blocks, names(), 160));
+  // One that is still crossed out counts against the sketch, so a cleaner one is chosen when there is one.
+  mess += 5 * names().filter(crossed).length;
   // Regions go behind everything; arrows come before words so that no label is crossed out.
   const rank = (i: Item) => (i.kind === "region" ? 0 : i.kind === "arrow" ? 2 : i.kind === "text" ? 3 : 1);
   return { drawing: { title, caption, width: CANVAS, height, items: inOrder([...items, ...arrows], rank) }, problems, mess: mess + slips };
@@ -155,6 +157,10 @@ const ROW = 11.5;
 export const rowsOf = (rows: string[], w: number) => rows.map((row) => wrap(row, ROW, w - 40));
 const panelHeight = ([, ...rows]: string[], w: number) => 38 + rowsOf(rows, w).reduce((sum, lines) => sum + lines.length * 15 + 13, 0) + 6;
 
+/** The smallest words a new shape is given room for: names, small print, and a line of small print. */
+const NAME = 12.5;
+const DETAIL = 12.5;
+const DETAIL_LINE = 16.5;
 /** Makes a shape big enough for its words, and its words small enough for the shape. */
 function fit(s: Shape) {
   s.size = s.lines?.length ? 14 : 13;
@@ -162,10 +168,10 @@ function fit(s: Shape) {
   s.h = Math.max(s.h, s.kind === "diamond" ? 72 : s.kind === "cylinder" ? 58 : 36);
   const tallest = () => {
     const title = wrap(s.label, s.size!, roomIn(s), true).length * s.size! * 1.25;
-    const details = (s.lines ?? []).reduce((sum, line) => sum + wrap(line, 11.5, roomIn(s)).length * 15.5, 0);
+    const details = (s.lines ?? []).reduce((sum, line) => sum + wrap(line, DETAIL, roomIn(s)).length * DETAIL_LINE, 0);
     return title + details + (s.kind === "diamond" ? 34 : s.kind === "cylinder" ? 30 : 14);
   };
-  while (s.size > 11.5 && (tallest() > s.h || widest(s) > roomIn(s))) s.size -= 0.5;
+  while (s.size > NAME && (tallest() > s.h || widest(s) > roomIn(s))) s.size -= 0.5;
   // Growing a little is fine; the crowding check catches a shape that grows into its neighbour.
   if (tallest() > s.h) s.h = Math.ceil(tallest());
   if (widest(s) > roomIn(s)) {
@@ -175,7 +181,7 @@ function fit(s: Shape) {
   }
 }
 const widest = (s: Shape) =>
-  Math.max(...wrap(s.label, s.size!, roomIn(s), true).map((l) => widthOf(l, s.size!, true)), ...(s.lines ?? []).flatMap((line) => wrap(line, 11.5, roomIn(s)).map((l) => widthOf(l, 11.5))));
+  Math.max(...wrap(s.label, s.size!, roomIn(s), true).map((l) => widthOf(l, s.size!, true)), ...(s.lines ?? []).flatMap((line) => wrap(line, DETAIL, roomIn(s)).map((l) => widthOf(l, DETAIL))));
 
 /** Lines up shapes that were meant to be level, so arrows between them run straight. */
 function settle(shapes: Shape[]) {
@@ -309,6 +315,8 @@ function route(named: Named[], links: Link[], blocks: Box[], names: Box[], round
   const byId = new Map(named.toReversed().map((s) => [s.id, s]));
   const others = (a: Named, b: Named) => blocks.filter((o) => ![a, b].some((s) => o.x === s.x && o.y === s.y));
   const busy = new Map<string, number>();
+  /** A side where one arrow arrives and another leaves reads as one line. It matters most at a decision, where each way out is an answer. */
+  const shared = (end: string, other: string, s: Named) => (busy.has(`${end} ${other}`) ? (s.kind === "diamond" ? 400 : 90) : 0);
   const taken: Point[][] = [];
   const labels = [...blocks, ...names];
   let mess = 0;
@@ -328,11 +336,14 @@ function route(named: Named[], links: Link[], blocks: Box[], names: Box[], round
             crossings(points, names, 2) * round +
             taken.reduce((sum, other) => sum + clashes(points, other), 0) * 60 +
             (busy.get(ends[0]) ?? 0) * 18 +
-            (busy.get(ends[1]) ?? 0) * 18;
+            (busy.get(ends[1]) ?? 0) * 18 +
+            shared(ends[0], "in", a) +
+            shared(ends[1], "out", b);
           if (!best || cost < best.cost) best = { points, cost, ends };
         }
       }
     for (const end of best!.ends) busy.set(end, (busy.get(end) ?? 0) + 1);
+    busy.set(`${best!.ends[0]} out`, 1).set(`${best!.ends[1]} in`, 1);
     mess += 3 * crossings(best!.points, inTheWay, 0) + taken.reduce((sum, other) => sum + clashes(best!.points, other), 0) / 2;
     taken.push(best!.points);
     const { labelAt, labelAnchor, free } = place(best!.points, link.label, labels);

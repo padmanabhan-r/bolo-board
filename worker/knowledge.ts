@@ -38,6 +38,11 @@ const nearest = (embedding: number[]): Match[] =>
 /** The questions nearest to what was asked, best first, leaving out any that are about something else. */
 export const closest = (embedding: number[], most = 2): Match[] => nearest(embedding).slice(0, most).filter((m) => m.score >= CLOSE_ENOUGH);
 
+/** What marks on an AI question are filed under when it is not in the set. */
+export const AI = "AI and machine learning";
+const areas = new Set([AI, ...all.map((q) => q.area)]);
+export const isAI = (area: string) => areas.has(area);
+
 export const byId = (id: string): Known | undefined => all.find((q) => q.id === id);
 export const everyQuestion = (): Known[] => all;
 export const drawingFor = (id: string): Drawing | undefined => library[id];

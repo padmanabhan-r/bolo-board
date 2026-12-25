@@ -1,12 +1,12 @@
 // The interviewer: picks the next question from the learner's resume, their weakest subject or the public set, and asks it.
 import { languageFor } from "../shared/languages";
-import type { Progress, Topic } from "../shared/lesson";
+import { isAboutAI, type Progress, type Topic } from "../shared/lesson";
 import { takeSentences } from "../shared/sentences";
-import { byId, everyQuestion, topicFor, type Known } from "./knowledge";
+import { byId, everyQuestion, isAI, topicFor, type Known } from "./knowledge";
 import { Speech, type Learner, type Send } from "./lesson";
 import type { Sarvam } from "./sarvam";
 
-export type Source = "resume" | "weak" | "any";
+export type Source = "resume" | "goal" | "weak" | "any";
 export interface Interview {
   learner: Learner;
   source: Source;
@@ -28,22 +28,35 @@ export function pickQuestion({ source, asked, progress }: Omit<Interview, "learn
   return from[Math.floor(random() * from.length)]!;
 }
 
+const ASKING = "Make them explain how something works, why it is so, or what they would do. One or two short spoken sentences in plain English, under 35 words. Do not greet them. Do not ask two things. Reply with the question only.";
+/** What the question is about, as told to the interviewer, and the subject its marks are filed under. */
+function brief({ learner, source, progress }: Interview): { system: string; about: string; area: string } | null {
+  const { goal, background } = learner;
+  const weakest = source === "weak" ? (progress.areas[0]?.area ?? "") : "";
+  if (background && (source === "resume" || weakest === EXPERIENCE))
+    return {
+      system: `You are interviewing someone${goal ? "" : " for the kind of job their background fits"}. From the background below, ask one question about something they really did. ${ASKING}`,
+      about: `Background:\n${background}${goal ? `\n\nWhat they are preparing for: ${goal}` : ""}`,
+      area: EXPERIENCE,
+    };
+  const subject = source === "goal" ? goal : weakest;
+  if (!subject || isAI(subject) || isAboutAI(subject) || subject === EXPERIENCE) return null;
+  return {
+    system: `You are a fair interviewer or examiner. Ask one question that people are often asked about the subject below, on a point where understanding shows. It must have a clear right answer that can be explained aloud in a minute. ${ASKING}`,
+    about: `Subject: ${subject}${goal && goal !== subject ? `\n\nWhat they are preparing for: ${goal}` : ""}`,
+    area: subject.slice(0, 60),
+  };
+}
+const EXPERIENCE = "Your experience";
+
 export async function askNext(interview: Interview, sarvam: Sarvam, send: Send): Promise<void> {
-  const { learner, source, asked } = interview;
+  const { asked } = interview;
+  const wanted = brief(interview);
   let topic: Topic;
-  if (source === "resume" && learner.background) {
-    const question = await sarvam.writeAll(
-      [
-        {
-          role: "system",
-          content:
-            "You are interviewing someone for an AI engineering job. From the background below, ask one question about something they really did. Make them explain how it works, why they chose it, or what went wrong. One or two short spoken sentences in plain English, under 35 words. Do not greet them. Do not ask two things. Reply with the question only.",
-        },
-        { role: "user", content: `Background:\n${learner.background}${learner.goal ? `\n\nJob they want: ${learner.goal}` : ""}${asked.length ? `\n\nAlready asked, so choose something else:\n${asked.slice(0, 12).map((t) => `- ${t.question}`).join("\n")}` : ""}` },
-      ],
-      120,
-    );
-    topic = { id: "", question: question.replace(/^["']|["']$/g, "").slice(0, 400), area: "Your experience" };
+  if (wanted) {
+    const before = asked.length ? `\n\nAlready asked, so choose something else:\n${asked.slice(0, 12).map((t) => `- ${t.question}`).join("\n")}` : "";
+    const question = await sarvam.writeAll([{ role: "system", content: wanted.system }, { role: "user", content: wanted.about + before }], 120);
+    topic = { id: "", question: question.replace(/^["']|["']$/g, "").slice(0, 400), area: wanted.area };
   } else topic = topicFor(byId(pickQuestion(interview).id)!);
 
   send({ type: "topic", topic, drawing: false });

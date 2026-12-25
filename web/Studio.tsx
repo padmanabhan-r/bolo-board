@@ -1,7 +1,7 @@
 // The lesson screen: the board on one side, the conversation on the other.
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { languageFor } from "../shared/languages";
-import type { Me, Mode, Progress, StoredFile } from "../shared/lesson";
+import { isAboutAI, type Me, type Mode, type Progress, type StoredFile } from "../shared/lesson";
 import { api } from "./api";
 import { BoardPanel } from "./BoardPanel";
 import { Icon } from "./Icons";
@@ -12,6 +12,13 @@ import { Conversation, Dock } from "./Talk";
 import { problemOf } from "./words";
 
 const TO_ASK = [
+  "How does photosynthesis work?",
+  "What is GST, and who really pays it?",
+  "What is RAG, and when does it fail?",
+  "How does a vaccine train the body?",
+  "Why is the sky blue?",
+];
+const TO_ASK_ABOUT_AI = [
   "How does an LLM actually produce text?",
   "What is RAG, and when does it fail?",
   "How is a multi-agent system put together?",
@@ -79,9 +86,9 @@ export function Studio({ me, lesson, id, mode, language }: { me: Me; lesson: Les
           onBroken={(page) => void lesson.redraw(page.key)}
         />
       ) : room.mode === "interview" ? (
-        <InterviewStart lesson={lesson} busy={room.phase === "thinking" || closed} />
+        <InterviewStart lesson={lesson} goal={me.goal} busy={room.phase === "thinking" || closed} />
       ) : (
-        <StudyStart lesson={lesson} name={me.name} busy={room.phase !== "idle" || closed} />
+        <StudyStart lesson={lesson} name={me.name} goal={me.goal} busy={room.phase !== "idle" || closed} />
       )}
       <aside>
         {started && (
@@ -98,13 +105,13 @@ export function Studio({ me, lesson, id, mode, language }: { me: Me; lesson: Les
   );
 }
 
-function StudyStart({ lesson, name, busy }: { lesson: Lesson; name: string; busy: boolean }) {
+function StudyStart({ lesson, name, goal, busy }: { lesson: Lesson; name: string; goal: string; busy: boolean }) {
   return (
     <section className="panel board start">
       <h1>{name ? `${name.split(" ")[0]}, what` : "What"} should we work out today?</h1>
-      <p className="lead">Ask out loud in your own language, the way you'd ask a friend. Or start with one of these.</p>
+      <p className="lead">Ask about anything, out loud in your own language, the way you'd ask a friend. Or start with one of these.</p>
       <ul className="asks">
-        {TO_ASK.map((question) => (
+        {(isAboutAI(goal) ? TO_ASK_ABOUT_AI : TO_ASK).map((question) => (
           <li key={question}>
             <button onClick={() => void lesson.ask(question)} disabled={busy}>
               {question} <Icon name="next" size={18} />
@@ -119,7 +126,7 @@ function StudyStart({ lesson, name, busy }: { lesson: Lesson; name: string; busy
   );
 }
 
-function InterviewStart({ lesson, busy }: { lesson: Lesson; busy: boolean }) {
+function InterviewStart({ lesson, goal, busy }: { lesson: Lesson; goal: string; busy: boolean }) {
   const [files, setFiles] = useState<StoredFile[] | null>(null);
   const [progress, setProgress] = useState<Progress | null>(null);
   useEffect(() => {
@@ -128,16 +135,18 @@ function InterviewStart({ lesson, busy }: { lesson: Lesson; busy: boolean }) {
   }, []);
   const resume = files?.find((f) => f.kind === "resume");
   const weakest = progress?.areas[0];
+  const ai = isAboutAI(goal);
   const choices = [
+    ...(ai ? [] : [{ source: "goal", title: "What I'm preparing for", detail: goal || "Tell us the job, exam or subject first", ready: Boolean(goal), add: goal ? "" : "/you" }]),
     {
       source: "resume",
       title: "Something on my resume",
       detail: resume?.status === "ready" ? `From ${resume.name}` : resume?.status === "reading" ? "Your resume is still being read" : files ? "Add your resume first" : "",
       ready: resume?.status === "ready",
-      add: files !== null && (!resume || resume.status === "failed"),
+      add: files !== null && (!resume || resume.status === "failed") ? "/files" : "",
     },
-    { source: "weak", title: "My weakest subject", detail: weakest ? `${weakest.area}, ${weakest.average} out of 10 so far` : "Opens after your first marked answer", ready: Boolean(weakest), add: false },
-    { source: "any", title: "A must-know question", detail: "The ones interviewers ask most", ready: true, add: false },
+    { source: "weak", title: "My weakest subject", detail: weakest ? `${weakest.area}, ${weakest.average} out of 10 so far` : "Opens after your first marked answer", ready: Boolean(weakest), add: "" },
+    { source: "any", title: ai ? "A must-know question" : "An AI engineering question", detail: "The ones interviewers ask most", ready: true, add: "" },
   ];
   return (
     <section className="panel board start">
@@ -147,12 +156,12 @@ function InterviewStart({ lesson, busy }: { lesson: Lesson; busy: boolean }) {
         {choices.map((c) => (
           <li key={c.source}>
             {c.add ? (
-              <Link href="/files">
+              <Link href={c.add}>
                 <span>
                   {c.title}
                   <small>{c.detail}</small>
                 </span>
-                <Icon name="upload" size={20} />
+                <Icon name={c.add === "/files" ? "upload" : "next"} size={c.add === "/files" ? 20 : 18} />
               </Link>
             ) : (
               <button onClick={() => void lesson.question(c.source)} disabled={busy || !c.ready}>

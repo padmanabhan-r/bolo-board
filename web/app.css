@@ -26,7 +26,7 @@
 
   --line: 2.5px solid var(--ink);
   --ease: cubic-bezier(0.16, 1, 0.3, 1);
-  --title: "Baloo 2 Variable", "Anek Devanagari Variable", sans-serif;
+  --title: "Baloo 2 Variable", "Anek Devanagari Variable", "Anek Tamil Variable", "Anek Telugu Variable", "Anek Kannada Variable", "Anek Malayalam Variable", "Anek Bangla Variable", "Anek Gujarati Variable", "Anek Gurmukhi Variable", "Anek Odia Variable", sans-serif;
   --text: "Anek Latin Variable", "Anek Devanagari Variable", "Anek Tamil Variable", "Anek Telugu Variable", "Anek Kannada Variable", "Anek Malayalam Variable", "Anek Bangla Variable", "Anek Gujarati Variable", "Anek Gurmukhi Variable", "Anek Odia Variable", sans-serif;
   font: 400 1.0625rem/1.5 var(--text);
   color: var(--ink);
@@ -347,7 +347,6 @@ legend small { color: var(--ink-soft); white-space: nowrap; }
   .board.following > footer { display: none; }
   .canvas > .drawing, .canvas > .mermaid { min-width: 46rem; height: auto; min-height: 100%; }
   .caption { font-size: 0.9375rem; padding: 0.3rem 0.65rem; }
-  .board > footer .formula { display: none; }
   .talk { gap: 0.75rem; }
   .balloon { font-size: 1.0625rem; padding: 0.7rem 1rem; border-radius: 20px; }
   .start { padding: 1.25rem; justify-content: flex-start; }

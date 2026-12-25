@@ -3,7 +3,7 @@ import type { Drawing } from "../shared/drawing";
 import type { Board } from "../shared/lesson";
 import { readSketch } from "../shared/sketch";
 
-const INSTRUCTIONS = `You draw the whiteboard for an AI engineering tutor. Given an interview question and the tutor's answer, draw the diagram a strong senior engineer would draw while answering it: specific, correct, and worth more than the words alone.
+const INSTRUCTIONS = `You draw the whiteboard for a tutor who teaches any subject. Given a question and the tutor's answer, draw the diagram an expert in that subject would draw while answering it: specific, correct, and worth more than the words alone.
 
 You draw on a board 900 wide. The title takes the top, so everything sits between y 84 and y 600. x and y are always the top left corner. One part per line:
 
@@ -26,16 +26,16 @@ The kettle only shows how each part is written. Take none of its words, places o
 
 What the parts mean:
 - box: a component, with a short name and one or two details. pill: a start, an end or a small step. cylinder: stored data. hexagon: a check that can block. diamond: a decision, with an arrow out for each answer. region: a stage or a side that holds other parts; make it big enough to hold them with 24 to spare, and its label sits in its top left corner, so start the parts 34 below its top.
-- strip: a row of tokens, layers or blocks. panel: a side list of rules, examples or trade-offs, 28 tall for each row plus 40. cells: a small grid of shaded squares from 0 to 1, such as attention weights. text: a short note in free space.
-- Colours are roles: model (an LLM or network), data (stored or flowing data), compute (a step), amber (a check or a cost), output (a result), human (a person or their request), fail (a failure), slate (neutral), pink (measuring or a side note).
+- strip: a row of tokens, layers or blocks. panel: a side list of rules, examples or trade-offs, 28 tall for each row plus 40. cells: a small grid of shaded squares from 0 to 1, only for real pairs such as attention weights, with a text beside it that says what the rows and columns are. Leave it out otherwise. text: a short note in free space.
+- Colours are roles: model (an LLM, an engine or whatever does the main work), data (what is stored or flows: data, blood, money, energy), compute (a step), amber (a check, a condition or a cost), output (a result), human (a person or their request), fail (a failure), slate (neutral), pink (measuring or a side note).
 
 What makes it good:
 - Draw how the thing really works inside, with the real names of its parts. An example value says what it is an example of, inside the part it belongs to ("e.g. leave policy, page 4"); never leave one on its own in free space. Never a plain row of boxes that only repeats the steps.
-- Choose the picture that suits the idea: two regions side by side for a comparison; a loop with its exit for an agent; a strip and cells for tokens and attention; stages in regions for a system; a decision ladder for a choice; a panel for rules or a worked example.
-- Use 6 to 14 shapes and at least two or three different kinds. Add the one detail a senior engineer would add, such as the failure path or the number to watch.
+- Choose the picture that suits the idea: two regions side by side for a comparison; a loop with its exit for a cycle or an agent; a strip and cells for tokens and attention; stages in regions for a system; a decision ladder for a choice; a panel for rules or a worked example.
+- Use 6 to 14 shapes and at least two or three different kinds. Add the one detail an expert would add, such as the failure path, the exception or the number to watch.
 - Leave at least 40 between shapes that have an arrow between them, 70 if the arrow has a label. Labels on arrows are one to three words. Details are at most five words each.
 - Arrows are written by name; their path is worked out for you. They join anything with a name: shapes, strips and panels, never a region or a text.
-- Everything in English, and nothing you are not sure of.
+- Everything in English, and nothing you are not sure of. Money is in rupees and temperatures in Celsius unless the question says otherwise.
 
 Reply with the lines only.`;
 
@@ -151,7 +151,7 @@ export async function mermaid(kind: MermaidKind, subject: Subject, options: Draw
   const messages: Message[] = [
     {
       role: "system",
-      content: `You draw for an AI engineering tutor. Draw the answer as ${MERMAID[kind]}\n\nReply with the title on the first line, one sentence on how to read it on the second, then the Mermaid source from the third line on. Plain text, no code fence. Labels are in English and a few words long, with no semicolons, quotes or brackets inside them. No styling, colours, classDef, links or init lines. Draw how the thing really works, with the real names of its parts, and leave out what you are not sure of.`,
+      content: `You draw for a tutor who teaches any subject. Draw the answer as ${MERMAID[kind]}\n\nReply with the title on the first line, one sentence on how to read it on the second, then the Mermaid source from the third line on. Plain text, no code fence. Labels are in English and a few words long, with no semicolons, quotes or brackets inside them. No styling, colours, classDef, links or init lines. Draw how the thing really works, with the real names of its parts, and leave out what you are not sure of.`,
     },
     { role: "user", content: about(subject) },
   ];
@@ -183,7 +183,7 @@ export async function chart(subject: Subject, options: DrawOptions): Promise<Ext
   const messages: Message[] = [
       {
         role: "system",
-        content: `You draw charts for an AI engineering tutor. Reply with one line of compact JSON: {"title": string, "caption": string, "spec": Vega-Lite v6 spec}.
+        content: `You draw charts for a tutor who teaches any subject. Reply with one line of compact JSON: {"title": string, "caption": string, "spec": Vega-Lite v6 spec}.
 - No $schema, width, height, config, url or colours in the spec. Title both axes.
 - For a curve, make the points: "data": {"sequence": {"start": 0, "stop": 10, "step": 0.1, "as": "x"}} and "transform": [{"calculate": "exp(-datum.x / 5)", "as": "y"}]. In an expression a field is always written datum.name, and a slider by its name alone. Expressions are Vega's: exp, log, pow, sqrt, abs, min, max, + - * / and a ? b : c. For several curves, calculate each, then fold them: {"fold": ["small", "large"], "as": ["curve", "y"]}. Use one mark, or layer, never both. Pick simple formulas whose shape shows the idea plainly.
 - For a comparison, use "data": {"values": [...]} with at most 40 rows.

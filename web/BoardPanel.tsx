@@ -7,6 +7,7 @@ import { Drawing } from "./Drawing";
 import { Icon } from "./Icons";
 import { Formula, Picture, Sketching } from "./Picture";
 import type { Page, Room } from "./room";
+import { glide } from "./motion";
 
 interface Props {
   room: Room;
@@ -136,7 +137,7 @@ function Canvas({ live, marks, zoomed, children }: { live: string | null; marks:
     if (!view || !part || view.scrollWidth <= view.clientWidth + 4) return;
     const to = part.getBoundingClientRect();
     const from = view.getBoundingClientRect();
-    view.scrollBy({ left: to.left + to.width / 2 - (from.left + from.width / 2), top: to.top + to.height / 2 - (from.top + from.height / 2), behavior: "smooth" });
+    view.scrollBy({ left: to.left + to.width / 2 - (from.left + from.width / 2), top: to.top + to.height / 2 - (from.top + from.height / 2), behavior: glide() });
   }, [live, marks, zoomed]);
   // Fades the lower edge while there is more to scroll to.
   const [more, setMore] = useState(false);

@@ -5,7 +5,7 @@ import { MAX_CLIP_SECONDS, MAX_FILE_BYTES, MAX_PRACTICE_SECONDS, SAMPLE_RATE, ty
 import { finishGoogle, noSession, sameSecret, sessionCookie, startGoogle, subjectFor, whoIs, type Google } from "./auth";
 import { askNext, type Source } from "./coach";
 import { Files } from "./files";
-import { byId, examplesFor } from "./knowledge";
+import { byId, examplesFor, isAI } from "./knowledge";
 import { drawPicture, teach, type Before, type Clip, type Learner, type Send } from "./lesson";
 import { mark } from "./practice";
 import { Sarvam, SarvamError, type Message } from "./sarvam";
@@ -234,7 +234,7 @@ async function redraw({ request, env, store }: Call, person: Person): Promise<Re
   if (!(await store.spend(HOLD_RUPEES))) throw new Refusal("busy");
   const sarvam = new Sarvam(env.SARVAM_API_KEY);
   try {
-    const examples = examplesFor(await sarvam.embed(topic.question));
+    const examples = isAI(topic.area) ? examplesFor(await sarvam.embed(topic.question)) : [];
     const board = await drawPicture("system", { question: topic.question, notes: byId(topic.id)?.answer.slice(0, 2400) || explanation, examples }, sarvam);
     if (board) await store.replaceBoard(session.id, board);
     return json({ board });
@@ -305,7 +305,7 @@ async function lesson({ request, env, ctx, store }: Call, personId: string, kind
       else {
         const source = field("source", 10) as Source;
         const [asked, progress] = await Promise.all([store.asked(person.id), store.progress(person.id)]);
-        await askNext({ learner, source: ["resume", "weak"].includes(source) ? source : "any", asked, progress }, sarvam, send);
+        await askNext({ learner, source: ["resume", "goal", "weak"].includes(source) ? source : "any", asked, progress }, sarvam, send);
       }
     } catch (error) {
       if (!stopped.signal.aborted) {

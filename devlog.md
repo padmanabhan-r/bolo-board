@@ -2,7 +2,7 @@
 
 - **Project:** Bolo Board
 - **Event:** Sarvam Year-End Hackathon
-- **What it does:** A voice tutor that explains AI engineering interview questions in the learner's own language and draws them as it talks.
+- **What it does:** A voice tutor that explains any subject in the learner's own language and draws it as it talks. AI engineering is its best-prepared subject.
 - **Problem:** People who understand a topic still struggle to explain it in English under interview pressure.
 - **Status:** working end to end
 - **Live app:** https://bolo-board.limbofleviticus.workers.dev
@@ -87,6 +87,11 @@ and drawings grow to fill the board, with larger words wherever they fit (`share
   1440-pixel screen, 99% of the small print in the 148 ready-made drawings is 13 pixels or larger.
 - **Pace:** parts the tutor never names are spread across the answer, so a drawing is about 43% inked by the third of seven sentences.
 - **Fixed:** A chart's slider was drawn below the edge of the board, where nobody could reach it. It now sits under the chart.
+- **Any subject:** The tutor used to turn away questions outside AI. It now teaches whatever is asked, and practice questions come from the
+  job or exam the learner named. Sarvam Prism names the subject first, so "What is recursion?" no longer sits next to an AI answer (`worker/lesson.ts`,
+  `worker/coach.ts`).
+- **Clearer sketches:** No words under 12 px in 23 new drawings, where 8 parts had them before. Arrows keep off the captions and each way
+  out of a decision gets its own side (`shared/sketch.ts`).
 - **Fixed:** Drawings about RAG sometimes carried a side list on retrying failed requests, picked up from the example that shows how a
   drawing is written. The example is now about a kettle, and none of its words turned up in 11 new drawings (`worker/draw.ts`).
 - **New sample lesson:** a drawing made by hand for it, and a second half where the learner answers in English, is marked and hears what
@@ -101,7 +106,7 @@ and drawings grow to fill the board, with larger words wherever they fit (`share
   request starts after 5.5 s.
 - **Checked on the live site:** two people asking at once each got their own answer. One person cannot open, delete or practise in
   another's session. When the 30 minutes run out, lessons stop and old sessions still open.
-- **Tests:** `npm test` ran, 108 passed.
+- **Tests:** `npm test` ran, 111 passed.
 
 ## Known limitations
 

@@ -126,3 +126,6 @@ export const SAMPLE_RATE = 16_000;
 export const MAX_FILES = 5;
 export const MAX_FILE_BYTES = 8_000_000;
 export const FILE_TYPES = [".pdf", ".docx", ".png", ".jpg", ".jpeg", ".txt", ".md"];
+
+/** Whether a job or exam is about AI. Those are asked from the written question set. */
+export const isAboutAI = (goal: string) => /\b(ai|ml|llms?|gen ?ai|nlp|rag|mlops|machine learning|deep learning|data scien\w*)\b/i.test(goal);

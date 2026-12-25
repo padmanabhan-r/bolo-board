@@ -4,7 +4,7 @@ import { titleOf, type Board, type LessonEvent, type Topic } from "../shared/les
 import { isShape } from "../shared/drawing";
 import { takeSentences } from "../shared/sentences";
 import { chart, mermaid, sketch, type MermaidKind, type Subject } from "./draw";
-import { byId, closest, drawingFor, examplesFor, topicFor, type Known } from "./knowledge";
+import { AI, byId, closest, drawingFor, examplesFor, isAI, topicFor, type Known } from "./knowledge";
 import type { Message, Question, Sarvam } from "./sarvam";
 import type { Passage } from "./store";
 import { termsFor } from "./terms";
@@ -38,27 +38,29 @@ export interface Turn extends Before {
 
 /** Long enough for a 90-second answer in any script. */
 const ANSWER_TOKENS = 1100;
+/** A match this close is the same question, whatever subject it seems to belong to. */
+const SAME_QUESTION = 0.9;
 
 function instructions({ language, goal, background }: Learner, notes: Known[], passages: Passage[], onBoard: string): string {
   const { name, script } = language;
   const voice =
     name === "English"
-      ? "Speak plain, warm Indian English, the way a good senior engineer explains something to a friend."
-      : `Speak ${name}, the way engineers in India really talk: everyday spoken ${name} written in ${script} script, never formal or textbook ${name}. Keep every technical term in English, in English letters (embedding, vector index, latency, token). Never translate a technical term and never write ${name} in English letters.`;
-  return `You are the tutor in Bolo Board. The learner is preparing for AI engineering interviews, which are held in English. You explain the answer out loud while a diagram of it appears beside you.
+      ? "Speak plain, warm Indian English, the way someone who knows the subject well explains it to a friend."
+      : `Speak ${name}, the way people in India really talk: everyday spoken ${name} written in ${script} script, never formal or textbook ${name}. Keep every technical term in English, in English letters (photosynthesis, interest rate, embedding, latency). Never translate a technical term and never write ${name} in English letters.`;
+  return `You are the tutor in Bolo Board. You teach any subject: science, maths, computing, AI, medicine, business, history, a skill, whatever they ask. Afterwards the learner will explain it in English themselves, in an interview, an exam or at work. You explain the answer out loud while a diagram of it appears beside you.
 
 ${voice}
 
 When they ask a question:
 - The first sentence answers it directly.
-- Then say how it works, one step after another, naming each part with the English word an interviewer would use.
-- Finish with one concrete example, trade-off or failure that an interviewer is likely to ask about next.
+- Then say how it works, one step after another, naming each part with the English word an expert would use.
+- Finish with one concrete example, trade-off or common mistake that they are likely to be asked about next.
 - Seven to nine short sentences, 90 to 120 words in total.
 When they ask more about the same topic, or about one part of the diagram, answer just that in three to five short sentences.
 
 This is speech. Use short sentences of under 20 words. No lists, headings, symbols, formulas, code or links. Say a formula in words. Do not greet them, do not praise the question, and do not end by offering more help.
-Say only what you are sure is true. Never invent a number, a paper or a product.
-If they ask about something other than AI, software or interviews, say in one sentence that you teach AI engineering, and suggest one question they could ask instead.
+Examples come from everyday life in India, with money in rupees. Say only what you are sure is true. Never invent a number, a paper or a product.
+If they ask what to do about their own health, legal trouble or money, explain how the thing works in general and say in one sentence who to see about their own case. If an answer would help someone hurt people, say in one sentence that you cannot teach that.
 If you cannot tell what they meant, ask them to say it again, in one sentence.${goal ? `\n\nThey are preparing for: ${goal}` : ""}${background ? `\n\nTheir background, from their resume. Use it to pick an example they would recognise, when one fits:\n${background}` : ""}${
     onBoard ? `\n\nOn the board now: ${onBoard}\nUse these names for the parts as you explain, so they can follow along.` : ""
   }${notes.length ? `\n\nNotes to teach from. Use what fits the question and ignore the rest. Never mention that you have notes.\n\n${notes.map((n) => `Question: ${n.question}\n${n.answer.slice(0, 2600)}`).join("\n\n")}` : ""}${
@@ -75,11 +77,26 @@ const QUESTIONS = {
     type: "choice",
     instructions: "What does the learner want from the tutor now?",
     criteria: {
-      new_question: "Asks about a technical topic that is not the one on the board",
+      new_question: "Asks about a topic, in any subject, that is not the one on the board",
       follow_up: "Asks more about the topic on the board, or about one part of it",
       redraw: "Asks for another diagram, chart or picture of the topic on the board",
       practice: "Wants to try saying the answer themselves",
-      chat: "A greeting, thanks, an unclear sound, or something that is not about AI, software or interviews",
+      chat: "A greeting, thanks, an unclear sound, or small talk with nothing to explain",
+    },
+  },
+  subject: {
+    type: "choice",
+    instructions: "Which subject is the learner's question about?",
+    criteria: {
+      [AI]: "AI, machine learning, language models, RAG, AI agents, and building or running AI systems",
+      "Software and computing": "Programming, databases, networks, operating systems and other computing that is not AI",
+      Science: "Physics, chemistry, biology, space, the earth, and how machines and devices work",
+      Maths: "Arithmetic, algebra, geometry, calculus, probability and statistics",
+      "Health and medicine": "The body, illness, treatment, nursing and medicine",
+      "Business and money": "Companies, marketing, accounts, tax, banking, investing and economics",
+      "History and society": "History, politics, law, geography and culture",
+      "Language and writing": "Grammar, words, literature and writing",
+      "Skills and work": "Jobs, interviews, crafts, cooking, sport, music and other everyday skills",
     },
   },
   picture: {
@@ -103,13 +120,15 @@ export async function teach(turn: Turn, sarvam: Sarvam, send: Send): Promise<voi
   send({ type: "heard", text });
 
   const state = { on_the_board: board ? titleOf(board) : "nothing yet", learner_said: text };
-  const [embedding, { kind, picture }] = await Promise.all([sarvam.embed(text), sarvam.decide(state, QUESTIONS)]);
+  const [embedding, { kind, picture, subject: about }] = await Promise.all([sarvam.embed(text), sarvam.decide(state, QUESTIONS)]);
   const wants = kind.choice ?? "new_question";
   if (wants === "practice" && turn.topic) return send({ type: "practice" });
   const redraw = wants === "redraw" && turn.topic !== null;
   const isNew = wants === "new_question" || (wants !== "chat" && !turn.topic);
 
-  let matches = closest(embedding, 3);
+  const area = about.choice ?? AI;
+  // The set is only about AI, and "What is recursion?" would otherwise find an answer about AI that improves itself.
+  let matches = closest(embedding, 3).filter((m) => area === AI || m.score >= SAME_QUESTION);
   let passages = wants === "chat" ? [] : await learner.search(embedding, 3);
   // A near tie goes to the question that already has a diagram.
   const drawn = isNew ? matches.find((m) => drawingFor(m.id) && m.score >= matches[0]!.score - 0.03) : undefined;
@@ -131,7 +150,7 @@ export async function teach(turn: Turn, sarvam: Sarvam, send: Send): Promise<voi
   if (!isNew && current) notes = [current, ...notes.filter((n) => n.id !== current.id)].slice(0, 2);
   if (passages.length) send({ type: "sources", names: [...new Set(passages.map((p) => p.file))] });
 
-  const topic: Topic | null = isNew ? (notes[0] ? topicFor(notes[0]) : { id: "", question: text, area: "" }) : turn.topic;
+  const topic: Topic | null = isNew ? (notes[0] ? topicFor(notes[0]) : { id: "", question: text, area }) : turn.topic;
   let onBoard = isNew ? null : board;
   if (isNew) {
     send({ type: "topic", topic: topic!, drawing: true });
@@ -144,7 +163,7 @@ export async function teach(turn: Turn, sarvam: Sarvam, send: Send): Promise<voi
   // Our own sketch suits almost everything, so another kind is used only when it is clearly the better one.
   const kindOfPicture = (picture.confidence ?? 1) >= 0.6 ? (picture.choice ?? "system") : "system";
   const mustDraw = redraw || (isNew && !ready);
-  const subject = { question: isNew ? text : `${turn.topic!.question}\nThe learner now asks: ${text}`, examples: examplesFor(embedding) };
+  const subject = { question: isNew ? text : `${turn.topic!.question}\nThe learner now asks: ${text}`, examples: isAI(topic?.area ?? area) ? examplesFor(embedding) : [] };
   const drawFrom = (facts: string) => drawPicture(kindOfPicture, { ...subject, notes: facts }, sarvam).then((b) => send({ type: "board", board: b }));
   // With written notes the drawing can start at once. Otherwise it waits to hear what the tutor says.
   const early = mustDraw && notes[0] ? drawFrom(notes[0].answer.slice(0, 2400)) : null;

@@ -56,7 +56,7 @@ export function Welcome({ me, lesson, onIn }: { me: Me; lesson: Lesson; onIn: ()
           ) : (
             <div className="pitch">
               <h1>Ask in your language. Watch it get drawn. Say it in English.</h1>
-              <p>A voice tutor for AI engineering interviews. It explains out loud in eleven languages, draws every answer as it talks, then listens while you practise yours.</p>
+              <p>A voice tutor for anything you want to understand. It explains out loud in eleven languages, draws every answer as it talks, then listens while you practise saying it yourself.</p>
             </div>
           )}
           <div className="dock">
@@ -100,7 +100,7 @@ export function Welcome({ me, lesson, onIn }: { me: Me; lesson: Lesson; onIn: ()
       </div>
       <Strip language={languageFor(code)!.name} />
       <footer className="foot">
-        <span>बोलो Board, for anyone who thinks in one language and interviews in another.</span>
+        <span>बोलो Board, for anyone who thinks in one language and has to explain in another.</span>
         <Link href="/privacy">Privacy</Link>
       </footer>
     </main>
@@ -171,7 +171,7 @@ function Strip({ language }: { language: string }) {
     <section className="strip" aria-label="What you can do here">
       <article className="study">
         <h2>Study it</h2>
-        <p>Stuck on attention at eleven at night? Ask the way you'd ask a friend, in {language === "English" ? "Hindi, Tamil or any of eleven languages" : `${language} or any of ten others`}. The technical words stay in English, so you learn the ones the interviewer will use.</p>
+        <p>Stuck on photosynthesis, GST or RAG at eleven at night? Ask the way you'd ask a friend, in {language === "English" ? "Hindi, Tamil or any of eleven languages" : `${language} or any of ten others`}. The technical words stay in English, so you learn the ones your exam or interviewer will use.</p>
         <p className="scripts" aria-hidden="true">
           {LANGUAGES.map((l) => (
             <span key={l.code} lang={l.code}>

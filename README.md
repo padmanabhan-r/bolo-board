@@ -32,11 +32,11 @@
 </div>
 
 You know how RAG works. You have built it. Then somebody across the table says "explain it to me", in English, and the words
-scatter.
+scatter. It happens with photosynthesis before a board exam and with GST in a job interview too.
 
-बोलो means "speak". Bolo Board is where you practise speaking. Ask your question the way you'd ask a friend, in Tamil or Hindi
+बोलो means "speak". Bolo Board is where you practise speaking. Ask about anything, the way you'd ask a friend, in Tamil or Hindi
 or any of eleven languages. A tutor answers out loud, and as it talks, the idea gets drawn in front of you, each part
-inked at the moment it is named. The technical words stay in English, because those are the ones the interviewer will use.
+inked at the moment it is named. The technical words stay in English, because those are the ones your exam or interviewer will use.
 
 When it finally makes sense, press one button and say it back in English. You hear what you missed in your own language, see it
 turn back into a dashed sketch on the drawing, and read a stronger version of the answer you just gave.
@@ -76,7 +76,7 @@ the button and play it again.
 </tr>
 </table>
 
-6. **Face an interview.** The interviewer asks first: a must-know question, your weakest subject, or something from your own
+6. **Face an interview.** The interviewer asks first: about the job or exam you are preparing for, your weakest subject, or something from your own
    resume.
 7. **Come back.** Every session is saved with its drawings and marks. Add your notes, and the tutor teaches from them and tells you
    which file an answer came from.
@@ -93,7 +93,8 @@ One kind of picture cannot explain everything, so the board has five:
 | How one number changes another | A chart, sometimes with a slider to turn yourself |
 | The kinds of something, a data model, a timeline | A mind map or the diagram you named |
 
-148 of the diagrams were drawn in advance for the most-asked questions. The rest are sketched live.
+Any subject works. AI engineering is the best prepared: 566 written answers and 148 diagrams drawn in advance. Everything else is
+explained and sketched live.
 
 ## Real runs
 
@@ -118,7 +119,7 @@ request got stuck; a spare one now starts after 5.5 s. After an English answer, 
 | The same wrong answer, marked five times | 3.0 out of 10, every time |
 | A one-page resume, from upload to ready | 4.9 s |
 
-The code has 108 automated tests. They use no key and make no paid calls.
+The code has 111 automated tests. They use no key and make no paid calls.
 
 ## The tech, part by part
 

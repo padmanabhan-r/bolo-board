@@ -41,6 +41,7 @@ export interface Script {
   transcript?: string;
   kind?: string;
   picture?: string;
+  subject?: string;
   answer?: string;
   /** Replies of the drawing model, in turn. The last one repeats. */
   drawings?: string[];
@@ -79,7 +80,7 @@ export function sarvam(script: Script = {}) {
         return Response.json({ job_id: "job-1" });
       case "/v2/systemone": {
         const answers = Object.entries<any>(body.questions).map(([id, q]) => {
-          if (q.type === "choice") return [id, { choice: id === "picture" ? (script.picture ?? "system") : (script.kind ?? "new_question") }];
+          if (q.type === "choice") return [id, { choice: id === "picture" ? (script.picture ?? "system") : id === "subject" ? (script.subject ?? "AI and machine learning") : (script.kind ?? "new_question") }];
           if (q.type === "score") return [id, { score: script.scores?.[id as "clear"] ?? 2 }];
           return [id, { noul: script.yes?.(q.instructions) ? 0.9 : 0.1 }];
         });
