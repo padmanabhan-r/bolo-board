@@ -15,9 +15,9 @@
 - **AI models (product):** none
 - **Track:** Learn a New Skill
 - **Sarvam products used:** language detection, in the key check only
-- **Credits spent:** 0
+- **Credits spent:** under 0.01
 - **Started:** 2026-12-25T18:15:43+05:30
-- **Last updated:** 2026-12-25T18:15:43+05:30
+- **Last updated:** 2026-12-25T18:23:16+05:30
 
 ## Log
 
@@ -27,10 +27,9 @@ Set up the page and its server. The page lists English and the ten Indian langua
 never sees it (`worker/index.ts`).
 
 - **Decision:** The learner picks a language before anything else, because every later step depends on it.
-- **Tests:** `npm test` ran, 3 passed. `npm run build` passed.
+- **Tests:** `npm test` ran, 3 passed. `npm run build` passed. `npm run check-key` passed with a live Sarvam key.
 - **Next:** One voice session that draws one diagram on the page.
 
 ## Known limitations
 
 - The page shows the language list only. There is no voice, drawing or sign-in yet.
-- `npm run check-key` has not passed with a live key yet.
