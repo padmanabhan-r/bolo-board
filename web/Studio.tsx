@@ -64,6 +64,7 @@ export function Studio({ me, lesson, id, mode, language }: { me: Me; lesson: Les
       </main>
     );
   const started = room.pages.length > 0;
+  const closed = me.secondsLeft <= 0 || !me.open;
   return (
     <main className={`studio${started ? " started" : room.mode === "interview" && !loading ? " wide" : ""}`}>
       {loading ? (
@@ -78,9 +79,9 @@ export function Studio({ me, lesson, id, mode, language }: { me: Me; lesson: Les
           onBroken={(page) => void lesson.redraw(page.key)}
         />
       ) : room.mode === "interview" ? (
-        <InterviewStart lesson={lesson} busy={room.phase === "thinking"} />
+        <InterviewStart lesson={lesson} busy={room.phase === "thinking" || closed} />
       ) : (
-        <StudyStart lesson={lesson} name={me.name} busy={room.phase !== "idle"} />
+        <StudyStart lesson={lesson} name={me.name} busy={room.phase !== "idle" || closed} />
       )}
       <aside>
         {started && (

@@ -338,6 +338,9 @@ legend small { color: var(--ink-soft); margin-left: 0.35rem; }
   .foot { padding: 0 1rem 1.5rem; }
 }
 @media (max-width: 480px) {
+  .board > header .count { display: none; }
+  .board > header { gap: 0.6rem; }
+  .minutes.low { padding: 0.15rem 0.4rem; }
   .bar { gap: 0.55rem; padding: 0 0.75rem; }
   .bar .minutes { font-size: 0.9375rem; }
   .minutes .long { display: none; }
