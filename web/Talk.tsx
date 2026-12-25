@@ -5,7 +5,7 @@ import { Icon } from "./Icons";
 import type { Lesson, Room, Step } from "./room";
 import { PROBLEMS } from "./words";
 
-export function Conversation({ room, language }: { room: Room; language: string }) {
+export function Conversation({ room, language, greeting }: { room: Room; language: string; greeting?: string }) {
   const box = useRef<HTMLDivElement>(null);
   const last = room.steps.at(-1);
   const speaking = room.sentence !== null;
@@ -22,6 +22,11 @@ export function Conversation({ room, language }: { room: Room; language: string 
   }, [room.sentence, speaking, room.steps.length, last?.heard, last?.marks, last?.problem]);
   return (
     <div className="talk" role="log" aria-label="Conversation" ref={box}>
+      {greeting && !room.steps.length && (
+        <div className="balloon tutor hello" lang={language}>
+          <p>{greeting}</p>
+        </div>
+      )}
       {room.steps.map((step, i) => (
         <Exchange key={step.key} step={step} language={language} speaking={i === room.steps.length - 1 ? room.sentence : null} busy={i === room.steps.length - 1 && room.phase === "thinking"} />
       ))}

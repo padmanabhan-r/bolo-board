@@ -1,11 +1,13 @@
 // The lesson screen: the board on one side, the conversation on the other.
 import { useEffect, useState, useSyncExternalStore } from "react";
+import { languageFor } from "../shared/languages";
 import type { Me, Mode, Progress, StoredFile } from "../shared/lesson";
 import { api } from "./api";
 import { BoardPanel } from "./BoardPanel";
 import { Icon } from "./Icons";
 import { Link, go } from "./router";
 import type { Lesson } from "./room";
+import { GREETINGS } from "./greetings";
 import { Conversation, Dock } from "./Talk";
 import { problemOf } from "./words";
 
@@ -91,7 +93,7 @@ export function Studio({ me, lesson, id, mode, language }: { me: Me; lesson: Les
             </Link>
           </div>
         )}
-        <Conversation room={room} language={language} />
+        <Conversation room={room} language={language} greeting={room.mode === "study" && !closed ? GREETINGS[languageFor(language)?.code ?? "en-IN"] : undefined} />
         {!(room.mode === "interview" && !started) && <Dock lesson={lesson} room={room} minutes={me.secondsLeft} open={me.open} />}
       </aside>
     </main>
