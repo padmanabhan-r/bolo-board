@@ -5,7 +5,7 @@ import { shapesOf } from "../shared/drawing";
 import { MAX_CLIP_SECONDS, MAX_PRACTICE_SECONDS, type Board, type ErrorCode, type Exchange, type LessonEvent, type Marks, type Mode, type Topic } from "../shared/lesson";
 import { ApiError, api, streamLesson } from "./api";
 import { Player, fromBase64 } from "./player";
-import { MicError, listen, type Listening, type MicProblem } from "./recorder";
+import { MicError, listen, prepare, type Listening, type MicProblem } from "./recorder";
 
 export type Problem = ErrorCode | MicProblem | "offline";
 export interface Step {
@@ -30,6 +30,8 @@ export interface Page {
 export interface Room {
   phase: "idle" | "listening" | "thinking" | "speaking";
   hearing: "ask" | "practice" | null;
+  /** The microphone is on and sound is arriving. */
+  ready: boolean;
   mode: Mode;
   sessionId: string | null;
   steps: Step[];
@@ -42,7 +44,7 @@ export interface Room {
   invited: boolean;
 }
 
-const fresh = (mode: Mode): Room => ({ phase: "idle", hearing: null, mode, sessionId: null, steps: [], pages: [], shown: 0, live: null, sentence: null, invited: false });
+const fresh = (mode: Mode): Room => ({ phase: "idle", hearing: null, ready: false, mode, sessionId: null, steps: [], pages: [], shown: 0, live: null, sentence: null, invited: false });
 /** A second of quiet ends a question. An answer has room for thinking. */
 const QUIET = { ask: 1.3, practice: 2.8 };
 let keys = 0;
@@ -99,15 +101,25 @@ export class Lesson {
 
   show = (shown: number) => this.#set({ shown, live: null });
 
+  /** Gets the microphone's parts ready. It stays off until the tap. */
+  warm = () => void prepare().catch(() => {});
+
+  #hearing(level: number, seconds: number) {
+    // The button says "listening" only once sound is really arriving.
+    if (seconds > 0 && !this.room.ready && this.room.phase === "listening") this.#set({ ready: true });
+    this.onLevel(level, seconds);
+  }
+
   /** One tap on the talk button: start, finish, or interrupt. */
   async talk(kind: "ask" | "practice") {
     if (this.room.phase === "listening") return this.#mic?.stop();
     this.stop();
     this.#player.unlock();
     const turn = this.#turn;
-    this.#set({ phase: "listening", hearing: kind, invited: false });
+    this.#set({ phase: "listening", hearing: kind, invited: false, ready: false });
+    api.wake();
     try {
-      const mic = await listen({ quiet: QUIET[kind], longest: kind === "ask" ? MAX_CLIP_SECONDS : MAX_PRACTICE_SECONDS, onLevel: (level, seconds) => this.onLevel(level, seconds) });
+      const mic = await listen({ quiet: QUIET[kind], longest: kind === "ask" ? MAX_CLIP_SECONDS : MAX_PRACTICE_SECONDS, onLevel: (level, seconds) => this.#hearing(level, seconds) });
       if (turn !== this.#turn) return mic.cancel();
       this.#mic = mic;
       const clips = await mic.done;

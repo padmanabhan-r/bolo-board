@@ -21,23 +21,37 @@ export interface Listening {
   cancel(): void;
 }
 
+/** Loads what the microphone needs ahead of the tap, so the first word is never lost to the network. */
+let ready: Promise<AudioContext> | null = null;
+export const prepare = () => (ready ??= open());
+async function open(): Promise<AudioContext> {
+  const context = new AudioContext();
+  await context.audioWorklet.addModule("/recorder-worklet.js");
+  return context;
+}
+
 export async function listen({ quiet, longest, onLevel }: { quiet: number; longest: number; onLevel: (level: number, seconds: number) => void }): Promise<Listening> {
   if (!navigator.mediaDevices?.getUserMedia) throw new MicError("missing");
   const stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true } }).catch((error: DOMException) => {
     throw new MicError(error.name === "NotFoundError" ? "missing" : "blocked");
   });
-  const context = new AudioContext();
-  const close = () => {
-    stream.getTracks().forEach((t) => t.stop());
-    if (context.state !== "closed") void context.close();
-  };
-  try {
-    await context.audioWorklet.addModule("/recorder-worklet.js");
+  const release = () => stream.getTracks().forEach((t) => t.stop());
+  const connect = async () => {
+    const context = await prepare();
     await context.resume();
-  } catch (error) {
-    close();
-    throw error;
-  }
+    return { context, source: context.createMediaStreamSource(stream) };
+  };
+  // A headset plugged in since then can change the sound's rate, and some browsers then need a new start.
+  const { context, source } = await connect()
+    .catch(() => {
+      ready = null;
+      return connect();
+    })
+    .catch((error) => {
+      ready = null;
+      release();
+      throw error;
+    });
 
   const chunks: Float32Array[] = [];
   const ear = new Ear();
@@ -48,7 +62,10 @@ export async function listen({ quiet, longest, onLevel }: { quiet: number; longe
     finish = (keep) => {
       if (finished) return;
       finished = true;
-      close();
+      release();
+      source.disconnect();
+      node.port.onmessage = null;
+      void context.suspend();
       onLevel(0, 0);
       if (!keep || ear.start === null) return resolve(null);
       // A little air before the first word and after the last, and none of the silence around them.
@@ -72,7 +89,7 @@ export async function listen({ quiet, longest, onLevel }: { quiet: number; longe
     if (silent > quiet * CHUNKS_PER_SECOND || seconds >= longest) finish(true);
     else if (ear.start === null && seconds > GIVE_UP_SECONDS) finish(false);
   };
-  context.createMediaStreamSource(stream).connect(node);
+  source.connect(node);
   // Unplugging the microphone ends the turn with what was heard so far.
   stream.getAudioTracks()[0]!.onended = () => finish(true);
   return { done, stop: () => finish(true), cancel: () => finish(false) };

@@ -21,6 +21,8 @@ const send = async <T>(method: string, path: string, body?: unknown) => (await (
 
 export const api = {
   me: () => get<Me>("/api/me"),
+  /** Opens the connection while the learner is still talking, so their words travel at once. */
+  wake: () => void fetch("/api/health").catch(() => {}),
   setUp: (details: { language: string; goal: string; agreed: boolean }) => send<Me>("PUT", "/api/me", details),
   invite: (code: string) => send("POST", "/api/invite", { code }),
   signOut: () => send("POST", "/api/sign-out"),

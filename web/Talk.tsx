@@ -125,6 +125,7 @@ export function Dock({ lesson, room, minutes, open }: { lesson: Lesson; room: Ro
   useEffect(() => {
     if (micProblem) setTyping(true);
   }, [micProblem]);
+  useEffect(() => lesson.warm(), [lesson]);
   useEffect(() => {
     lesson.onLevel = (level, seconds) => {
       button.current?.style.setProperty("--level", level.toFixed(3));
@@ -142,7 +143,7 @@ export function Dock({ lesson, room, minutes, open }: { lesson: Lesson; room: Ro
   const toAnswer = mode === "interview" && page?.state === "hidden";
   const answered = mode === "interview" && page && !toAnswer;
   const main = listening
-    ? { label: "Tap when you're done", run: () => void lesson.talk(hearing ?? "ask") }
+    ? { label: room.ready ? "Tap when you're done" : "Turning on your microphone", run: () => void lesson.talk(hearing ?? "ask") }
     : phase === "thinking"
       ? { label: "Stop", run: lesson.stop }
       : toAnswer
@@ -189,7 +190,7 @@ export function Dock({ lesson, room, minutes, open }: { lesson: Lesson; room: Ro
           <button ref={button} className={`go ${phase}`} onClick={main.run}>
             <Icon name={listening || phase === "thinking" ? "stop" : answered ? "next" : "mic"} />
             <span>{main.label}</span>
-            {listening && (
+            {listening && room.ready && (
               <span className="time">
                 <span ref={time}>0:00</span> / {clock(hearing === "practice" ? MAX_PRACTICE_SECONDS : MAX_CLIP_SECONDS)}
               </span>

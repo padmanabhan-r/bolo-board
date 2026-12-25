@@ -178,7 +178,9 @@ export async function drawPicture(kind: string, subject: Subject, sarvam: Sarvam
       if (board) return board;
     }
     const drawing = await sketch(subject, options);
-    return drawing && { kind: "sketch", drawing };
+    if (drawing) return { kind: "sketch", drawing };
+    // A map of the subject is still better than an empty board.
+    return await mermaid("overview", subject, options);
   } catch (error) {
     // The voice carries on without a picture.
     console.error("Drawing failed:", error instanceof Error ? error.message : error);

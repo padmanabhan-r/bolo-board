@@ -36,6 +36,22 @@ export interface Passage {
 /** Less than this is too short for a question and its answer. */
 const SHORTEST_TURN = 15;
 const read = <T>(text: string | null): T | null => (text ? (JSON.parse(text) as T) : null);
+const PERSON = "SELECT id, name, email, picture, language, goal, agreed_at, seconds_used FROM people WHERE id = ?";
+const FILES = "SELECT id, name, kind, status, pages, summary, job_id AS jobId FROM files WHERE person_id = ? ORDER BY created_at DESC, rowid DESC";
+const SESSION = "SELECT id, mode, language, title FROM sessions WHERE id = ? AND person_id = ?";
+const EXCHANGES = "SELECT kind, heard, said, stronger, topic, board, marks, sources FROM exchanges WHERE session_id = ? ORDER BY id";
+interface PersonRow extends Omit<Person, "agreed" | "secondsLeft"> {
+  agreed_at: string | null;
+  seconds_used: number;
+}
+interface ExchangeRow extends Pick<Exchange, "kind" | "heard" | "said" | "stronger"> {
+  topic: string | null;
+  board: string | null;
+  marks: string | null;
+  sources: string | null;
+}
+const personFrom = ({ agreed_at, seconds_used, ...rest }: PersonRow): Person => ({ ...rest, agreed: Boolean(agreed_at), secondsLeft: Math.max(0, FREE_SECONDS - seconds_used) });
+const exchangeFrom = (r: ExchangeRow): Exchange => ({ ...r, topic: read<Topic>(r.topic), board: read<Board>(r.board), marks: read<Marks>(r.marks), sources: read<string[]>(r.sources) ?? [] });
 const write = (value: unknown) => (value == null ? null : JSON.stringify(value));
 
 export class Store {
@@ -56,13 +72,21 @@ export class Store {
   }
 
   async person(id: string): Promise<Person | null> {
-    const row = await this.db
-      .prepare("SELECT id, name, email, picture, language, goal, agreed_at, seconds_used FROM people WHERE id = ?")
-      .bind(id)
-      .first<{ id: string; name: string; email: string; picture: string; language: string; goal: string; agreed_at: string | null; seconds_used: number }>();
-    if (!row) return null;
-    const { agreed_at, seconds_used, ...rest } = row;
-    return { ...rest, agreed: Boolean(agreed_at), secondsLeft: Math.max(0, FREE_SECONDS - seconds_used) };
+    const row = await this.db.prepare(PERSON).bind(id).first<PersonRow>();
+    return row && personFrom(row);
+  }
+
+  /** Everything a lesson needs to start, in one trip. The session is null when it belongs to someone else. */
+  async forLesson(personId: string, sessionId: string): Promise<{ person: Person | null; files: FileRow[]; session: Session | null; exchanges: Exchange[] }> {
+    const [people, files, sessions, exchanges] = await this.db.batch([
+      this.db.prepare(PERSON).bind(personId),
+      this.db.prepare(FILES).bind(personId),
+      this.db.prepare(SESSION).bind(sessionId, personId),
+      this.db.prepare(EXCHANGES).bind(sessionId),
+    ]);
+    const row = people!.results[0] as PersonRow | undefined;
+    const session = (sessions!.results[0] as Session | undefined) ?? null;
+    return { person: row ? personFrom(row) : null, files: files!.results as FileRow[], session, exchanges: session ? (exchanges!.results as ExchangeRow[]).map(exchangeFrom) : [] };
   }
 
   async setUp(id: string, language: string, goal: string, agreed: boolean): Promise<void> {
@@ -92,26 +116,31 @@ export class Store {
 
   /**
    * Sets time and money aside before a turn starts, so two tabs cannot spend the same minutes. The real amount
-   * replaces it in `settle`.
+   * replaces it in `settle`. A first turn opens its session in the same trip. Each step runs only if the one before it
+   * changed something.
    */
-  async hold(personId: string, seconds: number, rupees: number): Promise<Hold | "minutes_used_up" | "busy"> {
-    if (!(await this.spend(rupees))) return "busy";
-    const time = await this.db
-      .prepare("UPDATE people SET seconds_used = seconds_used + ?1 WHERE id = ?2 AND seconds_used + ?3 <= ?4 RETURNING seconds_used")
-      .bind(seconds, personId, SHORTEST_TURN, FREE_SECONDS)
-      .first();
-    if (time) return { personId, seconds, rupees };
-    await this.refund(rupees);
-    return "minutes_used_up";
+  async hold(personId: string, seconds: number, rupees: number, opening?: Omit<Session, "title">): Promise<Hold | "minutes_used_up" | "busy"> {
+    const [time, money] = await this.db.batch([
+      this.db
+        .prepare(
+          `UPDATE people SET seconds_used = seconds_used + ?1
+           WHERE id = ?2 AND seconds_used + ?3 <= ?4 AND (SELECT rupees FROM spending WHERE id = 1) + ?5 <= ?6 RETURNING seconds_used`,
+        )
+        .bind(seconds, personId, SHORTEST_TURN, FREE_SECONDS, rupees, this.budget),
+      this.db.prepare("UPDATE spending SET rupees = rupees + ?1 WHERE id = 1 AND changes() = 1 RETURNING rupees").bind(rupees),
+      ...(opening ? [this.db.prepare("INSERT INTO sessions (id, person_id, mode, language) SELECT ?, ?, ?, ? WHERE changes() = 1").bind(opening.id, personId, opening.mode, opening.language)] : []),
+    ]);
+    if (time!.results.length && money!.results.length) return { personId, seconds, rupees };
+    return (await this.person(personId))!.secondsLeft < SHORTEST_TURN ? "minutes_used_up" : "busy";
   }
 
   /** Swaps what was set aside for what was used. Returns the seconds left. */
   async settle(hold: Hold, seconds: number, rupees: number): Promise<number> {
-    const row = await this.db
-      .prepare("UPDATE people SET seconds_used = MAX(0, seconds_used - ?1 + ?2) WHERE id = ?3 RETURNING seconds_used")
-      .bind(hold.seconds, seconds, hold.personId)
-      .first<{ seconds_used: number }>();
-    await this.refund(hold.rupees - rupees);
+    const [time] = await this.db.batch([
+      this.db.prepare("UPDATE people SET seconds_used = MAX(0, seconds_used - ?1 + ?2) WHERE id = ?3 RETURNING seconds_used").bind(hold.seconds, seconds, hold.personId),
+      this.#refund(hold.rupees - rupees),
+    ]);
+    const row = time!.results[0] as { seconds_used: number } | undefined;
     return Math.max(0, FREE_SECONDS - (row?.seconds_used ?? FREE_SECONDS));
   }
 
@@ -120,20 +149,15 @@ export class Store {
     return Boolean(await this.db.prepare("UPDATE spending SET rupees = rupees + ?1 WHERE id = 1 AND rupees + ?1 <= ?2 RETURNING rupees").bind(rupees, this.budget).first());
   }
   async refund(rupees: number): Promise<void> {
-    await this.db.prepare("UPDATE spending SET rupees = MAX(0, rupees - ?) WHERE id = 1").bind(rupees).run();
+    await this.#refund(rupees).run();
   }
+  #refund = (rupees: number) => this.db.prepare("UPDATE spending SET rupees = MAX(0, rupees - ?) WHERE id = 1").bind(rupees);
 
   // Sessions
 
-  async startSession(personId: string, mode: Mode, language: string): Promise<Session> {
-    const id = crypto.randomUUID();
-    await this.db.prepare("INSERT INTO sessions (id, person_id, mode, language) VALUES (?, ?, ?, ?)").bind(id, personId, mode, language).run();
-    return { id, mode, language, title: "" };
-  }
-
   /** Null when the session does not exist or belongs to someone else. */
   session(personId: string, id: string): Promise<Session | null> {
-    return this.db.prepare("SELECT id, mode, language, title FROM sessions WHERE id = ? AND person_id = ?").bind(id, personId).first<Session>();
+    return this.db.prepare(SESSION).bind(id, personId).first<Session>();
   }
 
   async sessions(personId: string): Promise<SessionSummary[]> {
@@ -148,11 +172,8 @@ export class Store {
   }
 
   async exchanges(sessionId: string): Promise<Exchange[]> {
-    const { results } = await this.db
-      .prepare("SELECT kind, heard, said, stronger, topic, board, marks, sources FROM exchanges WHERE session_id = ? ORDER BY id")
-      .bind(sessionId)
-      .all<{ kind: Exchange["kind"]; heard: string; said: string; stronger: string; topic: string | null; board: string | null; marks: string | null; sources: string | null }>();
-    return results.map((r) => ({ ...r, topic: read<Topic>(r.topic), board: read<Board>(r.board), marks: read<Marks>(r.marks), sources: read<string[]>(r.sources) ?? [] }));
+    const { results } = await this.db.prepare(EXCHANGES).bind(sessionId).all<ExchangeRow>();
+    return results.map(exchangeFrom);
   }
 
   async addExchange(sessionId: string, e: Exchange): Promise<void> {
@@ -205,7 +226,7 @@ export class Store {
   // Files
 
   async files(personId: string): Promise<FileRow[]> {
-    const { results } = await this.db.prepare("SELECT id, name, kind, status, pages, summary, job_id AS jobId FROM files WHERE person_id = ? ORDER BY created_at DESC, rowid DESC").bind(personId).all<FileRow>();
+    const { results } = await this.db.prepare(FILES).bind(personId).all<FileRow>();
     return results;
   }
   async addFile(personId: string, file: { id: string; name: string; kind: string; jobId: string | null }): Promise<void> {

@@ -56,3 +56,24 @@ test("nearly every finished diagram survives being written as a sketch and read 
   expect(library).toHaveLength(148);
   expect(survived).toBeGreaterThanOrEqual(140);
 });
+
+const small = ["title Cache", "caption Reuse", "box a 60 100 120 60 data | Query", "box b 260 100 120 60 compute | Attend", "box c 460 100 120 60 model | Token", "arrow a -> b data", "arrow b -> c data"];
+test("a name used twice is a slip, not a lost drawing", () => {
+  const { drawing, problems, mess } = readSketch([...small, "box a 60 300 120 60 data | Query again"].join("\n"));
+  expect(drawing).not.toBeNull();
+  expect(problems.join()).toContain("used twice");
+  const arrow = drawing!.items.find((i) => i.kind === "arrow")!;
+  expect(arrow.points[0]![1]).toBeLessThan(200);
+  expect(mess).toBeGreaterThan(readSketch(small.join("\n")).mess);
+});
+test("an arrow that carries a place and size also draws the box it points to", () => {
+  const { drawing, problems } = readSketch([...small, "arrow b -> ff 260 260 150 62 model | Feed-forward | one token"].join("\n"));
+  expect(problems).toEqual([]);
+  const shape = drawing!.items.find((i) => i.kind === "box" && i.id === "ff");
+  expect(shape).toMatchObject({ label: "Feed-forward", lines: ["one token"] });
+  expect(drawing!.items.filter((i) => i.kind === "arrow")).toHaveLength(3);
+});
+test("a drawing that says too little, or whose arrows mostly lead nowhere, is refused", () => {
+  expect(readSketch(small.slice(0, 4).join("\n")).drawing).toBeNull();
+  expect(readSketch([...small.slice(0, 5), "arrow a -> x data", "arrow y -> b data", "arrow a -> b data"].join("\n")).drawing).toBeNull();
+});

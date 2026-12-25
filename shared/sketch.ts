@@ -20,13 +20,20 @@ interface Link {
 }
 
 /**
- * Reads a sketch. `problems` is written for whoever drew it, so it can be sent straight back. `mess` counts what still
- * looks untidy, such as an arrow that has to cross a box, so the better of two sketches can be chosen.
+ * Reads a sketch. Small slips are repaired, and the drawing is null only when the board could not be read at all.
+ * `problems` is written for whoever drew it, so it can be sent straight back. `mess` counts slips and what still looks
+ * untidy, such as an arrow that has to cross a box, so the better of two sketches can be chosen.
  */
 export function readSketch(text: string): { drawing: Drawing | null; problems: string[]; mess: number } {
   const items: Item[] = [];
   const links: Link[] = [];
+  const boxed: Shape[] = [];
   const problems: string[] = [];
+  let slips = 0;
+  const slip = (cost: number, problem: string) => {
+    slips += cost;
+    problems.push(problem);
+  };
   let title = "";
   let caption = "";
 
@@ -43,21 +50,24 @@ export function readSketch(text: string): { drawing: Drawing | null; problems: s
     else if (kind === "caption") caption = line.slice(7).replace(/^\s*\|?\s*/, "");
     else if ((SHAPES as readonly string[]).includes(kind) || kind === "region") {
       const [x, y, w, h] = numbers.slice(-4);
-      if (h === undefined) problems.push(`"${line}" needs x y width height.`);
+      if (h === undefined) slip(3, `"${line}" needs x y width height.`);
       else if (kind === "region") items.push({ kind, x: x!, y: y!, w: w!, h, role, label: labels[0] ?? "", dashed: !words.includes("solid") });
       else items.push({ kind: kind as ShapeKind, id: words[1]!, x: x!, y: y!, w: w!, h, role, label: labels[0] || words[1]!, ...(labels.length > 1 ? { lines: labels.slice(1).filter(Boolean) } : {}) });
     } else if (kind === "strip" || kind === "panel") {
       const [x, y, w, h] = numbers.slice(-4);
-      if (h === undefined) problems.push(`"${line}" needs x y width height.`);
+      if (h === undefined) slip(3, `"${line}" needs x y width height.`);
       else if (kind === "strip") items.push({ kind, id: nameOf(words), x: x!, y: y!, w: w!, h: Math.max(h, 24), role, cells: labels });
       else items.push({ kind, id: nameOf(words), x: x!, y: y!, w: w!, h: panelHeight(labels, w!), role, label: labels[0] ?? "", rows: labels.slice(1) });
     } else if (kind === "arrow") {
       const [, from, to] = head.match(/^arrow\s+(\S+)\s*->\s*(\S+)/i) ?? [];
-      if (from && to) links.push({ from, to, role, dashed: words.includes("dashed"), label: labels[0] ?? "", line });
-      else problems.push(`"${line}" must be written: arrow from -> to role | label`);
+      const [x, y, w, h] = numbers.slice(-4);
+      if (from && to) links.push({ from, to, role, dashed: words.includes("dashed"), label: h === undefined ? (labels[0] ?? "") : "", line });
+      // An arrow with a place and a size is also drawing the box it points to.
+      if (from && to && h !== undefined) boxed.push({ kind: "box", id: to, x: x!, y: y!, w: w!, h, role, label: labels[0] || to, ...(labels.length > 1 ? { lines: labels.slice(1).filter(Boolean) } : {}) });
+      if (!from || !to) slip(3, `"${line}" must be written: arrow from -> to role | label`);
     } else if (kind === "text") {
       const [x, y] = numbers;
-      if (y === undefined) problems.push(`"${line}" needs x y.`);
+      if (y === undefined) slip(3, `"${line}" needs x y.`);
       else
         items.push({
           kind,
@@ -73,35 +83,38 @@ export function readSketch(text: string): { drawing: Drawing | null; problems: s
     } else if (kind === "cells") {
       const [x, y, cell] = numbers;
       const rows = labels.map((row) => row.split(/[\s,]+/).filter(Boolean).map(Number));
-      if (cell === undefined || !rows.length || rows.some((row) => row.some(Number.isNaN))) problems.push(`"${line}" needs x y size and rows of numbers from 0 to 1.`);
+      if (cell === undefined || !rows.length || rows.some((row) => row.some(Number.isNaN))) slip(3, `"${line}" needs x y size and rows of numbers from 0 to 1.`);
       else items.push({ kind, x: x!, y: y!, cell, rows, role });
-    } else problems.push(`"${words[0]}" is not something you can draw.`);
+    } else slip(3, `"${words[0]}" is not something you can draw.`);
   }
 
-  if (!title) problems.push("There is no title.");
+  items.push(...boxed.filter((b) => !items.some((i) => "id" in i && i.id === b.id)));
+  if (!title) slip(4, "There is no title.");
   const shapes = items.filter(isShape);
-  if (shapes.length < 3) problems.push(`A drawing needs at least 3 shapes, not ${shapes.length}.`);
-  if (shapes.length > 18) problems.push(`Use at most 18 shapes, not ${shapes.length}.`);
+  if (shapes.length > 18) slip(2 * (shapes.length - 18), `Use at most 18 shapes, not ${shapes.length}.`);
   const named = items.filter((i): i is Named => "id" in i && Boolean(i.id));
   const ids = named.map((s) => s.id);
-  for (const id of new Set(ids.filter((id, i) => ids.indexOf(id) !== i))) problems.push(`The name "${id}" is used twice.`);
+  for (const id of new Set(ids.filter((id, i) => ids.indexOf(id) !== i))) slip(6, `The name "${id}" is used twice.`);
   const lost = links.filter((l) => !ids.includes(l.from) || !ids.includes(l.to));
-  // One stray arrow is left out. More than that, and the drawing would no longer say what was meant.
-  if (lost.length > 1) for (const l of lost) problems.push(`"${l.line}" names something that is not on the board.`);
+  // A stray arrow is left out. When most of them are, the drawing no longer says what was meant.
+  for (const l of lost) slip(4, `"${l.line}" names something that is not on the board.`);
 
   for (const s of shapes) fit(s);
   settle(shapes);
-  problems.push(...makeRoom(items));
-  if (problems.length) return { drawing: null, problems, mess: Infinity };
+  const crowded = makeRoom(items);
+  problems.push(...crowded);
+  const height = Math.round(Math.max(0, ...items.map((i) => boxOf(i).y + boxOf(i).h)) + 26);
+  if (height > TALLEST + 26) slip(3 + (height - TALLEST) / 25, "The drawing runs below the board. Use fewer parts.");
+  if (shapes.length < 3) problems.push(`A drawing needs at least 3 shapes, not ${shapes.length}.`);
+  if (crowded.length || shapes.length < 3 || lost.length * 2 > links.length || height > TALLEST * 1.4) return { drawing: null, problems, mess: Infinity };
 
-  const height = Math.round(Math.max(...items.map((i) => boxOf(i).y + boxOf(i).h)) + 26);
   const blocks = items.filter((i) => i.kind !== "region").map(boxOf);
   // Arrow labels keep clear of the shapes, and of the names the regions wear in their corners.
   const names = items.filter((i) => i.kind === "region").map((r) => ({ x: r.x + 12, y: r.y + 8, w: widthOf(r.label, 12.5, true) + 8, h: 20 }));
   const { arrows, mess } = route(named, links.filter((l) => !lost.includes(l) && l.from !== l.to), blocks, names);
   // Regions go behind everything; arrows come before words so that no label is crossed out.
   const rank = (i: Item) => (i.kind === "region" ? 0 : i.kind === "arrow" ? 2 : i.kind === "text" ? 3 : 1);
-  return { drawing: { title, caption, width: CANVAS, height, items: inOrder([...items, ...arrows], rank) }, problems, mess: mess + lost.length * 4 };
+  return { drawing: { title, caption, width: CANVAS, height, items: inOrder([...items, ...arrows], rank) }, problems, mess: mess + slips };
 }
 
 type Named = Extract<Item, { w: number }> & { id: string };
@@ -258,7 +271,6 @@ function makeRoom(items: Item[]): string[] {
   for (const p of parts) {
     const b = boxOf(p);
     if (b.x < 0 || b.x + b.w > CANVAS) problems.push(`${called(p)} does not fit across the board.`);
-    if (b.y + b.h > TALLEST) problems.push(`${called(p)} ends up below the board. Use fewer parts.`);
   }
   return problems;
 }
@@ -280,7 +292,8 @@ const port = (s: Box, side: Side, shift = 0): Point =>
 
 /** Finds a path for every arrow that goes round the other shapes, with as few bends as it can. */
 function route(named: Named[], links: Link[], blocks: Box[], names: Box[]): { arrows: Arrow[]; mess: number } {
-  const byId = new Map(named.map((s) => [s.id, s]));
+  // When a name was used twice, arrows go to the shape that had it first.
+  const byId = new Map(named.toReversed().map((s) => [s.id, s]));
   const others = (a: Named, b: Named) => blocks.filter((o) => ![a, b].some((s) => o.x === s.x && o.y === s.y));
   const busy = new Map<string, number>();
   const taken: Point[][] = [];

@@ -9,7 +9,7 @@ import { byId, examplesFor } from "./knowledge";
 import { drawPicture, teach, type Before, type Clip, type Learner, type Send } from "./lesson";
 import { mark } from "./practice";
 import { Sarvam, SarvamError, type Message } from "./sarvam";
-import { Store, type Person, type Session } from "./store";
+import { Store, type Person } from "./store";
 
 export interface Env {
   DB: D1Database;
@@ -55,6 +55,7 @@ class Refusal extends Error {
 /** Set aside before each turn. More than a turn has ever cost. */
 const HOLD = { turn: { seconds: 120, rupees: 4 }, practice: { seconds: 150, rupees: 4 }, question: { seconds: 30, rupees: 1 } };
 type LessonKind = keyof typeof HOLD;
+const LESSONS: Record<string, LessonKind> = { "POST /api/turn": "turn", "POST /api/practice": "practice", "POST /api/question": "question" };
 const MAX_BODY = 4_000_000;
 
 interface Call {
@@ -115,7 +116,9 @@ async function answer(call: Call, pathname: string): Promise<Response> {
 
   // Everything below belongs to one person.
   const id = await whoIs(request, env.SESSION_SECRET);
-  const person = id ? await store.person(id) : null;
+  if (!id) throw new Refusal("not_signed_in");
+  if (route in LESSONS) return lesson(call, id, LESSONS[route]!);
+  const person = await store.person(id);
   if (!person) throw new Refusal("not_signed_in");
   const files = () => new Files(store, env.FILES, new Sarvam(env.SARVAM_API_KEY));
   const [, resource, key] = pathname.match(/^\/api\/(sessions|files)\/([\w-]{36})$/) ?? [];
@@ -141,12 +144,6 @@ async function answer(call: Call, pathname: string): Promise<Response> {
       return upload(call, person, files());
     case "POST /api/redraw":
       return redraw(call, person);
-    case "POST /api/turn":
-      return lesson(call, person, "turn");
-    case "POST /api/practice":
-      return lesson(call, person, "practice");
-    case "POST /api/question":
-      return lesson(call, person, "question");
   }
   if (key && resource === "sessions") {
     const session = await store.session(person.id, key);
@@ -247,8 +244,7 @@ async function redraw({ request, env, store }: Call, person: Person): Promise<Re
 }
 
 /** Runs one part of a lesson, streams it to the page as it happens, and saves what was said. */
-async function lesson({ request, env, ctx, store }: Call, person: Person, kind: LessonKind): Promise<Response> {
-  if (!person.agreed) throw new Refusal();
+async function lesson({ request, env, ctx, store }: Call, personId: string, kind: LessonKind): Promise<Response> {
   if (Number(request.headers.get("content-length") ?? 0) > MAX_BODY) throw new Refusal("too_long");
   const form = await request.formData().catch(() => {
     throw new Refusal();
@@ -267,17 +263,17 @@ async function lesson({ request, env, ctx, store }: Call, person: Person, kind: 
   if (kind === "practice" && !clips.length) throw new Refusal();
 
   const wanted = field("session", 40);
-  let session: Session | null = wanted ? await store.session(person.id, wanted) : null;
+  const { person, files, session, exchanges } = await store.forLesson(personId, wanted);
+  if (!person) throw new Refusal("not_signed_in");
+  if (!person.agreed) throw new Refusal();
   if (wanted && !session) throw new Refusal("not_found");
-  const [exchanges, files] = await Promise.all([session ? store.exchanges(session.id) : [], store.files(person.id)]);
   const now = before(exchanges);
   if (kind === "practice" && !now.topic) throw new Refusal();
 
-  const hold = await store.hold(person.id, HOLD[kind].seconds, HOLD[kind].rupees);
+  const opening = session ? undefined : { id: crypto.randomUUID(), mode: (kind === "turn" ? "study" : "interview") as Mode, language: language.code };
+  const sessionId = (session ?? opening)!.id;
+  const hold = await store.hold(person.id, HOLD[kind].seconds, HOLD[kind].rupees, opening);
   if (typeof hold === "string") throw new Refusal(hold);
-  const mode: Mode = kind === "turn" ? "study" : "interview";
-  session ??= await store.startSession(person.id, mode, language.code);
-  const sessionId = session.id;
 
   const stopped = new AbortController();
   const sarvam = new Sarvam(env.SARVAM_API_KEY, undefined, stopped.signal);

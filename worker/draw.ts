@@ -61,12 +61,17 @@ export interface Subject {
 type Message = { role: "system" | "user" | "assistant"; content: string };
 
 async function ask(messages: Message[], temperature: number, options: DrawOptions): Promise<string> {
-  const res = await (options.fetch ?? fetch)("https://api.sarvam.ai/v2/chat/completions", {
+  const send = () => (options.fetch ?? fetch)("https://api.sarvam.ai/v2/chat/completions", {
     method: "POST",
     headers: { "api-subscription-key": options.key, "content-type": "application/json" },
     signal: options.signal,
     body: JSON.stringify({ model: MODEL, messages, reasoning_effort: "none", temperature, max_tokens: MAX_TOKENS }),
   });
+  let res = await send();
+  if (res.status === 429 || res.status >= 500) {
+    await new Promise((resolve) => setTimeout(resolve, 600));
+    res = await send();
+  }
   if (!res.ok) throw new Error(`Sarvam answered ${res.status}: ${(await res.text()).slice(0, 300)}`);
   const body = (await res.json()) as { choices: { message: { content: string | null } }[]; usage: Usage };
   options.count?.(body.usage);
@@ -74,7 +79,10 @@ async function ask(messages: Message[], temperature: number, options: DrawOption
 }
 const about = ({ question, notes }: Subject) => `Question: ${question}${notes ? `\n\nThe answer, which the drawing must match:\n${notes}` : ""}`;
 
-/** Sketches the subject twice at once and keeps the tidier one. If neither can be drawn, one is sent back to be fixed. */
+/** Above this, a sketch has slips worth a second round. */
+const UNTIDY = 12;
+
+/** Sketches the subject twice at once and keeps the tidier one. If neither is good enough, one is sent back to be fixed. */
 export async function sketch(subject: Subject, options: DrawOptions): Promise<Drawing | null> {
   const shown = (subject.examples ?? []).map((e, i) => `Example ${i + 1}, on a nearby subject. Match its quality, not its layout:\n${e}\n\n`).join("");
   const opening: Message[] = [
@@ -86,13 +94,15 @@ export async function sketch(subject: Subject, options: DrawOptions): Promise<Dr
   if (!replies.length) throw (results[0] as PromiseRejectedResult).reason;
   const tries = replies.map((reply) => ({ reply, ...readSketch(reply) })).sort((a, b) => a.mess - b.mess);
   const best = tries[0]!;
-  if (best.drawing) return best.drawing;
+  const named = (drawing: Drawing | null) => drawing && { ...drawing, title: drawing.title || subject.question.slice(0, 90) };
+  if (best.drawing && (best.mess < UNTIDY || !best.problems.length)) return named(best.drawing);
+  console.warn("Sketch sent back:", best.problems.slice(0, 4).join(" / "));
   const fixed = await ask(
-    [...opening, { role: "assistant", content: best.reply }, { role: "user", content: `That cannot be drawn:\n- ${best.problems.slice(0, 12).join("\n- ")}\nSend all the lines again with these fixed.` }],
+    [...opening, { role: "assistant", content: best.reply }, { role: "user", content: `That does not work yet:\n- ${best.problems.slice(0, 12).join("\n- ")}\nSend all the lines again with these fixed.` }],
     0.4,
     options,
-  );
-  return readSketch(fixed).drawing;
+  ).then(readSketch, () => null);
+  return named(fixed?.drawing && fixed.mess < best.mess ? fixed.drawing : best.drawing);
 }
 
 /** Pictures with a layout of their own, written as Mermaid. */

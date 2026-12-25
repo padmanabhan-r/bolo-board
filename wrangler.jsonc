@@ -11,5 +11,7 @@
   "d1_databases": [{ "binding": "DB", "database_name": "bolo-board", "database_id": "453f4876-cb60-4132-9984-80f273705b96" }],
   "r2_buckets": [{ "binding": "FILES", "bucket_name": "bolo-board-files" }],
   "vars": { "BUDGET_RUPEES": "400" },
+  // Runs next to Sarvam in Mumbai, wherever the visitor's own connection lands.
+  "placement": { "region": "aws:ap-south-1" },
   "observability": { "enabled": true }
 }
