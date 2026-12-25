@@ -43,6 +43,10 @@ export interface Script {
   picture?: string;
   subject?: string;
   answer?: string;
+  /** What the fact writer says, or null when it fails. */
+  facts?: string | null;
+  /** The question an examiner asks. */
+  exam?: string;
   /** Replies of the drawing model, in turn. The last one repeats. */
   drawings?: string[];
   embedding?: number[];
@@ -89,6 +93,10 @@ export function sarvam(script: Script = {}) {
       case "/v2/chat/completions": {
         const usage = { prompt_tokens: 100, completion_tokens: 50 };
         if (!body.stream) {
+          const role = body.messages[0].content as string;
+          const written = role.includes("notes a teacher speaks from") ? (script.facts === undefined ? "Facts first." : script.facts) : role.includes("must not take anything untrue") ? (script.exam ?? "Why?") : undefined;
+          if (written === null) return new Response("no", { status: 400 });
+          if (written !== undefined) return Response.json({ choices: [{ message: { content: written } }], usage });
           const replies = script.drawings ?? [SKETCH];
           return Response.json({ choices: [{ message: { content: replies[Math.min(drawn++, replies.length - 1)] } }], usage });
         }

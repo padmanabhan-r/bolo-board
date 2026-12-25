@@ -3,8 +3,10 @@
 import { isShape } from "../shared/drawing";
 import type { Board, Marks, Topic } from "../shared/lesson";
 import { takeSentences } from "../shared/sentences";
+import { EXPERIENCE } from "./coach";
 import { byId, drawingFor, examplesFor, isAI } from "./knowledge";
 import { Speech, drawPicture, type Before, type Clip, type Learner, type Send } from "./lesson";
+import { factsFor } from "./facts";
 import type { Question, Sarvam } from "./sarvam";
 import { termsFor } from "./terms";
 
@@ -53,7 +55,7 @@ export async function mark({ learner, clips, topic, board, explanation }: Practi
   if (said.split(/\s+/).length < 5) return send({ type: "error", code: "no_speech" });
   send({ type: "heard", text: said });
 
-  const reference = byId(topic.id)?.answer.slice(0, 2600) || explanation;
+  const reference = byId(topic.id)?.answer.slice(0, 2600) || explanation || (topic.area === EXPERIENCE ? "" : await factsFor(topic.question, sarvam));
   const about = `Interview question: ${topic.question}\n${reference ? `\nReference answer:\n${reference}\n` : ""}\nWhat the learner said, written down by a machine that may mishear a word:\n${said}`;
 
   const [picture, scores, gap] = await Promise.all([

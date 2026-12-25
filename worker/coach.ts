@@ -4,6 +4,7 @@ import { isAboutAI, type Progress, type Topic } from "../shared/lesson";
 import { takeSentences } from "../shared/sentences";
 import { byId, everyQuestion, isAI, topicFor, type Known } from "./knowledge";
 import { Speech, type Learner, type Send } from "./lesson";
+import { examQuestion } from "./facts";
 import type { Sarvam } from "./sarvam";
 
 export type Source = "resume" | "goal" | "weak" | "any";
@@ -47,7 +48,8 @@ function brief({ learner, source, progress }: Interview): { system: string; abou
     area: subject.slice(0, 60),
   };
 }
-const EXPERIENCE = "Your experience";
+/** Questions about their own work. Only they know the facts. */
+export const EXPERIENCE = "Your experience";
 
 export async function askNext(interview: Interview, sarvam: Sarvam, send: Send): Promise<void> {
   const { asked } = interview;
@@ -55,7 +57,7 @@ export async function askNext(interview: Interview, sarvam: Sarvam, send: Send):
   let topic: Topic;
   if (wanted) {
     const before = asked.length ? `\n\nAlready asked, so choose something else:\n${asked.slice(0, 12).map((t) => `- ${t.question}`).join("\n")}` : "";
-    const question = await sarvam.writeAll([{ role: "system", content: wanted.system }, { role: "user", content: wanted.about + before }], 120);
+    const question = (await examQuestion(wanted.system, wanted.about + before, sarvam)).trim();
     topic = { id: "", question: question.replace(/^["']|["']$/g, "").slice(0, 400), area: wanted.area };
   } else topic = topicFor(byId(pickQuestion(interview).id)!);
 

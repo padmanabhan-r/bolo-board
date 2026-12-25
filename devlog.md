@@ -90,6 +90,9 @@ and drawings grow to fill the board, with larger words wherever they fit (`share
 - **Any subject:** The tutor used to turn away questions outside AI. It now teaches whatever is asked, and practice questions come from the
   job or exam the learner named. Sarvam Prism names the subject first, so "What is recursion?" no longer sits next to an AI answer (`worker/lesson.ts`,
   `worker/coach.ts`).
+- **Fixed:** Asked who won the 1983 World Cup, the tutor said India beat England. It was the West Indies. Outside the written set, short facts
+  are now written first by DeepSeek V4.1 Flash on Sarvam's Token Factory, in 1.1 to 1.8 seconds. The voice, the drawing and the marks all work from them, and a
+  date or a score is said only when it is certain (`worker/facts.ts`).
 - **Clearer sketches:** No words under 12 px in 23 new drawings, where 8 parts had them before. Arrows keep off the captions and each way
   out of a decision gets its own side (`shared/sketch.ts`).
 - **Fixed:** Drawings about RAG sometimes carried a side list on retrying failed requests, picked up from the example that shows how a
@@ -106,7 +109,7 @@ and drawings grow to fill the board, with larger words wherever they fit (`share
   request starts after 5.5 s.
 - **Checked on the live site:** two people asking at once each got their own answer. One person cannot open, delete or practise in
   another's session. When the 30 minutes run out, lessons stop and old sessions still open.
-- **Tests:** `npm test` ran, 111 passed.
+- **Tests:** `npm test` ran, 112 passed.
 
 ## Known limitations
 

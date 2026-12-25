@@ -62,7 +62,7 @@ export interface Subject {
 }
 type Message = { role: "system" | "user" | "assistant"; content: string };
 
-async function ask(messages: Message[], temperature: number, options: DrawOptions): Promise<string> {
+export async function ask(messages: Message[], temperature: number, options: DrawOptions): Promise<string> {
   const send = () => (options.fetch ?? fetch)("https://api.sarvam.ai/v2/chat/completions", {
     method: "POST",
     headers: { "api-subscription-key": options.key, "content-type": "application/json" },

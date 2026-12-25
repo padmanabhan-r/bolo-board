@@ -5,6 +5,7 @@ import { isShape } from "../shared/drawing";
 import { takeSentences } from "../shared/sentences";
 import { chart, mermaid, sketch, type MermaidKind, type Subject } from "./draw";
 import { AI, byId, closest, drawingFor, examplesFor, isAI, topicFor, type Known } from "./knowledge";
+import { factsFor } from "./facts";
 import type { Message, Question, Sarvam } from "./sarvam";
 import type { Passage } from "./store";
 import { termsFor } from "./terms";
@@ -41,7 +42,7 @@ const ANSWER_TOKENS = 1100;
 /** A match this close is the same question, whatever subject it seems to belong to. */
 const SAME_QUESTION = 0.9;
 
-function instructions({ language, goal, background }: Learner, notes: Known[], passages: Passage[], onBoard: string): string {
+function instructions({ language, goal, background }: Learner, notes: Pick<Known, "question" | "answer">[], passages: Passage[], onBoard: string): string {
   const { name, script } = language;
   const voice =
     name === "English"
@@ -54,12 +55,12 @@ ${voice}
 When they ask a question:
 - The first sentence answers it directly.
 - Then say how it works, one step after another, naming each part with the English word an expert would use.
-- Finish with one concrete example, trade-off or common mistake that they are likely to be asked about next.
+- Finish with one concrete example, trade-off or common mistake.
 - Seven to nine short sentences, 90 to 120 words in total.
 When they ask more about the same topic, or about one part of the diagram, answer just that in three to five short sentences.
 
 This is speech. Use short sentences of under 20 words. No lists, headings, symbols, formulas, code or links. Say a formula in words. Do not greet them, do not praise the question, and do not end by offering more help.
-Examples come from everyday life in India, with money in rupees. Say only what you are sure is true. Never invent a number, a paper or a product.
+Examples come from everyday life in India, with money in rupees. Say only what you are sure is true. Say a name, date, score or number only when it is in your notes or you are certain of it. Never say what they may be asked next. Never invent a number, a paper or a product.
 If they ask what to do about their own health, legal trouble or money, explain how the thing works in general and say in one sentence who to see about their own case. If an answer would help someone hurt people, say in one sentence that you cannot teach that.
 If you cannot tell what they meant, ask them to say it again, in one sentence.${goal ? `\n\nThey are preparing for: ${goal}` : ""}${background ? `\n\nTheir background, from their resume. Use it to pick an example they would recognise, when one fits:\n${background}` : ""}${
     onBoard ? `\n\nOn the board now: ${onBoard}\nUse these names for the parts as you explain, so they can follow along.` : ""
@@ -166,9 +167,12 @@ export async function teach(turn: Turn, sarvam: Sarvam, send: Send): Promise<voi
   const subject = { question: isNew ? text : `${turn.topic!.question}\nThe learner now asks: ${text}`, examples: isAI(topic?.area ?? area) ? examplesFor(embedding) : [] };
   const drawFrom = (facts: string) => drawPicture(kindOfPicture, { ...subject, notes: facts }, sarvam).then((b) => send({ type: "board", board: b }));
   // With written notes the drawing can start at once. Otherwise it waits to hear what the tutor says.
-  const early = mustDraw && notes[0] ? drawFrom(notes[0].answer.slice(0, 2400)) : null;
+  // Outside the written set, short facts are written first, so the voice and the drawing say the same true things.
+  const facts = !notes.length && wants !== "chat" && !passages.length ? await factsFor(subject.question, sarvam) : "";
+  const teachFrom = facts ? [{ question: subject.question, answer: facts }] : notes;
+  const early = mustDraw && teachFrom[0] ? drawFrom(teachFrom[0].answer.slice(0, 2400)) : null;
 
-  const messages: Message[] = [{ role: "system", content: instructions(learner, notes, passages, describe(onBoard)) }, ...history, { role: "user", content: text }];
+  const messages: Message[] = [{ role: "system", content: instructions(learner, teachFrom, passages, describe(onBoard)) }, ...history, { role: "user", content: text }];
   const { said, finished } = await speakAnswer(messages, sarvam, learner.language, send);
   await Promise.all([finished, early, mustDraw && !early && drawFrom(said)]);
 }

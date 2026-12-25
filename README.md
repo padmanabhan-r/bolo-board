@@ -119,7 +119,7 @@ request got stuck; a spare one now starts after 5.5 s. After an English answer, 
 | The same wrong answer, marked five times | 3.0 out of 10, every time |
 | A one-page resume, from upload to ready | 4.9 s |
 
-The code has 111 automated tests. They use no key and make no paid calls.
+The code has 112 automated tests. They use no key and make no paid calls.
 
 ## The tech, part by part
 
