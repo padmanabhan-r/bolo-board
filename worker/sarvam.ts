@@ -63,12 +63,12 @@ export class Sarvam {
   }
 
   /** Text to speech, as a base64 MP3. */
-  async speak(text: string, language: LanguageCode): Promise<string> {
+  async speak(text: string, language: LanguageCode, voice: string = languageFor(language)!.voice): Promise<string> {
     const { audios } = await this.#send<{ audios: string[] }>("/text-to-speech", {
       text,
       language_code: language,
       model: "bulbul:v4-flash",
-      speaker: languageFor(language)!.voice,
+      speaker: voice,
       output_audio_codec: "mp3",
     });
     const mp3 = audios[0]!;

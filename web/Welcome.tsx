@@ -2,7 +2,7 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 import type { Drawing as DrawingData } from "../shared/drawing";
 import { LANGUAGES, languageFor, type LanguageCode } from "../shared/languages";
-import type { LessonEvent, Me } from "../shared/lesson";
+import type { Me, Scene } from "../shared/lesson";
 import { api } from "./api";
 import { BoardPanel } from "./BoardPanel";
 import { Drawing } from "./Drawing";
@@ -12,10 +12,6 @@ import type { Lesson } from "./room";
 import { Conversation } from "./Talk";
 import { problemOf } from "./words";
 import poster from "./poster.json";
-
-interface Sample {
-  events: LessonEvent[];
-}
 
 export function Welcome({ me, lesson, onIn }: { me: Me; lesson: Lesson; onIn: () => void }) {
   const room = useSyncExternalStore(lesson.subscribe, lesson.read);
@@ -29,8 +25,8 @@ export function Welcome({ me, lesson, onIn }: { me: Me; lesson: Lesson; onIn: ()
     try {
       const res = await fetch(`/samples/${code}/lesson.json`);
       if (!res.ok || !res.headers.get("content-type")?.includes("json")) throw new Error("missing");
-      const { events } = (await res.json()) as Sample;
-      await lesson.play(events, async (i) => (await fetch(`/samples/${code}/${i}.mp3`)).arrayBuffer());
+      const scenes = (await res.json()) as Scene[];
+      await lesson.play(scenes, async (name) => (await fetch(`/samples/${name}.mp3`)).arrayBuffer());
     } catch {
       setProblem("The sample didn't load. Check your connection and try again.");
     }
@@ -40,7 +36,7 @@ export function Welcome({ me, lesson, onIn }: { me: Me; lesson: Lesson; onIn: ()
     <main className="welcome">
       <div className={`studio${playing ? " started" : ""}`}>
         {room.pages.length > 0 ? (
-          <BoardPanel pages={room.pages} shown={room.shown} live={room.live} onShow={lesson.show} onBroken={() => {}} />
+          <BoardPanel room={room} onShow={lesson.show} onBroken={() => {}} />
         ) : (
           <section className="panel board" aria-label="Board">
             <header>
@@ -83,7 +79,7 @@ export function Welcome({ me, lesson, onIn }: { me: Me; lesson: Lesson; onIn: ()
                 <Icon name="down" size={18} />
               </label>
               {room.phase === "idle" ? (
-                <button className="plain" onClick={() => void play()}>
+                <button className={me.google || playing ? "plain" : "go"} onClick={() => void play()}>
                   <Icon name="play" size={18} /> {playing ? "Play it again" : "Hear a sample lesson"}
                 </button>
               ) : (
@@ -92,6 +88,7 @@ export function Welcome({ me, lesson, onIn }: { me: Me; lesson: Lesson; onIn: ()
                 </button>
               )}
             </div>
+            <p className="free">Free until launch, 30 minutes each.</p>
             <SignIn me={me} onIn={onIn} />
             {problem && (
               <p className="problem" role="alert">
@@ -103,7 +100,7 @@ export function Welcome({ me, lesson, onIn }: { me: Me; lesson: Lesson; onIn: ()
       </div>
       <Strip language={languageFor(code)!.name} />
       <footer className="foot">
-        <span>Free until launch, 30 minutes for each person.</span>
+        <span>बोलो Board, for anyone who thinks in one language and interviews in another.</span>
         <Link href="/privacy">Privacy</Link>
       </footer>
     </main>
