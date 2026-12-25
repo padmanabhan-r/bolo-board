@@ -103,7 +103,7 @@ function Exchange({ step, session, language, speaking, busy }: { step: Step; ses
 }
 
 /** The stronger answer in the learner's own language, fetched when they ask for it. */
-function Meaning({ session, answer, language }: { session: string; answer: string; language: string }) {
+export function Meaning({ session, answer, language }: { session: string; answer: string; language: string }) {
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState("");

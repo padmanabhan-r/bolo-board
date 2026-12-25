@@ -1,5 +1,5 @@
 // Talking to our own server.
-import type { Board, ErrorCode, Exchange, LessonEvent, Me, Mode, Progress, SessionSummary, StoredFile } from "../shared/lesson";
+import type { Board, CallLine, CallTicket, ErrorCode, Exchange, LessonEvent, Me, Mode, Progress, SessionSummary, StoredFile } from "../shared/lesson";
 
 export class ApiError extends Error {
   constructor(readonly code: ErrorCode | "offline") {
@@ -41,6 +41,10 @@ export const api = {
     return send<{ text: string; secondsLeft: number; files: StoredFile[] }>("POST", "/api/notes", form);
   },
   meaning: (session: string, answer: string, language: string) => send<{ text: string }>("POST", "/api/meaning", { session, answer, language }),
+  startCall: () => send<CallTicket>("POST", "/api/live", { recorded: true }),
+  /** Still arrives when the page is being closed. */
+  endCall: async (id: string, lines: CallLine[]) =>
+    (await (await call(`/api/live/${id}/end`, { method: "POST", body: JSON.stringify({ lines: lines.slice(-120) }), keepalive: true })).json()) as { saved: boolean; secondsLeft: number },
   redraw: (session: string) => send<{ board: Board | null }>("POST", "/api/redraw", { session }),
   upload: (file: File, kind: StoredFile["kind"]) => {
     const form = new FormData();

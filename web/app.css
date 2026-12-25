@@ -400,3 +400,9 @@ legend small { color: var(--ink-soft); white-space: nowrap; }
 @media (max-width: 960px) and (max-height: 700px) {
   .hello { display: none; }
 }
+
+/* A live interview, and looking back at one. */
+.call .talk { width: 100%; padding: 0.5rem 3px 4px; }
+.call header + .talk { height: min(46vh, 26rem); flex: none; }
+.call .stronger { width: 100%; }
+.call .score { font-variant-numeric: tabular-nums; }

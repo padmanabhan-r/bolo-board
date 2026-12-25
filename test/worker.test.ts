@@ -386,3 +386,82 @@ test("a note needs the privacy note agreed to first", async () => {
   expect((await say(site, cookie)).status).toBe(400);
   expect(service.calls).toHaveLength(0);
 });
+
+const withAgent = () => app({ SARVAM_VOICE_AGENTS_API_KEY: "voice-key", VOICE_AGENT: "org/space/agent" });
+const TALK = [
+  { who: "interviewer", text: "Tell me about a system you built." },
+  { who: "you", text: "I built a search tool for support tickets, and it cut the time to find an answer by half." },
+];
+function calls(site: ReturnType<typeof app>, cookie: string) {
+  const post = (path: string, body: object) => site.call(path, { method: "POST", headers: { cookie }, body: JSON.stringify(body) });
+  return {
+    book: (recorded: unknown = true) => post("/api/live", { recorded }),
+    connect: (id: string) => site.call(`/api/live/${id}/orgs/ours/workspaces/ours/apps/interviewer/url?interaction_type=call`, { headers: { cookie } }),
+    end: (id: string, lines: unknown = TALK) => post(`/api/live/${id}/end`, { lines }),
+  };
+}
+const idOf = async (res: Response) => ((await res.json()) as { id: string }).id;
+
+test("a live interview is settled by the server's clock and saved with its feedback", async () => {
+  const service = useSarvam({ answer: "You gave a clear result. Say how you measured it." });
+  const site = withAgent();
+  const cookie = await site.join();
+  const { book, connect, end } = calls(site, cookie);
+  const id = await idOf(await book());
+  const now = vi.spyOn(Date, "now");
+  const from = 1_800_000_000_000;
+  now.mockReturnValue(from);
+  site.env.DB.prepare("UPDATE calls SET made_at = ?").bind(from).run();
+  const address = await connect(id);
+  expect(await address.clone().json()).toEqual({ url: "wss://call.test/once", reference_id: "ref-1" });
+  expect(await address.text()).not.toContain("voice-key");
+  // The address works once.
+  expect((await connect(id)).status).toBe(404);
+  now.mockReturnValue(from + 90_000);
+  const ended = (await (await end(id)).json()) as { saved: boolean; secondsLeft: number };
+  now.mockRestore();
+  expect(ended).toEqual({ saved: true, secondsLeft: FREE_SECONDS - 90 });
+  expect((await end(id)).status).toBe(404);
+  const { exchanges } = (await site.get(cookie, `/api/sessions/${id}`)) as { exchanges: { kind: string; heard: string; said: string }[] };
+  expect(exchanges).toMatchObject([{ kind: "call", said: "You gave a clear result. Say how you measured it." }]);
+  expect(JSON.parse(exchanges[0]!.heard)).toEqual(TALK);
+  expect(service.to("/v2/chat/completions")).toHaveLength(2);
+  const spent = await site.env.DB.prepare("SELECT rupees FROM spending").first<{ rupees: number }>();
+  // Two started minutes at Rs 3.50, and a little for the feedback.
+  expect(spent!.rupees).toBeGreaterThan(7);
+  expect(spent!.rupees).toBeLessThan(7.1);
+});
+
+test("no call without agreeing to the recording, without an invite, or before it is switched on", async () => {
+  const site = withAgent();
+  const cookie = await site.join();
+  expect((await calls(site, cookie).book(false)).status).toBe(400);
+  const trial = (await tryIt(site.call, "1.1.1.1")).headers.get("set-cookie")!.split(";")[0]!;
+  await site.call("/api/me", { method: "PUT", headers: { cookie: trial }, body: JSON.stringify({ language: "ta-IN", goal: "", agreed: true }) });
+  expect(await site.get(trial, "/api/me")).toMatchObject({ live: "invite" });
+  expect((await calls(site, trial).book()).status).toBe(400);
+  const off = app();
+  const other = await off.join();
+  expect(await off.get(other, "/api/me")).toMatchObject({ live: null });
+  expect((await calls(off, other).book()).status).toBe(400);
+});
+
+test("a call that never opened costs nothing, and someone else cannot use or end it", async () => {
+  useSarvam();
+  const site = withAgent();
+  const cookie = await site.join();
+  const id = await idOf(await calls(site, cookie).book());
+  const stranger = calls(site, await site.join());
+  expect((await stranger.connect(id)).status).toBe(404);
+  expect((await stranger.end(id)).status).toBe(404);
+  expect(await (await calls(site, cookie).end(id)).json()).toEqual({ saved: false, secondsLeft: FREE_SECONDS });
+  expect(await site.env.DB.prepare("SELECT rupees FROM spending").first()).toEqual({ rupees: 0 });
+});
+
+test("the fifth caller at once waits, and pays nothing", async () => {
+  const site = withAgent();
+  for (let i = 0; i < 4; i++) expect((await calls(site, await site.join()).book()).status).toBe(200);
+  const fifth = await site.join();
+  expect((await calls(site, fifth).book()).status).toBe(503);
+  expect(await site.get(fifth, "/api/me")).toMatchObject({ secondsLeft: FREE_SECONDS });
+});

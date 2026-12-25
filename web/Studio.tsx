@@ -4,6 +4,7 @@ import { languageFor } from "../shared/languages";
 import { isAboutAI, type Me, type Mode, type Progress, type StoredFile } from "../shared/lesson";
 import { api } from "./api";
 import { BoardPanel } from "./BoardPanel";
+import { CallReview } from "./Live";
 import { Icon } from "./Icons";
 import { Link, go } from "./router";
 import type { Lesson } from "./room";
@@ -72,6 +73,8 @@ export function Studio({ me, lesson, id, mode, language }: { me: Me; lesson: Les
         </section>
       </main>
     );
+  const call = room.steps.find((s) => s.kind === "call");
+  if (call && id) return <CallReview step={call} session={id} language={language} />;
   const started = room.pages.length > 0;
   const closed = me.secondsLeft <= 0 || !me.open;
   return (
@@ -86,7 +89,7 @@ export function Studio({ me, lesson, id, mode, language }: { me: Me; lesson: Les
           onBroken={(page) => void lesson.redraw(page.key)}
         />
       ) : room.mode === "interview" ? (
-        <InterviewStart lesson={lesson} goal={me.goal} busy={room.phase === "thinking" || closed} />
+        <InterviewStart lesson={lesson} goal={me.goal} live={me.live} busy={room.phase === "thinking" || closed} />
       ) : (
         <StudyStart lesson={lesson} name={me.name} goal={me.goal} busy={room.phase !== "idle" || closed} />
       )}
@@ -126,7 +129,7 @@ function StudyStart({ lesson, name, goal, busy }: { lesson: Lesson; name: string
   );
 }
 
-function InterviewStart({ lesson, goal, busy }: { lesson: Lesson; goal: string; busy: boolean }) {
+function InterviewStart({ lesson, goal, live, busy }: { lesson: Lesson; goal: string; live: Me["live"]; busy: boolean }) {
   const [files, setFiles] = useState<StoredFile[] | null>(null);
   const [progress, setProgress] = useState<Progress | null>(null);
   useEffect(() => {
@@ -153,6 +156,27 @@ function InterviewStart({ lesson, goal, busy }: { lesson: Lesson; goal: string; 
       <h1>Practise the real thing.</h1>
       <p className="lead">You get a question in English and up to 90 seconds to answer out loud. Then you see your marks, what you missed on the drawing, and a stronger answer to learn from.</p>
       <ul className="asks">
+        {live && (
+          <li>
+            {live === "ready" && !busy ? (
+              <Link href="/interview/live">
+                <span>
+                  A live interview
+                  <small>Five minutes of real back and forth, with follow-up questions</small>
+                </span>
+                <Icon name="chat" size={20} />
+              </Link>
+            ) : (
+              <button disabled>
+                <span>
+                  A live interview
+                  <small>{live === "invite" ? "For people who came in with an invite code" : "Real back and forth, with follow-up questions"}</small>
+                </span>
+                <Icon name="chat" size={20} />
+              </button>
+            )}
+          </li>
+        )}
         {choices.map((c) => (
           <li key={c.source}>
             {c.add ? (

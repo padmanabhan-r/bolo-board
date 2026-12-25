@@ -11,6 +11,7 @@ export interface Person {
   goal: string;
   agreed: boolean;
   secondsLeft: number;
+  invited: boolean;
 }
 export interface Session {
   id: string;
@@ -36,11 +37,12 @@ export interface Passage {
 /** Less than this is too short for a question and its answer. */
 const SHORTEST_TURN = 15;
 const read = <T>(text: string | null): T | null => (text ? (JSON.parse(text) as T) : null);
-const PERSON = "SELECT id, name, email, picture, language, goal, agreed_at, seconds_used FROM people WHERE id = ?";
+const PERSON = "SELECT id, name, email, picture, language, goal, agreed_at, seconds_used, invited FROM people WHERE id = ?";
 const FILES = "SELECT id, name, kind, status, pages, summary, job_id AS jobId FROM files WHERE person_id = ? ORDER BY created_at DESC, rowid DESC";
 const SESSION = "SELECT id, mode, language, title FROM sessions WHERE id = ? AND person_id = ?";
 const EXCHANGES = "SELECT kind, heard, said, stronger, topic, board, marks, sources FROM exchanges WHERE session_id = ? ORDER BY id";
-interface PersonRow extends Omit<Person, "agreed" | "secondsLeft"> {
+interface PersonRow extends Omit<Person, "agreed" | "secondsLeft" | "invited"> {
+  invited: number;
   agreed_at: string | null;
   seconds_used: number;
 }
@@ -55,7 +57,7 @@ const TRIALS_A_DAY = 20;
 const TRIALS_EACH = 3;
 const TRIAL_SHARE = 0.75;
 
-const personFrom = ({ agreed_at, seconds_used, ...rest }: PersonRow): Person => ({ ...rest, agreed: Boolean(agreed_at), secondsLeft: Math.max(0, FREE_SECONDS - seconds_used) });
+const personFrom = ({ agreed_at, seconds_used, invited, ...rest }: PersonRow): Person => ({ ...rest, invited: Boolean(invited), agreed: Boolean(agreed_at), secondsLeft: Math.max(0, FREE_SECONDS - seconds_used) });
 const exchangeFrom = (r: ExchangeRow): Exchange => ({ ...r, topic: read<Topic>(r.topic), board: read<Board>(r.board), marks: read<Marks>(r.marks), sources: read<string[]>(r.sources) ?? [] });
 const write = (value: unknown) => (value == null ? null : JSON.stringify(value));
 
@@ -127,9 +129,47 @@ export class Store {
       this.db.prepare("DELETE FROM sessions WHERE person_id = ?").bind(id),
       this.db.prepare("DELETE FROM passages WHERE person_id = ?").bind(id),
       this.db.prepare("DELETE FROM files WHERE person_id = ?").bind(id),
+      this.db.prepare("DELETE FROM calls WHERE person_id = ?").bind(id),
       // A new id, so that a cookie left in another browser no longer opens anything.
       this.db.prepare("UPDATE people SET id = ?2, name = '', email = '', picture = '', language = '', goal = '', agreed_at = NULL WHERE id = ?1").bind(id, crypto.randomUUID()),
     ]);
+  }
+
+  async setInvited(id: string): Promise<void> {
+    await this.db.prepare("UPDATE people SET invited = 1 WHERE id = ?").bind(id).run();
+  }
+
+  // Live interviews
+
+  /** Books a call. False when as many are running as Sarvam allows. A call that was never ended stops counting after `longest`. */
+  async makeCall(id: string, personId: string, now: number, longest: number, atOnce: number): Promise<boolean> {
+    return Boolean(
+      await this.db
+        .prepare("INSERT INTO calls (id, person_id, made_at) SELECT ?1, ?2, ?3 WHERE (SELECT COUNT(*) FROM calls WHERE ended_at IS NULL AND made_at > ?3 - ?4) < ?5 RETURNING id")
+        .bind(id, personId, now, longest, atOnce)
+        .first(),
+    );
+  }
+  /** True once for each call, and only while it is fresh. */
+  async connectCall(id: string, personId: string, now: number, freshFor: number): Promise<boolean> {
+    return Boolean(
+      await this.db
+        .prepare("UPDATE calls SET connected_at = ?3 WHERE id = ?1 AND person_id = ?2 AND connected_at IS NULL AND ended_at IS NULL AND made_at > ?3 - ?4 RETURNING id")
+        .bind(id, personId, now, freshFor)
+        .first(),
+    );
+  }
+  /** The call never opened, so it costs nothing. */
+  async dropConnection(id: string): Promise<void> {
+    await this.db.prepare("UPDATE calls SET connected_at = NULL WHERE id = ?").bind(id).run();
+  }
+  /** Seconds the call lasted by our clock, or null when it was ended before or is not theirs. */
+  async endCall(id: string, personId: string, now: number): Promise<number | null> {
+    const row = await this.db
+      .prepare("UPDATE calls SET ended_at = ?3 WHERE id = ?1 AND person_id = ?2 AND ended_at IS NULL RETURNING connected_at AS since")
+      .bind(id, personId, now)
+      .first<{ since: number | null }>();
+    return row && (row.since === null ? 0 : (now - row.since) / 1000);
   }
 
   // Time and money
@@ -201,8 +241,7 @@ export class Store {
     return results.map(exchangeFrom);
   }
 
-  async addExchange(sessionId: string, e: Exchange): Promise<void> {
-    const title = e.topic?.question ?? "";
+  async addExchange(sessionId: string, e: Exchange, title = e.topic?.question ?? ""): Promise<void> {
     await this.db.batch([
       this.db
         .prepare("INSERT INTO exchanges (session_id, kind, heard, said, stronger, topic, board, marks, sources, area, score) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")

@@ -1,12 +1,13 @@
 // The server half of Bolo Board. It holds the Sarvam key, keeps everyone's sessions and files, counts their minutes, and
 // runs the lessons.
 import { languageFor } from "../shared/languages";
-import { MAX_CLIP_SECONDS, MAX_FILE_BYTES, MAX_PRACTICE_SECONDS, SAMPLE_RATE, type ErrorCode, type Exchange, type LessonEvent, type Me, type Mode } from "../shared/lesson";
+import { MAX_CALL_SECONDS, MAX_CLIP_SECONDS, MAX_FILE_BYTES, MAX_PRACTICE_SECONDS, SAMPLE_RATE, type ErrorCode, type Exchange, type LessonEvent, type Me, type Mode } from "../shared/lesson";
 import { finishGoogle, noSession, sameSecret, sessionCookie, startGoogle, subjectFor, whoIs, type Google } from "./auth";
 import { askNext, type Source } from "./coach";
 import { Files } from "./files";
 import { byId, examplesFor, isAI } from "./knowledge";
 import { drawPicture, teach, type Before, type Clip, type Learner, type Send } from "./lesson";
+import { CALLS_AT_ONCE, CALL_HOLD, agentFrom, callAddress, callRupees, linesFrom, review } from "./live";
 import { mark } from "./practice";
 import { Sarvam, SarvamError, type Message } from "./sarvam";
 import { Store, type Person } from "./store";
@@ -24,6 +25,9 @@ export interface Env {
   GOOGLE_CLIENT_SECRET?: string;
   /** Switches on a second way in, for people who were given the code. */
   INVITE_CODE?: string;
+  /** Switch on live interviews when both are set. The agent is written org/workspace/app. */
+  SARVAM_VOICE_AGENTS_API_KEY?: string;
+  VOICE_AGENT?: string;
   /** The address people type, when it differs from the server's own (local development). */
   SITE_ORIGIN?: string;
 }
@@ -149,9 +153,14 @@ async function answer(call: Call, pathname: string): Promise<Response> {
       return spokenNote(call, person, files);
     case "POST /api/meaning":
       return meaning(call, person);
+    case "POST /api/live":
+      return startCall(call, person);
     case "POST /api/redraw":
       return redraw(call, person);
   }
+  const [, callId, step] = pathname.match(/^\/api\/live\/([\w-]{36})\/(end$|orgs\/)/) ?? [];
+  if (callId && step === "end" && request.method === "POST") return endCall(call, person, callId);
+  if (callId && step === "orgs/" && request.method === "GET") return connectCall(call, person, callId);
   if (key && resource === "sessions") {
     const session = await store.session(person.id, key);
     if (!session) throw new Refusal("not_found");
@@ -173,7 +182,7 @@ async function me(call: Call): Promise<Me> {
   const id = await whoIs(request, env.SESSION_SECRET);
   const [person, open] = await Promise.all([id ? store.person(id) : null, store.open()]);
   const { name = "", email = "", picture = "", language = "", goal = "", agreed = false, secondsLeft = 0 } = person ?? {};
-  return { signedIn: Boolean(person), name, email, picture, language, goal, agreed, secondsLeft, google: googleFrom(call) !== null, invite: Boolean(env.INVITE_CODE), open };
+  return { signedIn: Boolean(person), name, email, picture, language, goal, agreed, secondsLeft, google: googleFrom(call) !== null, invite: Boolean(env.INVITE_CODE), live: !agentFrom(env) ? null : person?.invited ? "ready" : "invite", open };
 }
 
 async function invite({ request, env, store, origin }: Call): Promise<Response> {
@@ -186,6 +195,7 @@ async function invite({ request, env, store, origin }: Call): Promise<Response> 
     throw new Refusal("wrong_code");
   }
   const id = await store.signIn(await subjectFor(env.SESSION_SECRET, `invite:${crypto.randomUUID()}`));
+  await store.setInvited(id);
   return json({ ok: true }, 200, { "set-cookie": await sessionCookie(env.SESSION_SECRET, id, origin) });
 }
 
@@ -310,6 +320,57 @@ async function meaning({ request, env, store }: Call, person: Person): Promise<R
     await store.saveMeaning(found.id, language.code, text);
   }
   return json({ text });
+}
+
+/** Books a live interview. They agree to Sarvam's recording each time, because it cannot be switched off. */
+async function startCall({ request, env, store }: Call, person: Person): Promise<Response> {
+  const { recorded } = await body(request);
+  if (!agentFrom(env) || !person.invited || !person.agreed || recorded !== true) throw new Refusal();
+  const [files, progress] = await Promise.all([store.files(person.id), store.progress(person.id)]);
+  const id = crypto.randomUUID();
+  const hold = await store.hold(person.id, CALL_HOLD.seconds, CALL_HOLD.rupees, { id, mode: "interview", language: person.language || "en-IN" });
+  if (typeof hold === "string") throw new Refusal(hold);
+  if (!(await store.makeCall(id, person.id, Date.now(), (MAX_CALL_SECONDS + 60) * 1000, CALLS_AT_ONCE))) {
+    await store.settle(hold, 0, 0);
+    throw new Refusal("busy");
+  }
+  const variables = {
+    goal: person.goal || "a job they have not named. Ask what it is first",
+    background: files.find((f) => f.kind === "resume" && f.status === "ready")?.summary || "Not given. Ask about their work.",
+    weak_subject: progress.areas[0]?.area ?? "None known yet",
+  };
+  return json({ id, seconds: Math.min(MAX_CALL_SECONDS, Math.floor(person.secondsLeft)), variables });
+}
+
+/** Swaps a booking for Sarvam's address, once. */
+async function connectCall({ env, store }: Call, person: Person, id: string): Promise<Response> {
+  const agent = agentFrom(env);
+  if (!agent || !(await store.connectCall(id, person.id, Date.now(), 60_000))) throw new Refusal("not_found");
+  try {
+    return json(await callAddress(agent));
+  } catch (error) {
+    await store.dropConnection(id);
+    throw error;
+  }
+}
+
+/** Settles the call by our own clock, then looks back at what was said. */
+async function endCall({ request, env, store }: Call, person: Person, id: string): Promise<Response> {
+  if (Number(request.headers.get("content-length") ?? 0) > 200_000) throw new Refusal("too_long");
+  const { lines } = await body(request);
+  const lasted = await store.endCall(id, person.id, Date.now());
+  if (lasted === null) throw new Refusal("not_found");
+  const seconds = Math.min(lasted, MAX_CALL_SECONDS);
+  const sarvam = new Sarvam(env.SARVAM_API_KEY);
+  let saved = false;
+  try {
+    const found = seconds > 0 ? await review(linesFrom(lines), person.goal, sarvam) : null;
+    if (found) await store.addExchange(id, found, `Live interview${person.goal ? `: ${person.goal}` : ""}`);
+    saved = found !== null;
+  } finally {
+    await store.settle({ personId: person.id, ...CALL_HOLD }, seconds, callRupees(seconds) + sarvam.rupees);
+  }
+  return json({ saved, secondsLeft: (await store.person(person.id))?.secondsLeft ?? 0 });
 }
 
 /** Runs one part of a lesson, streams it to the page as it happens, and saves what was said. */

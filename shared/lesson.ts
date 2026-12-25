@@ -83,6 +83,8 @@ export interface Me {
   /** Which ways in are switched on. */
   google: boolean;
   invite: boolean;
+  /** Live interviews: ready, only for people with an invite code, or switched off. */
+  live: "ready" | "invite" | null;
   /** False when the lesson credits have run out for everyone. */
   open: boolean;
 }
@@ -96,7 +98,8 @@ export interface SessionSummary {
   score: number | null;
 }
 export interface Exchange {
-  kind: "ask" | "question" | "practice";
+  /** In a live interview, `heard` holds every CallLine as JSON and `said` is the feedback. */
+  kind: "ask" | "question" | "practice" | "call";
   heard: string;
   said: string;
   stronger: string;
@@ -104,6 +107,17 @@ export interface Exchange {
   board: Board | null;
   marks: Marks | null;
   sources: string[];
+}
+/** One turn of a live interview. */
+export interface CallLine {
+  who: "you" | "interviewer";
+  text: string;
+}
+/** What the page needs to open a live interview. */
+export interface CallTicket {
+  id: string;
+  seconds: number;
+  variables: Record<string, string>;
 }
 export interface StoredFile {
   id: string;
@@ -125,6 +139,8 @@ export const TRIAL_SECONDS = 5 * 60;
 /** Sarvam transcribes at most 30 seconds at a time, so longer answers are sent in pieces. */
 export const MAX_CLIP_SECONDS = 28;
 export const MAX_PRACTICE_SECONDS = 90;
+/** The longest live interview. The agent hangs up at the same moment. */
+export const MAX_CALL_SECONDS = 5 * 60;
 export const SAMPLE_RATE = 16_000;
 export const MAX_FILES = 5;
 export const MAX_FILE_BYTES = 8_000_000;
@@ -135,3 +151,12 @@ export const isAboutAI = (goal: string) => /\b(ai|ml|llms?|gen ?ai|nlp|rag|mlops
 
 /** Starts the name of a source that is a Wikipedia page. */
 export const WIKIPEDIA = "Wikipedia: ";
+
+/** Adds what was just heard. A longer version of the last line takes its place. */
+export function withLine(lines: CallLine[], who: CallLine["who"], text: string): CallLine[] {
+  const words = text.trim();
+  const last = lines.at(-1);
+  if (!words) return lines;
+  if (last?.who !== who) return [...lines, { who, text: words }];
+  return [...lines.slice(0, -1), { who, text: words.startsWith(last.text) ? words : `${last.text} ${words}` }];
+}

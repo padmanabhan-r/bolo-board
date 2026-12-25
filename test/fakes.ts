@@ -9,6 +9,7 @@ export function database(): D1Database {
   db.exec(readFileSync("migrations/0001_start.sql", "utf8"));
   db.exec(readFileSync("migrations/0002_trials.sql", "utf8"));
   db.exec(readFileSync("migrations/0003_meaning.sql", "utf8"));
+  db.exec(readFileSync("migrations/0004_live.sql", "utf8"));
   const prepare = (sql: string) => {
     const statement = (values: any[]) => ({
       bind: (...next: any[]) => statement(next),
@@ -78,6 +79,7 @@ export function sarvam(script: Script = {}) {
     if (path.endsWith("/results"))
       return Response.json({ documents: [{ pages: (script.pages ?? ["Notes on retrieval."]).map((text) => ({ blocks: [{ text, reading_order: 1 }] })) }] });
     if (path === "/w/api.php") return Response.json({ query: { pages: (script.wiki ?? []).map((p, i) => ({ ...p, index: i + 1 })) } });
+    if (path.startsWith("/api/app-runtime/")) return Response.json({ url: "wss://call.test/once", reference_id: "ref-1" });
     switch (path) {
       case "/speech-to-text":
         return Response.json({ transcript: script.transcript ?? "What is RAG?" });

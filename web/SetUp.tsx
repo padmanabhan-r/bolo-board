@@ -85,7 +85,7 @@ export function SetUp({ me, onDone }: { me: Me; onDone: (me: Me) => void }) {
         <label className="agree">
           <input type="checkbox" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} />
           <span>
-            I am 18 or older. बोलो Board may send my voice and files to Sarvam AI to run my lessons, and keep my sessions and files until I delete them. My recordings are not kept. <Link href="/privacy">How this works</Link>
+            I am 18 or older. बोलो Board may send my voice and files to Sarvam AI to run my lessons, and keep my sessions and files until I delete them. My recordings are not kept, except in live interviews, which ask me first. <Link href="/privacy">How this works</Link>
           </span>
         </label>
       )}

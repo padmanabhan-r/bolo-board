@@ -426,6 +426,8 @@ export const Privacy = () => (
       <p>You are trusting बोलो Board with your voice, your resume and your wrong answers. Here is all of it.</p>
       <h2>Your voice</h2>
       <p>The microphone is on only while the button says it is listening. A spoken note is kept as text, never as a recording. The recording goes to our server and straight on to Sarvam AI, an Indian company, which turns it into text. We do not store the recording.</p>
+      <h2>Live interviews are different</h2>
+      <p>A live interview is a call with a voice agent run by Sarvam AI. Sarvam records every one of these calls and we cannot switch that off, or delete a recording for you from here. The agent is told what you are preparing for, a short summary of your resume and your weakest subject, never your name or email address. You are asked before each call. We keep the written conversation and the feedback, which you can delete.</p>
       <h2>What we keep</h2>
       <p>If you sign in with Google, your name, email address and picture. The language and goal you chose. The text of what you asked and what the tutor said, the drawings, and your marks. The files you upload, and the searchable passages made from them. It all sits in our Cloudflare account, and only you can open it from the app.</p>
       <h2>Who else handles it</h2>

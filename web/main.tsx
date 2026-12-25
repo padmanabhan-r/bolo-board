@@ -18,6 +18,7 @@ import { api } from "./api";
 import { Icon } from "./Icons";
 import { Link, usePath } from "./router";
 import { Lesson } from "./room";
+import { Live } from "./Live";
 import { SetUp } from "./SetUp";
 import { Files, Privacy, ProgressPage, Sessions, You } from "./Shelf";
 import { Studio } from "./Studio";
@@ -70,7 +71,7 @@ function App() {
 
   const inside = me.signedIn && me.agreed;
   // An open session belongs to the place it was started from.
-  const place = path.startsWith("/s/") ? (mode === "interview" ? "/interview" : "/") : path;
+  const place = path.startsWith("/s/") ? (mode === "interview" ? "/interview" : "/") : path === "/interview/live" ? "/interview" : path;
   const page =
     path === "/privacy" ? (
       <Privacy />
@@ -86,6 +87,8 @@ function App() {
       <ProgressPage />
     ) : path === "/files" ? (
       <Files me={me} onMinutes={(secondsLeft) => setMe({ ...me, secondsLeft })} />
+    ) : path === "/interview/live" ? (
+      <Live me={me} lesson={lesson} onMinutes={(secondsLeft) => setMe({ ...me, secondsLeft })} />
     ) : path === "/you" ? (
       <You me={me} onChange={setMe} />
     ) : (

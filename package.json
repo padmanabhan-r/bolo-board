@@ -24,6 +24,7 @@
     "@fontsource-variable/anek-tamil": "^5.3.1",
     "@fontsource-variable/anek-telugu": "^5.3.1",
     "@fontsource-variable/baloo-2": "^5.3.1",
+    "@sarvam/voice-agents-sdk": "^0.0.42",
     "katex": "^0.19.1",
     "mermaid": "^13.0.0",
     "react": "^19.3.1",
