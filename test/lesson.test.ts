@@ -68,15 +68,27 @@ test("the tutor speaks the learner's language in its own voice", async () => {
   const run = await lesson();
   expect(run.to("/speech-to-text")[0]!.body).toMatchObject({ mode: "codemix", language_code: "ta-IN" });
   expect(run.to("/text-to-speech")[0]!.body).toMatchObject({ language_code: "ta-IN", speaker: "meenakshi_ta_narration" });
-  expect(run.to("/v2/chat/completions").find((c) => c.body.stream)!.body.messages[0].content).toContain("Tamil script");
+  expect(run.to("/v2/chat/completions").find((c) => c.body.stream && c.body.messages[0].content.includes("You are the tutor"))!.body.messages[0].content).toContain("Tamil script");
 });
 
 const drawing = (run: Awaited<ReturnType<typeof lesson>>) => JSON.stringify(run.to("/v2/chat/completions").find((c) => !c.body.stream && c.body.messages[0].content.includes("You draw the whiteboard"))!.body.messages);
 
 test("without written notes, the voice and the drawing work from the same facts", async () => {
   const run = await lesson({}, { facts: "India beat the West Indies." });
-  expect(run.to("/v2/chat/completions").find((c) => c.body.stream)!.body.messages[0].content).toContain("India beat the West Indies.");
+  expect(run.to("/v2/chat/completions").find((c) => c.body.stream && c.body.messages[0].content.includes("You are the tutor"))!.body.messages[0].content).toContain("India beat the West Indies.");
   expect(drawing(run)).toContain("India beat the West Indies.");
+});
+
+test("facts rest on Wikipedia, and only the pages used are named", async () => {
+  const wiki = [{ title: "1983 Cricket World Cup final", extract: "India beat the West Indies." }, { title: "Cricket bat", extract: "A bat." }];
+  const run = await lesson({}, { wiki, facts: "USED 1\nIndia beat the West Indies." });
+  expect(run.of("sources")).toEqual([{ type: "sources", names: ["Wikipedia: 1983 Cricket World Cup final"] }]);
+  expect(run.to("/v2/chat/completions").at(-1)!.body.messages[0].content).not.toContain("USED");
+});
+
+test("AI words are not listened for when the learner studies something else", async () => {
+  const run = await lesson({ learner: { ...learner, goal: "Class 12 science" } });
+  expect(JSON.stringify(run.to("/speech-to-text")[0]!.body)).not.toContain("KV cache");
 });
 
 test("when the facts cannot be written, the drawing is made from what the tutor said", async () => {
@@ -139,8 +151,8 @@ test("the words still show when one clip cannot be spoken", async () => {
 test("every call adds to the cost", async () => {
   const run = await lesson();
   const said = run.of("say").reduce((sum, s) => sum + s.text.length, 0);
-  // Listening, speaking, one decision, the tutor's words, the facts and two sketches.
-  expect(run.client.rupees).toBeCloseTo((2 * 0.49) / 60 + (said * 2) / 1000 + (100 * 4 + (100 * 10 + 50 * 25) + 3 * (100 * 14 + 50 * 55)) / 1e6, 6);
+  // Listening, speaking, one decision, the words to look up, the tutor's words, the facts and two sketches.
+  expect(run.client.rupees).toBeCloseTo((2 * 0.49) / 60 + (said * 2) / 1000 + (100 * 4 + 2 * (100 * 10 + 50 * 25) + 3 * (100 * 14 + 50 * 55)) / 1e6, 6);
 });
 
 const answered = { ...later, learner, clips: [{ wav: wav(3), seconds: 3 }] };

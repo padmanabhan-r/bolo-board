@@ -129,3 +129,6 @@ export const FILE_TYPES = [".pdf", ".docx", ".png", ".jpg", ".jpeg", ".txt", ".m
 
 /** Whether a job or exam is about AI. Those are asked from the written question set. */
 export const isAboutAI = (goal: string) => /\b(ai|ml|llms?|gen ?ai|nlp|rag|mlops|machine learning|deep learning|data scien\w*)\b/i.test(goal);
+
+/** Starts the name of a source that is a Wikipedia page. */
+export const WIKIPEDIA = "Wikipedia: ";

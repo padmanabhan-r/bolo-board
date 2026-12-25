@@ -13,9 +13,9 @@ const MOST = 50;
 const LONGEST = 64;
 
 /** The core terms, and the names of the parts on the board, because the next question is usually about one of them. */
-export function termsFor(board: Board | null): string[] {
+export function termsFor(board: Board | null, aboutAI = true): string[] {
   const parts = board?.kind === "sketch" ? board.drawing.items.filter(isShape).map((s) => s.label.replace(/\s+/g, " ").trim()) : [];
   const usable = parts.filter((p) => /[A-Za-z]{2}/.test(p) && p.length <= LONGEST && p.split(" ").length <= 4);
   const seen = new Set<string>();
-  return [...CORE, ...usable].filter((t) => !seen.has(t.toLowerCase()) && seen.add(t.toLowerCase())).slice(0, MOST);
+  return [...(aboutAI ? CORE : []), ...usable].filter((t) => !seen.has(t.toLowerCase()) && seen.add(t.toLowerCase())).slice(0, MOST);
 }

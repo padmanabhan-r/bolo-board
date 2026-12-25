@@ -47,6 +47,8 @@ export interface Script {
   facts?: string | null;
   /** The question an examiner asks. */
   exam?: string;
+  /** What Wikipedia finds. */
+  wiki?: { title: string; extract: string }[];
   /** Replies of the drawing model, in turn. The last one repeats. */
   drawings?: string[];
   embedding?: number[];
@@ -71,6 +73,7 @@ export function sarvam(script: Script = {}) {
     if (path.endsWith("/status")) return Response.json({ status: script.pages === null ? "running" : "completed" });
     if (path.endsWith("/results"))
       return Response.json({ documents: [{ pages: (script.pages ?? ["Notes on retrieval."]).map((text) => ({ blocks: [{ text, reading_order: 1 }] })) }] });
+    if (path === "/w/api.php") return Response.json({ query: { pages: (script.wiki ?? []).map((p, i) => ({ ...p, index: i + 1 })) } });
     switch (path) {
       case "/speech-to-text":
         return Response.json({ transcript: script.transcript ?? "What is RAG?" });

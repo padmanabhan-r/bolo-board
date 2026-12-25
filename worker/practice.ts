@@ -50,12 +50,12 @@ export function marksFrom(scores: Record<"correct" | "complete" | "clear", numbe
 
 export async function mark({ learner, clips, topic, board, explanation }: Practice, sarvam: Sarvam, send: Send): Promise<void> {
   const { language } = learner;
-  const parts = await Promise.all(clips.map((c) => sarvam.transcribe(c.wav, c.seconds, "en-IN", termsFor(board))));
+  const parts = await Promise.all(clips.map((c) => sarvam.transcribe(c.wav, c.seconds, "en-IN", termsFor(board, isAI(topic.area)))));
   const said = parts.join(" ").trim();
   if (said.split(/\s+/).length < 5) return send({ type: "error", code: "no_speech" });
   send({ type: "heard", text: said });
 
-  const reference = byId(topic.id)?.answer.slice(0, 2600) || explanation || (topic.area === EXPERIENCE ? "" : await factsFor(topic.question, sarvam));
+  const reference = byId(topic.id)?.answer.slice(0, 2600) || explanation || (topic.area === EXPERIENCE ? "" : (await factsFor(topic.question, sarvam)).text);
   const about = `Interview question: ${topic.question}\n${reference ? `\nReference answer:\n${reference}\n` : ""}\nWhat the learner said, written down by a machine that may mishear a word:\n${said}`;
 
   const [picture, scores, gap] = await Promise.all([

@@ -1,6 +1,6 @@
 // What was said, in balloons, and the button to talk.
 import { useEffect, useRef, useState } from "react";
-import { MAX_CLIP_SECONDS, MAX_PRACTICE_SECONDS, type Marks } from "../shared/lesson";
+import { MAX_CLIP_SECONDS, MAX_PRACTICE_SECONDS, WIKIPEDIA, type Marks } from "../shared/lesson";
 import { Icon } from "./Icons";
 import type { Lesson, Room, Step } from "./room";
 import { PROBLEMS } from "./words";
@@ -60,7 +60,22 @@ function Exchange({ step, language, speaking, busy }: { step: Step; language: st
           </p>
           {sources.length > 0 && (
             <p className="sources">
-              <Icon name="file" size={16} /> From {sources.join(", ")}
+              <Icon name="file" size={16} />{" "}
+              <span>
+                From{" "}
+                {sources.map((name, i) => (
+                  <span key={name}>
+                    {i > 0 && ", "}
+                    {name.startsWith(WIKIPEDIA) ? (
+                      <a href={`https://en.wikipedia.org/wiki/${encodeURIComponent(name.slice(WIKIPEDIA.length).replaceAll(" ", "_"))}`} target="_blank" rel="noreferrer">
+                        {name}
+                      </a>
+                    ) : (
+                      name
+                    )}
+                  </span>
+                ))}
+              </span>
             </p>
           )}
         </div>

@@ -1,6 +1,6 @@
 // One turn of a study session: hear the learner, find the facts, answer aloud, and put a picture on the board.
 import type { Language } from "../shared/languages";
-import { titleOf, type Board, type LessonEvent, type Topic } from "../shared/lesson";
+import { isAboutAI, titleOf, type Board, type LessonEvent, type Topic } from "../shared/lesson";
 import { isShape } from "../shared/drawing";
 import { takeSentences } from "../shared/sentences";
 import { chart, mermaid, sketch, type MermaidKind, type Subject } from "./draw";
@@ -116,7 +116,9 @@ const QUESTIONS = {
 
 export async function teach(turn: Turn, sarvam: Sarvam, send: Send): Promise<void> {
   const { learner, clip, history, board } = turn;
-  const text = clip ? await sarvam.transcribe(clip.wav, clip.seconds, learner.language.code, termsFor(board)) : (turn.text ?? "");
+  // AI words help an AI question and get in the way of others: "GST" was once heard as "KV cache".
+  const aboutAI = turn.topic ? isAI(turn.topic.area) || isAboutAI(learner.goal) : !learner.goal || isAboutAI(learner.goal);
+  const text = clip ? await sarvam.transcribe(clip.wav, clip.seconds, learner.language.code, termsFor(board, aboutAI)) : (turn.text ?? "");
   if (!text) return send({ type: "error", code: "no_speech" });
   send({ type: "heard", text });
 
@@ -168,8 +170,9 @@ export async function teach(turn: Turn, sarvam: Sarvam, send: Send): Promise<voi
   const drawFrom = (facts: string) => drawPicture(kindOfPicture, { ...subject, notes: facts }, sarvam).then((b) => send({ type: "board", board: b }));
   // With written notes the drawing can start at once. Otherwise it waits to hear what the tutor says.
   // Outside the written set, short facts are written first, so the voice and the drawing say the same true things.
-  const facts = !notes.length && wants !== "chat" && !passages.length ? await factsFor(subject.question, sarvam) : "";
-  const teachFrom = facts ? [{ question: subject.question, answer: facts }] : notes;
+  const facts = !notes.length && wants !== "chat" && !passages.length ? await factsFor(subject.question, sarvam) : { text: "", from: [] };
+  if (facts.from.length) send({ type: "sources", names: facts.from });
+  const teachFrom = facts.text ? [{ question: subject.question, answer: facts.text }] : notes;
   const early = mustDraw && teachFrom[0] ? drawFrom(teachFrom[0].answer.slice(0, 2400)) : null;
 
   const messages: Message[] = [{ role: "system", content: instructions(learner, teachFrom, passages, describe(onBoard)) }, ...history, { role: "user", content: text }];

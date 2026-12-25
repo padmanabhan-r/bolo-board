@@ -344,7 +344,7 @@ export const Privacy = () => (
       <p>Your name, email address and picture from Google. The language and goal you chose. The text of what you asked and what the tutor said, the drawings, and your marks. The files you upload, and the searchable passages made from them. It all sits in our Cloudflare account, and only you can open it from the app.</p>
       <h2>Who else handles it</h2>
       <p>
-        Sarvam AI processes your speech, questions and files to run the lesson, and may hold them for a limited time under <a href="https://www.sarvam.ai/privacy-policy">its own policy</a>. Cloudflare hosts the app. Nobody else gets it. There are no ads and no trackers.
+        Sarvam AI processes your speech, questions and files to run the lesson, and may hold them for a limited time under <a href="https://www.sarvam.ai/privacy-policy">its own policy</a>. Cloudflare hosts the app. To check facts, our server looks up the subject of a question in Wikipedia, as a few words such as "photosynthesis". It never sends your name, voice or files there. Nobody else gets anything. There are no ads and no trackers.
       </p>
       <h2>Deleting it</h2>
       <p>
