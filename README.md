@@ -1,33 +1,193 @@
-# Bolo Board
+<div align="center">
 
-**Ask in the language you think in. Watch the answer get drawn.**
+<img src="assets/banner.jpg" width="100%" alt="Bolo Board: a Tamil question about RAG, the answer being spoken, and the diagram it draws with one part lit up in red">
 
-You know how a transformer works. Then somebody across the table asks you to explain it, in English, in two minutes, and
-the words scatter.
+# बोलो Board
 
-Bolo Board is a voice tutor for that moment. *Bolo* means "speak" in Hindi. Pick your language, ask an AI engineering
-interview question out loud, and it talks you through the answer while it draws the idea on a whiteboard. When it makes
-sense, say it back in English, the way the interview will want it.
+[![Open the app](https://img.shields.io/badge/Open_the_app-1AB2C2?style=for-the-badge&logo=cloudflare&logoColor=white)](https://bolo-board.limbofleviticus.workers.dev)
+[![Set up and run](https://img.shields.io/badge/Set_up_and_run-1B1F4B?style=for-the-badge&logo=gnubash&logoColor=white)](SETUP.md)
+[![Devlog](https://img.shields.io/badge/Devlog-D9331F?style=for-the-badge&logo=readme&logoColor=white)](devlog.md)
 
-## Where it stands
+![Event](https://img.shields.io/badge/event-Sarvam_Year--End_Hackathon-FFC72E?style=flat-square&labelColor=1B1F4B)
+![Track](https://img.shields.io/badge/track-Learn_a_New_Skill-C8EE9F?style=flat-square&labelColor=1B1F4B)
+![Languages](https://img.shields.io/badge/languages-11-1AB2C2?style=flat-square&labelColor=1B1F4B)
+![Status](https://img.shields.io/badge/status-working_end_to_end-2E8B57?style=flat-square&labelColor=1B1F4B)
+![Licence](https://img.shields.io/badge/licence-MIT-lightgrey?style=flat-square&labelColor=1B1F4B)
 
-Just started. The language picker and the server are in place. The voice, the whiteboard and English practice come next.
-[devlog.md](devlog.md) follows along.
+<table align="center">
+<tr>
+<td align="center" valign="top" width="220"><img src="assets/logos/sarvam.svg" width="56" height="56" alt="Sarvam AI"><br><b>Sarvam AI</b><br><sub>The teacher. It listens, explains, speaks, draws, marks and reads your notes.</sub></td>
+<td align="center" valign="top" width="220"><img src="assets/logos/cloudflare.svg" width="56" height="56" alt="Cloudflare"><br><b>Cloudflare</b><br><sub>The classroom. It runs the lessons in Mumbai and keeps your sessions and files.</sub></td>
+<td align="center" valign="top" width="220"><img src="assets/logos/react.svg" width="56" height="56" alt="React"><br><b>React</b><br><sub>The board. It inks each drawing and lights up the part being explained.</sub></td>
+</tr>
+</table>
 
-## Languages
+![TypeScript](https://img.shields.io/badge/TypeScript-7-3178C6?style=flat-square&logo=typescript&logoColor=white)
+![React](https://img.shields.io/badge/React-19-20232A?style=flat-square&logo=react)
+![Vite](https://img.shields.io/badge/Vite-8-646CFF?style=flat-square&logo=vite&logoColor=white)
+![Mermaid](https://img.shields.io/badge/Mermaid-13-FF3670?style=flat-square&logo=mermaid&logoColor=white)
+![Vega-Lite](https://img.shields.io/badge/Vega--Lite-6-2F6FE4?style=flat-square)
+![KaTeX](https://img.shields.io/badge/KaTeX-0.19-329894?style=flat-square)
 
-English, Hindi, Bengali, Gujarati, Kannada, Malayalam, Marathi, Odia, Punjabi, Tamil and Telugu.
+</div>
+
+You know how RAG works. You have built it. Then somebody across the table says "explain it to me", in English, and the words
+scatter.
+
+बोलो means "speak". Bolo Board is where you practise speaking. Ask your question the way you'd ask a friend, in Tamil or Hindi
+or any of eleven languages. A tutor answers out loud, and as it talks, the idea gets drawn in front of you, with each part
+lighting up as it is named. The technical words stay in English, because those are the ones the interviewer will use.
+
+When it finally makes sense, press one button and say it back in English. You hear what you missed in your own language, see it
+fade on the drawing, and read a stronger version of the answer you just gave.
+
+It started as a private tool I made for my own interviews. This is the version anyone can use.
+
+Built for the **Sarvam Year-End Hackathon**, in the track **Learn a New Skill**.
+
+## Try it in 7 seconds
+
+Open **[bolo-board.limbofleviticus.workers.dev](https://bolo-board.limbofleviticus.workers.dev)** and press **Hear a sample
+lesson**. No sign-in. You should hear a tutor explaining RAG and see the diagram follow the voice. Change the language beside the
+button and play it again.
+
+## How it works
+
+1. **Ask.** Tap once and talk. The microphone turns itself off when you stop.
+2. **Listen and watch.** The answer starts within a few seconds. A drawing appears while it speaks, and the part being
+   explained turns red.
+3. **Dig in.** Tap any part of the drawing to ask about it, or interrupt and ask something else.
+
+![A Tamil question about RAG. The spoken sentence is highlighted and one part of the diagram is outlined in red](assets/screens/study.jpg)
+
+4. **Say it in English.** Up to 90 seconds, out loud. You get marks for being correct, complete and clear.
+5. **See the gap.** The parts you never mentioned fade on the drawing. The tutor explains the biggest gap in your own language,
+   then shows a stronger answer in English.
+
+<table>
+<tr>
+<th width="70%">Marks, the gap, and what to add</th>
+<th width="30%">On a phone</th>
+</tr>
+<tr>
+<td valign="top"><img src="assets/screens/marks.jpg" width="100%" alt="An English answer marked 7.7 out of 10. Two parts it missed, reranking and citations, are faded on the drawing"></td>
+<td valign="top"><img src="assets/screens/phone.jpg" width="100%" alt="The same session on a phone, with a stronger answer in English under the drawing"></td>
+</tr>
+</table>
+
+6. **Face an interview.** The interviewer asks first: a must-know question, your weakest subject, or something from your own
+   resume.
+7. **Come back.** Every session is saved with its drawings and marks. Add your notes, and the tutor teaches from them and tells you
+   which file an answer came from.
+
+## Drawings that suit the question
+
+One kind of picture cannot explain everything, so the board has five:
+
+| When you ask about | You get |
+|---|---|
+| How something is built, or where it breaks | A sketch with regions, stages, notes and arrows that find their own way round |
+| Who calls whom, and when | A sequence diagram |
+| The stages a task moves through | A state diagram |
+| How one number changes another | A chart, sometimes with a slider to turn yourself |
+| The kinds of something, a data model, a timeline | A mind map or the diagram you named |
+
+148 of the diagrams were drawn in advance for the most-asked questions. The rest are sketched live.
+
+## Real runs
+
+Measured on the live site on 25 December 2026, with recorded questions played into a real browser's microphone. Times are from the
+moment the question was sent.
+
+| Lesson | Question heard | Voice starts | Drawing appears |
+|---|---|---|---|
+| Hindi, on a phone-sized screen | 1.8 s | 3.0 s | 5.9 s |
+| Tamil, on a laptop-sized screen | 1.5 s | 2.5 s | 4.8 s |
+| Typed question about an uploaded resume | not spoken | 2.9 s | 5.8 s |
+
+The slowest run of the evening, with three lessons going at once, began speaking after 4.8 s. After an English answer, the spoken
+feedback began in 6.7 s.
+
+| Check | Result |
+|---|---|
+| "RAG" inside a Tamil sentence, with no hints | Written down as "Array" 5 times out of 5 |
+| The same clip, with our list of interview terms | Written down as "RAG" 5 times out of 5 |
+| Three English answers checked against three drawings, with 20 parts covered in all | 19 found, and nothing counted that was not said |
+| A one-page resume, from upload to ready | 4.9 s |
+
+The code has 99 automated tests. They use no key and make no paid calls.
+
+## The tech, part by part
+
+| Part | Built with | What it does |
+|---|---|---|
+| Hearing | Sarvam `saaras:v4`, code-mixed, with key terms | Writes down mixed speech, keeping English terms in English ([`worker/sarvam.ts`](worker/sarvam.ts), [`worker/terms.ts`](worker/terms.ts)) |
+| Understanding | Sarvam Prism, `sarvam-prism` | Decides whether you asked something new, want another picture or are ready to practise ([`worker/lesson.ts`](worker/lesson.ts)) |
+| Finding the facts | Sarvam `embeddinggemma-2` | Matches a question in any language to 566 written answers and to your own files ([`worker/knowledge.ts`](worker/knowledge.ts)) |
+| Teaching | Sarvam `sarvam-105b-conversations` | Writes the spoken answer, sentence by sentence |
+| Speaking | Sarvam `bulbul:v4-flash` | One voice for each of the eleven languages |
+| Drawing | `deepseekv4.1-flash-1214` on Sarvam's Token Factory | Writes the sketch, diagram or chart ([`worker/draw.ts`](worker/draw.ts)) |
+| Laying out a sketch | Our own code | Moves crowded parts apart, routes the arrows and repairs small slips ([`shared/sketch.ts`](shared/sketch.ts)) |
+| Following the voice | Our own code | Finds the part being named and when ([`shared/follow.ts`](shared/follow.ts)) |
+| Marking | Sarvam Prism and `sarvam-105b-conversations` | Prism scores the answer, 105B explains the gap ([`worker/practice.ts`](worker/practice.ts)) |
+| Reading your files | Sarvam Document AI | Turns PDFs, Word files and photos into text ([`worker/files.ts`](worker/files.ts)) |
+| Diagrams, charts, formulas | Mermaid 13, Vega-Lite 6, KaTeX | Drawn in the board's own colours ([`web/Picture.tsx`](web/Picture.tsx)) |
+| Server | Cloudflare Workers | Runs beside Sarvam in Mumbai and keeps the key away from the browser ([`worker/index.ts`](worker/index.ts)) |
+| Storage | Cloudflare D1 and R2 | Sessions, marks, minutes and files ([`worker/store.ts`](worker/store.ts)) |
 
 ## Run it yourself
 
-[SETUP.md](SETUP.md) takes you from `git clone` to the app on your screen.
+[SETUP.md](SETUP.md) goes from `git clone` to a spoken lesson. The short version needs Node.js 22.12 or newer:
 
-## Built with
+```bash
+git clone https://github.com/padmanabhan-r/bolo-board.git && cd bolo-board
+npm install
+cp .dev.vars.example .dev.vars   # then fill in the first three values
+npm run build && npm run server  # and in a second terminal: npm run dev
+```
 
-- [Sarvam AI](https://www.sarvam.ai) for speech and language
-- React and Vite for the page
-- Cloudflare Workers for the server
+| Variable | For |
+|---|---|
+| `SARVAM_API_KEY` | Every call to Sarvam |
+| `SESSION_SECRET` | Signing the sign-in cookie |
+| `INVITE_CODE` | Letting people in without Google |
+| `SITE_ORIGIN` | The address you open while developing. Leave it out online |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Google sign-in (optional) |
+| `BUDGET_RUPEES` | The most the app may spend on Sarvam. It lives in `wrangler.jsonc` |
+
+## Your voice and your files
+
+Recordings are sent to Sarvam to be written down, and we do not keep them. Uploaded files are used only for your own lessons. You
+can delete any session, any file or the whole account from the app.
+
+## Status and limits
+
+Study, English practice, interviews, saved sessions, progress and uploads all work on the live site.
+
+- Each person has 30 free minutes, counted from what is really heard and spoken.
+- A question can be up to 28 seconds long, and an answer up to 90.
+- Files can be up to 8 MB and 20 pages, five at a time.
+- Labels on the drawings are always in English.
+- The board follows the voice on sketches, not yet on diagrams and charts.
+
+## Next steps
+
+- **More subjects:** the same board for system design, data structures and machine learning basics.
+- **Fluent ears:** a native speaker listening to each of the eleven voices and correcting the tone.
+- **A weekly plan:** practice that returns to the subjects where your marks were lowest.
+
+## Repository
+
+| Path | What it is |
+|---|---|
+| [`web/`](web) | The page: board, conversation, microphone and player |
+| [`worker/`](worker) | The server: lessons, marking, files, accounts |
+| [`shared/`](shared) | Used by both: the sketch language, languages and lesson events |
+| [`data/`](data) | 566 questions with answers, and 148 drawings. Sources are in [`NOTICE`](NOTICE) |
+| [`public/samples/`](public/samples) | The sample lessons, one for each language |
+| [`scripts/`](scripts) | How the data and samples are made |
+| [`test/`](test) | The tests: `npm test` |
 
 ## Licence
 
-[MIT](LICENSE)
+[MIT](LICENSE). The question set is under Apache 2.0, with its sources in [`NOTICE`](NOTICE).

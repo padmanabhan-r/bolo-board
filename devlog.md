@@ -4,20 +4,20 @@
 - **Event:** Sarvam Year-End Hackathon
 - **What it does:** A voice tutor that explains AI engineering interview questions in the learner's own language and draws them as it talks.
 - **Problem:** People who understand a topic still struggle to explain it in English under interview pressure.
-- **Status:** scaffold
-- **Live app:** not deployed
+- **Status:** working end to end
+- **Live app:** https://bolo-board.limbofleviticus.workers.dev
 - **Demo:** not recorded
 - **Repo:** private
-- **Stack:** TypeScript, React 19, Vite 8
-- **Hosting:** not deployed (configured for Cloudflare Workers)
-- **Auth:** none
-- **External services:** Sarvam AI (language detection, in the key check)
-- **AI models (product):** none
+- **Stack:** TypeScript 7, React 19, Vite 8, Mermaid 13, Vega-Lite 6, KaTeX
+- **Hosting:** Cloudflare Workers (placed in Mumbai), D1, R2
+- **Auth:** invite code; Google sign-in is built and waits for its client
+- **External services:** Sarvam AI (speech to text, text to speech, chat, decisions, embeddings, document reading, Token Factory)
+- **AI models (product):** `saaras:v4`, `bulbul:v4-flash`, `sarvam-105b-conversations`, `sarvam-prism`, `embeddinggemma-2`, `deepseekv4.1-flash-1214`
 - **Track:** Learn a New Skill
-- **Sarvam products used:** language detection, in the key check only
-- **Credits spent:** under 0.01
+- **Sarvam products used:** Saaras v4, Bulbul v4 Flash, Sarvam 105B, Prism, Embeddings, Document AI, Token Factory
+- **Credits spent:** about Rs 60
 - **Started:** 2026-12-25T18:15:43+05:30
-- **Last updated:** 2026-12-25T18:23:16+05:30
+- **Last updated:** 2026-12-25T20:00:00+05:30
 
 ## Log
 
@@ -30,6 +30,56 @@ never sees it (`worker/index.ts`).
 - **Tests:** `npm test` ran, 3 passed. `npm run build` passed. `npm run check-key` passed with a live Sarvam key.
 - **Next:** One voice session that draws one diagram on the page.
 
+### 2026-12-25 - b5fd867
+The lesson works. The learner speaks, the server writes it down, finds the matching facts among 566 written answers, and the tutor
+answers aloud sentence by sentence while a drawing is made. Sessions, minutes, uploaded files, interview questions and marks are all
+kept (`worker/`, `migrations/0001_start.sql`).
+
+- **Decision:** Drawings are described in a small sketch language of our own and laid out by our own code (`shared/sketch.ts`), so
+  they come out as real diagrams with regions, notes and routed arrows rather than a chain of boxes. 148 finished diagrams for the
+  most-asked questions are ready in advance (`data/drawings.json`).
+- **Decision:** The listening, teaching and speaking steps are called directly instead of through a hosted voice agent, so the voice
+  and the drawing can be kept in step.
+- **Tests:** `npm test` ran, 77 passed.
+
+### 2026-12-25 - 1d4940d
+The page: a white board beside a conversation in speech balloons. It draws sketches, sequence and state diagrams, mind maps, data
+models, charts and formulas. While the tutor talks, the part being named turns red (`shared/follow.ts`). After an English answer, the
+parts that were never mentioned fade (`web/BoardPanel.tsx`).
+
+- **Fixed:** One sketch in several had an arrow running through a box or a label on top of another. Arrows now find a way round, and
+  labels keep clear of shapes and of each other.
+- **Fixed:** A chart with a mistake in its formula showed an empty board. The server now tries every chart before sending it and asks
+  for a correction if nothing would be drawn (`worker/plot.ts`).
+- **Tests:** `npm test` ran, 90 passed.
+
+### 2026-12-25 - a19db04, 6c01706
+First deployment, on Cloudflare. The first live lesson took 6.6 seconds to start speaking, against 1.7 on a laptop.
+
+- **Cause and fix:** The server was running in Europe, the database in Hong Kong and Sarvam in India. The server is now placed in
+  Mumbai, and a lesson starts with two trips to the database instead of six. Runs since then began speaking in 2.5 to 4.8 seconds.
+- **Fixed:** The first word was sometimes lost. The microphone is made ready before the tap (83 to 164 ms to start), and a full
+  second is kept before the first loud sound.
+- **Fixed:** About one sketch in five was thrown away for a small slip. Slips are now repaired, and the tidier of two sketches is used.
+- **Fixed:** The server did 1,155 ms of computing in a cold lesson. It now does 113 ms.
+- **Tests:** `npm test` ran, 97 passed.
+
+### 2026-12-25 - e71acfa, 5dde60d, 42c8427, 59cbc46
+A visitor can now play a sample lesson in any of the eleven languages without signing in. It starts speaking 7 seconds after the page
+is opened. Blocked microphone, no connection, silence, a wrong code and used-up minutes each say what happened and what to do.
+
+- **Fixed:** "RAG" said inside a Tamil sentence was written down as "Array", 5 times out of 5. Saaras now gets a list of interview
+  terms and the names of the parts on the board (`worker/terms.ts`), and the same clip is right 5 times out of 5.
+- **Fixed:** A good English answer could be told it covered none of the drawing, because the check wanted the small print too. It now
+  asks whether the idea was explained. On three answers checked against three drawings it finds 19 of the 20 parts covered, up from 9, and
+  counts nothing that was not said.
+- **Measured on the live site:** Hindi on a phone-sized screen, voice at 3.0 s and drawing at 5.9 s. Tamil on a laptop-sized screen, voice
+  at 2.5 s. A one-page resume was ready to use 4.9 s after upload, and the next answer quoted it and named the file.
+- **Tests:** `npm test` ran, 99 passed. `SETUP.md` was followed from a fresh clone: install, build, tests and database all worked.
+- **Next:** Google sign-in, a native speaker's ear on each voice, and the demo video.
+
 ## Known limitations
 
-- The page shows the language list only. There is no voice, drawing or sign-in yet.
+- Entry is by invite code until Google sign-in is switched on.
+- The board follows the voice on sketches, not yet on diagrams and charts.
+- The eleven voices have not yet been checked by a fluent speaker of each language.

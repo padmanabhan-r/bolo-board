@@ -1,0 +1,26 @@
+<!doctype html>
+<meta charset="utf-8">
+<style>
+@font-face { font-family: Baloo; src: url(../../node_modules/@fontsource-variable/baloo-2/files/baloo-2-latin-wght-normal.woff2); font-weight: 400 800; unicode-range: U+0000-02FF, U+2000-206F; }
+@font-face { font-family: Baloo; src: url(../../node_modules/@fontsource-variable/baloo-2/files/baloo-2-devanagari-wght-normal.woff2); font-weight: 400 800; unicode-range: U+0900-097F; }
+@font-face { font-family: Anek; src: url(../../node_modules/@fontsource-variable/anek-latin/files/anek-latin-latin-wght-normal.woff2); font-weight: 100 800; }
+* { box-sizing: border-box; margin: 0; }
+body { width: 2000px; height: 800px; overflow: hidden; background: #1ab2c2; color: #1b1f4b; font-family: Anek, sans-serif; position: relative; }
+body::before { content: ""; position: absolute; inset: 0; background: radial-gradient(#1b1f4b 1.6px, transparent 1.8px) 0 0 / 16px 16px; opacity: .13; mask: linear-gradient(200deg, #000, transparent 55%); }
+.left { position: absolute; left: 90px; top: 92px; width: 720px; }
+.name { font: 800 60px/1 Baloo; }
+h1 { font: 800 88px/1.02 Baloo; letter-spacing: -.015em; margin-top: 58px; }
+p { font-size: 32px; line-height: 1.4; margin-top: 30px; max-width: 640px; font-weight: 500; }
+.chips { display: flex; gap: 16px; margin-top: 38px; }
+.chips span { border: 3px solid #1b1f4b; border-radius: 99px; padding: 10px 26px; font-size: 26px; font-weight: 600; background: #fff; }
+.chips span + span { background: #ffc72e; }
+.card { position: absolute; left: 880px; top: 74px; width: 1220px; transform: rotate(-2.2deg); border: 5px solid #1b1f4b; border-radius: 14px; overflow: hidden; box-shadow: 16px 18px 0 #1b1f4b; background: #fff; }
+.card img { display: block; width: 100%; }
+</style>
+<div class="left">
+  <div class="name">बोलो Board</div>
+  <h1>Ask in your language. Watch it get drawn. Say it in English.</h1>
+  <p>A voice tutor for AI engineering interviews.</p>
+  <div class="chips"><span>11 languages</span><span>Built on Sarvam AI</span></div>
+</div>
+<div class="card"><img src="../screens/study.jpg"></div>
