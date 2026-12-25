@@ -279,4 +279,7 @@ test("deleting an account removes the words, the files and the name, but not the
   const person = await env.DB.prepare("SELECT name, email, seconds_used FROM people").first<{ seconds_used: number }>();
   expect(person).toMatchObject({ name: "", email: "" });
   expect(person!.seconds_used).toBeGreaterThan(0);
+  // A cookie left in another browser opens nothing.
+  expect(await (await call("/api/me", { headers: { cookie } })).json()).toMatchObject({ signedIn: false });
+  expect((await turn(cookie, { text: "What is RAG?" })).status).toBe(401);
 });

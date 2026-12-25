@@ -73,9 +73,7 @@ export function Studio({ me, lesson, id, mode, language }: { me: Me; lesson: Les
         <section className="panel board" aria-busy="true" />
       ) : started ? (
         <BoardPanel
-          pages={room.pages}
-          shown={room.shown}
-          live={room.live}
+          room={room}
           onShow={lesson.show}
           onPick={room.phase === "idle" || room.phase === "speaking" ? (shape) => void lesson.ask(`Tell me more about "${shape.label.replaceAll("\n", " ")}" in this diagram.`) : undefined}
           onBroken={(page) => void lesson.redraw(page.key)}
@@ -129,7 +127,7 @@ function InterviewStart({ lesson, busy }: { lesson: Lesson; busy: boolean }) {
     void api.progress().then(setProgress, () => {});
   }, []);
   const resume = files?.find((f) => f.kind === "resume");
-  const weakest = progress?.areas.find((a) => a.average < 7);
+  const weakest = progress?.areas[0];
   const choices = [
     {
       source: "resume",
@@ -138,7 +136,7 @@ function InterviewStart({ lesson, busy }: { lesson: Lesson; busy: boolean }) {
       ready: resume?.status === "ready",
       add: files !== null && (!resume || resume.status === "failed"),
     },
-    { source: "weak", title: "My weakest subject", detail: weakest ? `${weakest.area}, ${weakest.average} out of 10 so far` : "Opens after your first few answers", ready: Boolean(weakest), add: false },
+    { source: "weak", title: "My weakest subject", detail: weakest ? `${weakest.area}, ${weakest.average} out of 10 so far` : "Opens after your first marked answer", ready: Boolean(weakest), add: false },
     { source: "any", title: "A must-know question", detail: "The ones interviewers ask most", ready: true, add: false },
   ];
   return (

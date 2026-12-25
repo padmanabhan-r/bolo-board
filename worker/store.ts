@@ -103,7 +103,8 @@ export class Store {
       this.db.prepare("DELETE FROM sessions WHERE person_id = ?").bind(id),
       this.db.prepare("DELETE FROM passages WHERE person_id = ?").bind(id),
       this.db.prepare("DELETE FROM files WHERE person_id = ?").bind(id),
-      this.db.prepare("UPDATE people SET name = '', email = '', picture = '', language = '', goal = '', agreed_at = NULL WHERE id = ?").bind(id),
+      // A new id, so that a cookie left in another browser no longer opens anything.
+      this.db.prepare("UPDATE people SET id = ?2, name = '', email = '', picture = '', language = '', goal = '', agreed_at = NULL WHERE id = ?1").bind(id, crypto.randomUUID()),
     ]);
   }
 

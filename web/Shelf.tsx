@@ -337,7 +337,7 @@ export const Privacy = () => (
   <main className="page">
     <article className="panel prose">
       <h1>What happens to your words</h1>
-      <p>You are trusting Bolo Board with your voice, your resume and your wrong answers. Here is all of it.</p>
+      <p>You are trusting बोलो Board with your voice, your resume and your wrong answers. Here is all of it.</p>
       <h2>Your voice</h2>
       <p>The microphone is on only while the button says it is listening. The recording goes to our server and straight on to Sarvam AI, an Indian company, which turns it into text. We do not store the recording.</p>
       <h2>What we keep</h2>

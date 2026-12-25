@@ -22,7 +22,7 @@ export function pickQuestion({ source, asked, progress }: Omit<Interview, "learn
   const seen = new Set(asked.map((t) => t.id));
   const fresh = everyQuestion().filter((q) => !SKIPPED.test(q.id) && !seen.has(q.id));
   const all = fresh.length ? fresh : everyQuestion();
-  const weakest = progress.areas.find((a) => a.average < 7)?.area;
+  const weakest = progress.areas[0]?.area;
   const pool = source === "weak" && weakest ? all.filter((q) => q.area === weakest) : all.filter((q) => q.id.startsWith("00-"));
   const from = pool.length ? pool : all;
   return from[Math.floor(random() * from.length)]!;

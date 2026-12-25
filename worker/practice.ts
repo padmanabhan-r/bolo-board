@@ -20,8 +20,9 @@ const SAID = 0.35;
 const SCALES = {
   correct: {
     type: "score",
-    instructions: "How technically correct is what the learner said, compared with the reference?",
-    criteria: ["Wrong or not about the question", "Mostly wrong", "Right in part, with a real mistake", "Right, with a small slip", "Fully right"],
+    instructions:
+      "Is what the learner said true? Judge the main claim first: what the thing is and how it works. A fluent answer built on a wrong main claim is wrong. Do not take marks off here for what they left out.",
+    criteria: ["The main claim is wrong, or it is not about the question", "The main claim is mostly wrong, with a true detail or two", "The main claim is right, but a real mistake comes with it", "Right, with a small slip", "Everything they said is right"],
   },
   complete: {
     type: "score",
@@ -35,13 +36,14 @@ const SCALES = {
   },
 } satisfies Record<string, Question>;
 
-/** Marks out of 10 from Prism's answers. Being right counts most. */
+/** Marks out of 10 from Prism's answers. Being right counts most, and sounding clear cannot rescue a wrong answer. */
 export function marksFrom(scores: Record<"correct" | "complete" | "clear", number>, covered: string[]): Marks {
   const outOfTen = (score: number) => Math.round((score / LEVELS) * 100) / 10;
   const correct = outOfTen(scores.correct);
   const complete = outOfTen(scores.complete);
   const clear = outOfTen(scores.clear);
-  return { correct, complete, clear, covered, total: Math.round((correct * 0.4 + complete * 0.35 + clear * 0.25) * 10) / 10 };
+  const total = Math.min(correct * 0.4 + complete * 0.35 + clear * 0.25, correct + 1);
+  return { correct, complete, clear, covered, total: Math.round(total * 10) / 10 };
 }
 
 export async function mark({ learner, clips, topic, board, explanation }: Practice, sarvam: Sarvam, send: Send): Promise<void> {

@@ -159,6 +159,8 @@ test("a few words are not an answer", async () => {
 test("marks run from 0 to 10", () => {
   expect(marksFrom({ correct: 0, complete: 0, clear: 0 }, []).total).toBe(0);
   expect(marksFrom({ correct: 4, complete: 4, clear: 4 }, []).total).toBe(10);
+  // A wrong answer stays low, however clearly it was said.
+  expect(marksFrom({ correct: 0.6, complete: 3, clear: 4 }, []).total).toBe(2.5);
 });
 
 const none = { answers: 0, average: null, areas: [], recent: [] };
