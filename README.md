@@ -35,33 +35,34 @@ You know how RAG works. You have built it. Then somebody across the table says "
 scatter.
 
 बोलो means "speak". Bolo Board is where you practise speaking. Ask your question the way you'd ask a friend, in Tamil or Hindi
-or any of eleven languages. A tutor answers out loud, and as it talks, the idea gets drawn in front of you, with each part
-lighting up as it is named. The technical words stay in English, because those are the ones the interviewer will use.
+or any of eleven languages. A tutor answers out loud, and as it talks, the idea gets drawn in front of you, each part
+inked at the moment it is named. The technical words stay in English, because those are the ones the interviewer will use.
 
 When it finally makes sense, press one button and say it back in English. You hear what you missed in your own language, see it
-fade on the drawing, and read a stronger version of the answer you just gave.
+turn back into a dashed sketch on the drawing, and read a stronger version of the answer you just gave.
 
 It started as a private tool I made for my own interviews. This is the version anyone can use.
 
 Built for the **Sarvam Year-End Hackathon**, in the track **Learn a New Skill**.
 
-## Try it in 7 seconds
+## Try it in 9 seconds
 
 Open **[bolo-board.limbofleviticus.workers.dev](https://bolo-board.limbofleviticus.workers.dev)** and press **Hear a sample
-lesson**. No sign-in. You should hear a tutor explaining RAG and see the diagram follow the voice. Change the language beside the
-button and play it again.
+lesson**. No sign-in. Someone asks why RAG fails, and nine seconds after you opened the page the tutor is answering and drawing.
+Stay for the second half: the same person tries it in English, gets marked, and sees what they left out. Change the language beside
+the button and play it again.
 
 ## How it works
 
 1. **Ask.** Tap once and talk. The microphone turns itself off when you stop.
-2. **Listen and watch.** The answer starts within a few seconds. A drawing appears while it speaks, and the part being
-   explained turns red.
+2. **Listen and watch.** The answer starts within a few seconds. A light pencil sketch appears while it speaks, and each part is
+   inked when the tutor gets to it. The part being explained turns red.
 3. **Dig in.** Tap any part of the drawing to ask about it, or interrupt and ask something else.
 
 ![A Tamil question about RAG. The spoken sentence is highlighted and one part of the diagram is outlined in red](assets/screens/study.jpg)
 
 4. **Say it in English.** Up to 90 seconds, out loud. You get marks for being correct, complete and clear.
-5. **See the gap.** The parts you never mentioned fade on the drawing. The tutor explains the biggest gap in your own language,
+5. **See the gap.** What you covered gets a tick. What you never mentioned goes back to a dashed sketch, and the board names it. The tutor explains the biggest gap in your own language,
    then shows a stronger answer in English.
 
 <table>
@@ -105,17 +106,19 @@ moment the question was sent.
 | Tamil, on a laptop-sized screen | 1.5 s | 2.5 s | 4.8 s |
 | Typed question about an uploaded resume | not spoken | 2.9 s | 5.8 s |
 
-The slowest run of the evening, with three lessons going at once, began speaking after 4.8 s. After an English answer, the spoken
-feedback began in 6.7 s.
+The slowest voice of the evening, with three lessons going at once, began after 4.8 s. The slowest drawing took 16.4 s, when one
+request got stuck; a spare one now starts after 5.5 s. After an English answer, the spoken feedback began in 6.7 s.
 
 | Check | Result |
 |---|---|
 | "RAG" inside a Tamil sentence, with no hints | Written down as "Array" 5 times out of 5 |
 | The same clip, with our list of interview terms | Written down as "RAG" 5 times out of 5 |
 | Three English answers checked against three drawings, with 20 parts covered in all | 19 found, and nothing counted that was not said |
+| The same good English answer, marked five times | 8.2, 8.2, 8.3, 8.2 and 8.2 out of 10 |
+| The same wrong answer, marked five times | 3.0 out of 10, every time |
 | A one-page resume, from upload to ready | 4.9 s |
 
-The code has 99 automated tests. They use no key and make no paid calls.
+The code has 108 automated tests. They use no key and make no paid calls.
 
 ## The tech, part by part
 

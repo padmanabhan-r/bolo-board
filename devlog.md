@@ -14,10 +14,10 @@
 - **External services:** Sarvam AI (speech to text, text to speech, chat, decisions, embeddings, document reading, Token Factory)
 - **AI models (product):** `saaras:v4`, `bulbul:v4-flash`, `sarvam-105b-conversations`, `sarvam-prism`, `embeddinggemma-2`, `deepseekv4.1-flash-1214`
 - **Track:** Learn a New Skill
-- **Sarvam products used:** Saaras v4, Bulbul v4 Flash, Sarvam 105B, Prism, Embeddings, Document AI, Token Factory
-- **Credits spent:** about Rs 60
+- **Sarvam products used:** Saaras v4, Bulbul v4 Flash, Sarvam 105B, Prism, Embeddings, Document AI, Token Factory, Mayura (the greetings)
+- **Credits spent:** about Rs 115
 - **Started:** 2026-12-25T18:15:43+05:30
-- **Last updated:** 2026-12-25T20:00:00+05:30
+- **Last updated:** 2026-12-25T20:35:00+05:30
 
 ## Log
 
@@ -77,6 +77,29 @@ is opened. Blocked microphone, no connection, silence, a wrong code and used-up 
   at 2.5 s. A one-page resume was ready to use 4.9 s after upload, and the next answer quoted it and named the file.
 - **Tests:** `npm test` ran, 99 passed. `SETUP.md` was followed from a fresh clone: install, build, tests and database all worked.
 - **Next:** Google sign-in, a native speaker's ear on each voice, and the demo video.
+
+### 2026-12-25 - 24b20b2, ac6237e, 26e76ff, 04c1a6b
+Drawings are now made the way a comic is. A light pencil sketch comes first, and each part is inked in the sentence that names it,
+with the arrow that leads to it (`shared/follow.ts`, `web/Drawing.tsx`). Outlines have the small slips of a real pen (`web/pen.ts`),
+and drawings grow to fill the board, with larger words wherever they fit (`shared/enlarge.ts`).
+
+- **Reading size:** each part now gets the largest words it can hold and grows into the free space around it (`shared/enlarge.ts`). On a
+  1440-pixel screen, 99% of the small print in the 148 ready-made drawings is 13 pixels or larger.
+- **Pace:** parts the tutor never names are spread across the answer, so a drawing is about 43% inked by the third of seven sentences.
+- **Fixed:** A chart's slider was drawn below the edge of the board, where nobody could reach it. It now sits under the chart.
+- **New sample lesson:** a drawing made by hand for it, and a second half where the learner answers in English, is marked and hears what
+  they left out (`scripts/sample-board.ts`, `scripts/build-samples.ts`). The marks come from the same marker as a live lesson.
+  Recording it in eleven languages cost Rs 16.46.
+- **Phones:** Study, Interview, Sessions, Progress and My files are always in view. An empty session greets the learner in their own
+  language.
+- **Fixed:** A plainly wrong answer scored 5.2 out of 10. The marker now judges the main claim first, and sounding clear can no longer
+  rescue a wrong answer. On the live site the same wrong answer scores 3.0 five times out of five, and a good one 8.2 or 8.3.
+- **Fixed:** After an account was deleted, a cookie left in another browser still opened the emptied account. It now opens nothing.
+- **Fixed:** One drawing took 16.4 s to arrive because a single request got stuck. The first good sketch is now used at once, and a spare
+  request starts after 5.5 s.
+- **Checked on the live site:** two people asking at once each got their own answer. One person cannot open, delete or practise in
+  another's session. When the 30 minutes run out, lessons stop and old sessions still open.
+- **Tests:** `npm test` ran, 108 passed.
 
 ## Known limitations
 
