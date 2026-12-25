@@ -1,0 +1,4 @@
+# Copy this file to .dev.vars and fill it in. Never commit .dev.vars.
+
+# Sarvam AI: https://indus.sarvam.ai/key-management
+SARVAM_API_KEY=
