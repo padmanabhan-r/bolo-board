@@ -85,8 +85,8 @@ const QUESTIONS = {
     type: "choice",
     instructions: "Which picture would explain this best?",
     criteria: {
-      system: "The parts of a system or a model, the steps of a process, or two things side by side",
-      sequence: "Messages going back and forth between a few parties over time, such as an API call or a tool call",
+      system: "What something is, how it works, its parts or steps, where it fails, two things side by side, or a flowchart",
+      sequence: "The question is about the order of calls between a few parties, such as an API call or a tool call",
       states: "One thing moving between named states",
       overview: "The kinds or branches of a broad subject, with no flow between them",
       curve: "How one number changes with another, such as temperature, loss or cost",
@@ -140,9 +140,11 @@ export async function teach(turn: Turn, sarvam: Sarvam, send: Send): Promise<voi
     }
   } else if (redraw) send({ type: "topic", topic: topic!, drawing: true });
 
+  // Our own sketch suits almost everything, so another kind is used only when it is clearly the better one.
+  const kindOfPicture = (picture.confidence ?? 1) >= 0.6 ? (picture.choice ?? "system") : "system";
   const mustDraw = redraw || (isNew && !ready);
   const subject = { question: isNew ? text : `${turn.topic!.question}\nThe learner now asks: ${text}`, examples: examplesFor(embedding) };
-  const drawFrom = (facts: string) => drawPicture(picture.choice ?? "system", { ...subject, notes: facts }, sarvam).then((b) => send({ type: "board", board: b }));
+  const drawFrom = (facts: string) => drawPicture(kindOfPicture, { ...subject, notes: facts }, sarvam).then((b) => send({ type: "board", board: b }));
   // With written notes the drawing can start at once. Otherwise it waits to hear what the tutor says.
   const early = mustDraw && notes[0] ? drawFrom(notes[0].answer.slice(0, 2400)) : null;
 

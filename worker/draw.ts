@@ -111,9 +111,9 @@ const MERMAID: Record<MermaidKind, string> = {
   sequence: "a sequenceDiagram. Three to five participants with short names, five to nine messages, and at most two alt, loop or Note blocks, where the behaviour really branches or repeats.",
   states: "a stateDiagram-v2. Five to ten states with readable names (state \"Waiting for tool\" as Waiting), a label on every transition, and the failure path.",
   overview: "a mindmap. One root, three to six branches, two to four leaves on each. Leaves are specific: names, numbers or trade-offs, not categories.",
-  named: "the kind of diagram the learner asked for by name: classDiagram, erDiagram, timeline, gantt, quadrantChart, sequenceDiagram, stateDiagram-v2, mindmap or flowchart TB with subgraphs.",
+  named: "the kind of diagram the learner asked for by name: classDiagram, erDiagram, timeline, gantt, quadrantChart, sequenceDiagram, stateDiagram-v2 or mindmap. Never a flowchart.",
 };
-const STARTS = /^(sequenceDiagram|stateDiagram-v2|mindmap|classDiagram|erDiagram|timeline|gantt|quadrantChart|flowchart (TB|LR))\b/;
+const STARTS = /^(sequenceDiagram|stateDiagram-v2|mindmap|classDiagram|erDiagram|timeline|gantt|quadrantChart)\b/;
 
 export async function mermaid(kind: MermaidKind, subject: Subject, options: DrawOptions): Promise<Extract<Board, { kind: "mermaid" }> | null> {
   const messages: Message[] = [
