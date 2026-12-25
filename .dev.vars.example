@@ -9,6 +9,11 @@ SESSION_SECRET=
 # Lets you in without Google. Choose any code, then type it on the page.
 INVITE_CODE=
 
+# Optional: live interviews. SETUP.md explains how to make the agent.
+# VOICE_AGENT is organisation/workspace/agent, as shown under Deploy with code, Agents SDK.
+SARVAM_VOICE_AGENTS_API_KEY=
+VOICE_AGENT=
+
 # The address you open while developing.
 SITE_ORIGIN=http://localhost:5173
 

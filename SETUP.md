@@ -44,7 +44,7 @@ Open `.dev.vars` and fill in three lines. Git ignores this file, so nothing in i
 | `SESSION_SECRET` | Any long random text. It signs the sign-in cookie |
 | `INVITE_CODE` | Any code you like. You type it on the page to get in |
 
-Leave `SITE_ORIGIN` as it is. The two `GOOGLE_` lines are optional (see below).
+Leave `SITE_ORIGIN` as it is. The `GOOGLE_` and voice agent lines are optional (see below).
 
 Check the key:
 
@@ -113,6 +113,27 @@ Every test should pass. They need no key and make no paid calls.
 2. Add the redirect addresses `http://localhost:5173/api/auth/callback` and `https://<your address>/api/auth/callback`.
 3. Put the client's ID and secret in `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`. The Google button then appears on the page.
 
+## Live interviews (optional)
+
+These use Sarvam Voice Agents, which cost Rs 3.50 for each started minute. Sarvam records the calls.
+
+1. In [Voice Agents](https://indus.sarvam.ai/samvaad/build/my-agents), press **Create from scratch** and name the agent.
+2. Under **Variables**, add three input variables: `goal`, `background` and `weak_subject`. Delete the sample `user_name`.
+3. Under **Instructions**, set the greeting to exactly this, because the page shows the same words:
+
+   > Hello. I'm your practice interviewer, and this call is recorded by Sarvam. We have about five minutes. To start, tell me about something you've worked on that you're proud of.
+
+   Then write how the interviewer should behave, mentioning the three variables with `@`. Ask for one short question at a time, follow-ups on
+   what was said, and no marks during the call.
+4. Under **Settings**, choose English as the starting language, turn off **Switch language during call**, set **Background sound** to
+   No sound and **Max call length** to 5.
+5. Open the version menu beside the agent's name and choose **Commit agent**. Only a committed version can take calls.
+6. Under **Deploy with code**, make an API key and put it in `SARVAM_VOICE_AGENTS_API_KEY`. Open **Agents SDK** there for the organisation and
+   workspace IDs, and use **Copy agent ID** in the agent's menu. Put all three in `VOICE_AGENT`, separated by `/`.
+7. In [Data policy](https://indus.sarvam.ai/settings/workspace/data-policy), choose how long Sarvam keeps the recordings.
+8. Restart the server and enter your invite code. **A live interview** is now first on the Interview page. Online, store both values with
+   `npx wrangler secret put` as well.
+
 ## If something goes wrong
 
 | What you see | What to do |
@@ -122,6 +143,7 @@ Every test should pass. They need no key and make no paid calls.
 | "Lessons are paused" on the page | `BUDGET_RUPEES` in `wrangler.jsonc` has been spent. Raise it, or delete the `.wrangler` folder to start again locally |
 | The page says something went wrong, and the server prints `Sarvam answered 402` | The Sarvam account is out of credits |
 | The invite code is refused though it is right | Open the page at the exact address in `SITE_ORIGIN` |
+| "A live interview" is missing from the Interview page | One of the two voice agent values is empty, or the server was not restarted |
 | The microphone never starts | Use `localhost`, not an IP address. Browsers allow the microphone only there or over https |
 | `npm run server` says the `dist` folder is missing | Run `npm run build` first |
 | Port 8787 or 5173 is already in use | Stop the other program using it, then try again |

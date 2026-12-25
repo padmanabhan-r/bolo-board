@@ -77,7 +77,8 @@ the button and play it again.
 </table>
 
 6. **Face an interview.** The interviewer asks first: about the job or exam you are preparing for, your weakest subject, or something from your own
-   resume.
+   resume. Feeling brave? Take a live one: five minutes with an interviewer who listens, follows up on what you just said and lets you interrupt.
+   Feedback and a stronger answer come right after.
 7. **Come back.** Every session is saved with its drawings and marks. Add your notes, and the tutor teaches from them and tells you
    which file an answer came from.
 
@@ -118,8 +119,9 @@ request got stuck; a spare one now starts after 5.5 s. After an English answer, 
 | The same good English answer, marked five times | 8.2, 8.2, 8.3, 8.2 and 8.2 out of 10 |
 | The same wrong answer, marked five times | 3.0 out of 10, every time |
 | A one-page resume, from upload to ready | 4.9 s |
+| A live interview, from pressing Start to connected, two calls | 0.6 s and 0.9 s |
 
-The code has 122 automated tests. They use no key and make no paid calls.
+The code has 129 automated tests. They use no key and make no paid calls.
 
 ## The tech, part by part
 
@@ -137,6 +139,7 @@ The code has 122 automated tests. They use no key and make no paid calls.
 | Reading your files | Sarvam Document AI | Turns PDFs, Word files and photos into text ([`worker/files.ts`](worker/files.ts)) |
 | Spoken notes | Sarvam Dictate, `dictate-v1` | Turns up to 28 seconds of talking into a tidy note the tutor can search ([`worker/files.ts`](worker/files.ts)) |
 | Reading the stronger answer | Sarvam `mayura:v1` | Puts it into everyday speech in your language, keeping technical terms in English ([`worker/index.ts`](worker/index.ts)) |
+| Live interviews | Sarvam Voice Agents | Holds a real conversation in English, with follow-up questions and interruptions. 105B then writes the feedback ([`worker/live.ts`](worker/live.ts), [`web/Live.tsx`](web/Live.tsx)) |
 | Diagrams, charts, formulas | Mermaid 13, Vega-Lite 6, KaTeX | Drawn in the board's own colours ([`web/Picture.tsx`](web/Picture.tsx)) |
 | Server | Cloudflare Workers | Runs beside Sarvam in Mumbai and keeps the key away from the browser ([`worker/index.ts`](worker/index.ts)) |
 | Storage | Cloudflare D1 and R2 | Sessions, marks, minutes and files ([`worker/store.ts`](worker/store.ts)) |
@@ -157,13 +160,15 @@ npm run build && npm run server  # and in a second terminal: npm run dev
 | `SARVAM_API_KEY` | Every call to Sarvam |
 | `SESSION_SECRET` | Signing the sign-in cookie |
 | `INVITE_CODE` | Letting people in without Google |
+| `SARVAM_VOICE_AGENTS_API_KEY`, `VOICE_AGENT` | Live interviews (optional) |
 | `SITE_ORIGIN` | The address you open while developing. Leave it out online |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Google sign-in (optional) |
 | `BUDGET_RUPEES` | The most the app may spend on Sarvam. It lives in `wrangler.jsonc` |
 
 ## Your voice and your files
 
-Recordings are sent to Sarvam to be written down, and we do not keep them. Uploaded files are used only for your own lessons. You
+Recordings are sent to Sarvam to be written down, and we do not keep them. Live interviews are the exception: Sarvam records those
+calls, so the app asks you before each one. Uploaded files are used only for your own lessons. You
 can delete any session, any file or the whole account from the app.
 
 ## Status and limits
@@ -172,6 +177,7 @@ Study, English practice, interviews, saved sessions, progress and uploads all wo
 
 - Anyone can try it for 5 minutes without signing in. With an account or a code, each person has 30 free minutes, counted from what is really heard and spoken.
 - A question can be up to 28 seconds long, and an answer up to 90.
+- A live interview is in English, lasts up to five minutes and needs an invite code. Four can run at once.
 - Files can be up to 8 MB and 20 pages, five at a time.
 - Labels on the drawings are always in English.
 - The board follows the voice on sketches, not yet on diagrams and charts.

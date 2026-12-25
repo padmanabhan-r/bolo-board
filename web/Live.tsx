@@ -1,7 +1,7 @@
 // A live interview: a real conversation with a Sarvam voice agent, then feedback on it.
 import type { ConversationAgent } from "@sarvam/voice-agents-sdk/browser";
 import { useEffect, useRef, useState } from "react";
-import { MAX_CALL_SECONDS, withLine, type CallLine, type CallTicket, type Me } from "../shared/lesson";
+import { CALL_GREETING, MAX_CALL_SECONDS, withLine, type CallLine, type CallTicket, type Me } from "../shared/lesson";
 import { api } from "./api";
 import { Icon } from "./Icons";
 import type { Lesson, Step } from "./room";
@@ -70,8 +70,8 @@ export function Live({ me, lesson, onMinutes }: { me: Me; lesson: Lesson; onMinu
   const start = async () => {
     setProblem("");
     setPhase("connecting");
-    said.current = [];
-    setLines([]);
+    said.current = [{ who: "interviewer", text: CALL_GREETING }];
+    setLines(said.current);
     try {
       // Asked for first, so that a blocked microphone never starts a call.
       const mic = await navigator.mediaDevices.getUserMedia({ audio: true }).catch((error: DOMException) => {

@@ -141,6 +141,9 @@ export const MAX_CLIP_SECONDS = 28;
 export const MAX_PRACTICE_SECONDS = 90;
 /** The longest live interview. The agent hangs up at the same moment. */
 export const MAX_CALL_SECONDS = 5 * 60;
+/** The interviewer's opening words. The agent speaks them but never sends them as text, so this must match its greeting in the console. */
+export const CALL_GREETING =
+  "Hello. I'm your practice interviewer, and this call is recorded by Sarvam. We have about five minutes. To start, tell me about something you've worked on that you're proud of.";
 export const SAMPLE_RATE = 16_000;
 export const MAX_FILES = 5;
 export const MAX_FILE_BYTES = 8_000_000;
