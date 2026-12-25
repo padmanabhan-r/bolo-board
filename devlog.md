@@ -15,7 +15,7 @@
 - **AI models (product):** `saaras:v4`, `bulbul:v4-flash`, `sarvam-105b-conversations`, `sarvam-prism`, `embeddinggemma-2`, `deepseekv4.1-flash-1214`
 - **Track:** Learn a New Skill
 - **Sarvam products used:** Saaras v4, Bulbul v4 Flash, Sarvam 105B, Prism, Embeddings, Document AI, Token Factory, Mayura, Dictate
-- **Credits spent:** about Rs 155
+- **Credits spent:** about Rs 165
 - **Started:** 2026-12-25T18:15:43+05:30
 - **Last updated:** 2026-12-25T20:46:00+05:30
 
