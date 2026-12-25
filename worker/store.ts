@@ -1,5 +1,5 @@
 // Everything we keep, in Cloudflare D1: people and their minutes, sessions, what was said, and uploaded files.
-import { FREE_SECONDS, type Board, type Exchange, type Marks, type Mode, type Progress, type SessionSummary, type StoredFile, type Topic } from "../shared/lesson";
+import { FREE_SECONDS, TRIAL_SECONDS, type Board, type Exchange, type Marks, type Mode, type Progress, type SessionSummary, type StoredFile, type Topic } from "../shared/lesson";
 import { likeness, pack, unpack } from "./vectors";
 
 export interface Person {
@@ -50,6 +50,11 @@ interface ExchangeRow extends Pick<Exchange, "kind" | "heard" | "said" | "strong
   marks: string | null;
   sources: string | null;
 }
+/** Trials stop here each day, and once this share of the budget is gone, so people who sign in still have some. */
+const TRIALS_A_DAY = 20;
+const TRIALS_EACH = 3;
+const TRIAL_SHARE = 0.75;
+
 const personFrom = ({ agreed_at, seconds_used, ...rest }: PersonRow): Person => ({ ...rest, agreed: Boolean(agreed_at), secondsLeft: Math.max(0, FREE_SECONDS - seconds_used) });
 const exchangeFrom = (r: ExchangeRow): Exchange => ({ ...r, topic: read<Topic>(r.topic), board: read<Board>(r.board), marks: read<Marks>(r.marks), sources: read<string[]>(r.sources) ?? [] });
 const write = (value: unknown) => (value == null ? null : JSON.stringify(value));
@@ -69,6 +74,25 @@ export class Store {
       .bind(crypto.randomUUID(), subject, name.slice(0, 80), email.slice(0, 200), picture.slice(0, 400))
       .first<{ id: string }>();
     return row!.id;
+  }
+
+  /** A new account with only a few minutes in it. Null when this visitor, or everyone together, has had enough for today. */
+  async startTrial(visitor: string, subject: string): Promise<string | null> {
+    const day = new Date().toISOString().slice(0, 10);
+    const [, mine] = await this.db.batch([
+      this.db.prepare("DELETE FROM trials WHERE day < ?").bind(day),
+      this.db
+        .prepare(
+          `INSERT INTO trials (day, visitor, count) SELECT ?1, ?2, 1
+           WHERE (SELECT COALESCE(SUM(count), 0) FROM trials WHERE day = ?1) < ?3 AND (SELECT rupees FROM spending WHERE id = 1) < ?4 * ?5
+           ON CONFLICT (day, visitor) DO UPDATE SET count = count + 1 WHERE count < ?6 RETURNING count`,
+        )
+        .bind(day, visitor, TRIALS_A_DAY, this.budget, TRIAL_SHARE, TRIALS_EACH),
+    ]);
+    if (!mine!.results.length) return null;
+    const id = await this.signIn(subject);
+    await this.db.prepare("UPDATE people SET seconds_used = ?1 WHERE id = ?2").bind(FREE_SECONDS - TRIAL_SECONDS, id).run();
+    return id;
   }
 
   async person(id: string): Promise<Person | null> {

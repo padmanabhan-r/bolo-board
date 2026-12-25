@@ -79,7 +79,7 @@ export function Welcome({ me, lesson, onIn }: { me: Me; lesson: Lesson; onIn: ()
                 <Icon name="down" size={18} />
               </label>
               {room.phase === "idle" ? (
-                <button className={me.google || playing ? "plain" : "go"} onClick={() => void play()}>
+                <button className="plain" onClick={() => void play()}>
                   <Icon name="play" size={18} /> {playing ? "Play it again" : "Hear a sample lesson"}
                 </button>
               ) : (
@@ -88,7 +88,7 @@ export function Welcome({ me, lesson, onIn }: { me: Me; lesson: Lesson; onIn: ()
                 </button>
               )}
             </div>
-            <p className="free">Free until launch, 30 minutes each.</p>
+            <p className="free">No sign-up to try it. Your microphone turns on only when you tap.</p>
             <SignIn me={me} onIn={onIn} />
             {problem && (
               <p className="problem" role="alert">
@@ -108,14 +108,28 @@ export function Welcome({ me, lesson, onIn }: { me: Me; lesson: Lesson; onIn: ()
 }
 
 function SignIn({ me, onIn }: { me: Me; onIn: () => void }) {
-  const [asking, setAsking] = useState(!me.google);
+  const [asking, setAsking] = useState(false);
   const [code, setCode] = useState("");
   const [problem, setProblem] = useState("");
   const [busy, setBusy] = useState(false);
+  const enter = async (way: () => Promise<unknown>) => {
+    setBusy(true);
+    setProblem("");
+    try {
+      await way();
+      onIn();
+    } catch (error) {
+      setProblem(problemOf(error));
+    }
+    setBusy(false);
+  };
   return (
     <>
+      <button className="go" disabled={busy} onClick={() => void enter(api.trial)}>
+        <Icon name="mic" size={18} /> {busy && !asking ? "Opening…" : "Try it now, free for 5 minutes"}
+      </button>
       {me.google && (
-        <a className="go" href="/api/auth/google">
+        <a className="plain" href="/api/auth/google">
           <Google /> Continue with Google
         </a>
       )}
@@ -123,21 +137,13 @@ function SignIn({ me, onIn }: { me: Me; onIn: () => void }) {
         (asking ? (
           <form
             className="typed"
-            onSubmit={async (e) => {
+            onSubmit={(e) => {
               e.preventDefault();
-              setBusy(true);
-              setProblem("");
-              try {
-                await api.invite(code);
-                onIn();
-              } catch (error) {
-                setProblem(problemOf(error));
-              }
-              setBusy(false);
+              void enter(() => api.invite(code));
             }}
           >
             <input value={code} onChange={(e) => setCode(e.target.value)} placeholder="Invite code" aria-label="Invite code" autoComplete="off" autoCapitalize="none" spellCheck={false} />
-            <button className="go short" disabled={busy || !code.trim()}>
+            <button className="plain short" disabled={busy || !code.trim()}>
               {busy ? "Checking…" : "Start learning"}
             </button>
           </form>

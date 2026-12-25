@@ -3,11 +3,12 @@ import type { Problem } from "./room";
 
 export const PROBLEMS: Record<Problem, string> = {
   not_signed_in: "You have been signed out. Sign in again to carry on.",
-  minutes_used_up: "Your 30 free minutes are used up. Your sessions and drawings stay here for you to read.",
+  minutes_used_up: "Your free minutes are used up. Your sessions and drawings stay here for you to read.",
   busy: "Too many people are learning right now. Try again in a minute.",
   no_speech: "I didn't catch that. Tap the button, wait for the red ring, then speak.",
   too_long: "That was too long. Keep it under the time shown and try again.",
   bad_request: "That didn't work. Refresh the page and try again.",
+  no_trials: "Today's free tries are all taken. Hear the sample lesson, or come back tomorrow.",
   wrong_code: "That code isn't right. Check it and try again.",
   too_many_files: "You have reached the limit of 5 files or 40 pages. Remove one to make room.",
   unreadable: "That file type can't be read. Use a PDF, Word file, photo, .txt or .md.",

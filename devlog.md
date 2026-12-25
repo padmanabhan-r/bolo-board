@@ -96,6 +96,8 @@ and drawings grow to fill the board, with larger words wherever they fit (`share
 - **Answers with sources:** Outside the written set, the subject is looked up in Wikipedia first and the pages used are named and linked under
   the answer (`worker/search.ts`). Only a few topic words are sent.
 - **Fixed:** "GST" in a Tamil sentence was once heard as "KV cache". AI words are now listened for only when the learner studies AI (`worker/terms.ts`).
+- **Open to everyone:** "Try it now" gives anyone five minutes without signing in. It is limited to 20 new tries a day and 3 from one network, and
+  stops at three quarters of the budget (`worker/store.ts`).
 - **Clearer sketches:** No words under 12 px in 23 new drawings, where 8 parts had them before. Arrows keep off the captions and each way
   out of a decision gets its own side (`shared/sketch.ts`).
 - **Fixed:** Drawings about RAG sometimes carried a side list on retrying failed requests, picked up from the example that shows how a
@@ -112,7 +114,7 @@ and drawings grow to fill the board, with larger words wherever they fit (`share
   request starts after 5.5 s.
 - **Checked on the live site:** two people asking at once each got their own answer. One person cannot open, delete or practise in
   another's session. When the 30 minutes run out, lessons stop and old sessions still open.
-- **Tests:** `npm test` ran, 114 passed.
+- **Tests:** `npm test` ran, 116 passed.
 
 ## Known limitations
 

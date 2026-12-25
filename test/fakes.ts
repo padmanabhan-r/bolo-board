@@ -7,6 +7,7 @@ import { unpack } from "../worker/vectors";
 export function database(): D1Database {
   const db = new DatabaseSync(":memory:");
   db.exec(readFileSync("migrations/0001_start.sql", "utf8"));
+  db.exec(readFileSync("migrations/0002_trials.sql", "utf8"));
   const prepare = (sql: string) => {
     const statement = (values: any[]) => ({
       bind: (...next: any[]) => statement(next),

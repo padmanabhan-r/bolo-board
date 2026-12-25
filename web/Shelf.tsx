@@ -341,14 +341,14 @@ export const Privacy = () => (
       <h2>Your voice</h2>
       <p>The microphone is on only while the button says it is listening. The recording goes to our server and straight on to Sarvam AI, an Indian company, which turns it into text. We do not store the recording.</p>
       <h2>What we keep</h2>
-      <p>Your name, email address and picture from Google. The language and goal you chose. The text of what you asked and what the tutor said, the drawings, and your marks. The files you upload, and the searchable passages made from them. It all sits in our Cloudflare account, and only you can open it from the app.</p>
+      <p>If you sign in with Google, your name, email address and picture. The language and goal you chose. The text of what you asked and what the tutor said, the drawings, and your marks. The files you upload, and the searchable passages made from them. It all sits in our Cloudflare account, and only you can open it from the app.</p>
       <h2>Who else handles it</h2>
       <p>
         Sarvam AI processes your speech, questions and files to run the lesson, and may hold them for a limited time under <a href="https://www.sarvam.ai/privacy-policy">its own policy</a>. Cloudflare hosts the app. To check facts, our server looks up the subject of a question in Wikipedia, as a few words such as "photosynthesis". It never sends your name, voice or files there. Nobody else gets anything. There are no ads and no trackers.
       </p>
       <h2>Deleting it</h2>
       <p>
-        Delete any session or file whenever you like. <Link href="/you">Deleting your account</Link> removes everything above. We keep one thing: a scrambled code made from your Google account and the minutes you used, so the free minutes can't be claimed twice.
+        Delete any session or file whenever you like. <Link href="/you">Deleting your account</Link> removes everything above. We keep one thing: a scrambled code made from your Google account and the minutes you used, so the free minutes can't be claimed twice. If you try the app without signing in, we also keep a scrambled code made from your network address for that day, to limit free tries.
       </p>
       <h2>Getting it wrong</h2>
       <p>The tutor is an AI. It can mishear you and it can be mistaken, and the marks are a practice guide, not a verdict. Check anything that matters.</p>

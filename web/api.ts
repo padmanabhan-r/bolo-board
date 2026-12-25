@@ -24,6 +24,7 @@ export const api = {
   /** Opens the connection while the learner is still talking, so their words travel at once. */
   wake: () => void fetch("/api/health").catch(() => {}),
   setUp: (details: { language: string; goal: string; agreed: boolean }) => send<Me>("PUT", "/api/me", details),
+  trial: () => send("POST", "/api/trial"),
   invite: (code: string) => send("POST", "/api/invite", { code }),
   signOut: () => send("POST", "/api/sign-out"),
   deleteAccount: () => send("DELETE", "/api/me"),

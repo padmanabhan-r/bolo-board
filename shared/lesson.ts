@@ -65,6 +65,7 @@ export type ErrorCode =
   | "too_long"
   | "bad_request"
   | "wrong_code"
+  | "no_trials"
   | "too_many_files"
   | "unreadable"
   | "not_found"
@@ -119,6 +120,8 @@ export interface Progress {
 }
 
 export const FREE_SECONDS = 30 * 60;
+/** What anyone can try without signing in. */
+export const TRIAL_SECONDS = 5 * 60;
 /** Sarvam transcribes at most 30 seconds at a time, so longer answers are sent in pieces. */
 export const MAX_CLIP_SECONDS = 28;
 export const MAX_PRACTICE_SECONDS = 90;

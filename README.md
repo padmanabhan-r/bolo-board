@@ -119,7 +119,7 @@ request got stuck; a spare one now starts after 5.5 s. After an English answer, 
 | The same wrong answer, marked five times | 3.0 out of 10, every time |
 | A one-page resume, from upload to ready | 4.9 s |
 
-The code has 114 automated tests. They use no key and make no paid calls.
+The code has 116 automated tests. They use no key and make no paid calls.
 
 ## The tech, part by part
 
@@ -168,7 +168,7 @@ can delete any session, any file or the whole account from the app.
 
 Study, English practice, interviews, saved sessions, progress and uploads all work on the live site.
 
-- Each person has 30 free minutes, counted from what is really heard and spoken.
+- Anyone can try it for 5 minutes without signing in. With an account or a code, each person has 30 free minutes, counted from what is really heard and spoken.
 - A question can be up to 28 seconds long, and an answer up to 90.
 - Files can be up to 8 MB and 20 pages, five at a time.
 - Labels on the drawings are always in English.

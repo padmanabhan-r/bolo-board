@@ -1,5 +1,5 @@
 import { afterEach, expect, test, vi } from "vitest";
-import { FREE_SECONDS, type LessonEvent } from "../shared/lesson";
+import { FREE_SECONDS, TRIAL_SECONDS, type LessonEvent } from "../shared/lesson";
 import worker, { type Env } from "../worker/index";
 import { bucket, database, sarvam, wav, type Script } from "./fakes";
 
@@ -68,6 +68,29 @@ test("the invite code lets someone in with 30 minutes", async () => {
   expect((await enter("wrong")).res.status).toBe(403);
   const { cookie } = await enter(" NEEM-kite-1234 ");
   expect(await (await call("/api/me", { headers: { cookie } })).json()).toMatchObject({ signedIn: true, secondsLeft: FREE_SECONDS, open: true });
+});
+
+const tryIt = (call: ReturnType<typeof app>["call"], ip: string) => call("/api/trial", { method: "POST", headers: { "cf-connecting-ip": ip } });
+
+test("anyone can try it for five minutes, a few times a day", async () => {
+  const { call } = app();
+  const first = await tryIt(call, "1.1.1.1");
+  const cookie = first.headers.get("set-cookie")!.split(";")[0]!;
+  expect(await (await call("/api/me", { headers: { cookie } })).json()).toMatchObject({ signedIn: true, agreed: false, secondsLeft: TRIAL_SECONDS });
+  await tryIt(call, "1.1.1.1");
+  const third = await tryIt(call, "1.1.1.1");
+  expect(third.status).toBe(200);
+  // Two people on one network never share an account.
+  expect(third.headers.get("set-cookie")).not.toBe(first.headers.get("set-cookie"));
+  expect((await tryIt(call, "1.1.1.1")).status).toBe(429);
+  expect((await tryIt(call, "2.2.2.2")).status).toBe(200);
+});
+
+test("free tries stop for the day, and before the budget is gone", async () => {
+  const { call } = app();
+  for (let i = 0; i < 20; i++) expect((await tryIt(call, `10.0.0.${i}`)).status).toBe(200);
+  expect((await tryIt(call, "10.0.1.1")).status).toBe(429);
+  expect((await tryIt(app({ BUDGET_RUPEES: "0" }).call, "1.1.1.1")).status).toBe(429);
 });
 
 test("guessing the invite code is stopped", async () => {

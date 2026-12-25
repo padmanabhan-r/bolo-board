@@ -33,6 +33,7 @@ const json = (body: unknown, status = 200, headers: Record<string, string> = {})
 const STATUS: Record<ErrorCode, number> = {
   not_signed_in: 401,
   wrong_code: 403,
+  no_trials: 429,
   minutes_used_up: 402,
   busy: 503,
   no_speech: 422,
@@ -110,6 +111,8 @@ async function answer(call: Call, pathname: string): Promise<Response> {
     }
     case "POST /api/invite":
       return invite(call);
+    case "POST /api/trial":
+      return trial(call);
     case "POST /api/sign-out":
       return json({ ok: true }, 200, { "set-cookie": noSession(origin) });
   }
@@ -179,6 +182,15 @@ async function invite({ request, env, store, origin }: Call): Promise<Response> 
     throw new Refusal("wrong_code");
   }
   const id = await store.signIn(await subjectFor(env.SESSION_SECRET, `invite:${crypto.randomUUID()}`));
+  return json({ ok: true }, 200, { "set-cookie": await sessionCookie(env.SESSION_SECRET, id, origin) });
+}
+
+/** A few minutes for anyone, so the app can be tried before signing in. */
+async function trial({ request, env, store, origin }: Call): Promise<Response> {
+  const day = new Date().toISOString().slice(0, 10);
+  const visitor = await subjectFor(env.SESSION_SECRET, `visitor:${day}:${request.headers.get("cf-connecting-ip") ?? "local"}`);
+  const id = await store.startTrial(visitor, await subjectFor(env.SESSION_SECRET, `trial:${crypto.randomUUID()}`));
+  if (!id) throw new Refusal("no_trials");
   return json({ ok: true }, 200, { "set-cookie": await sessionCookie(env.SESSION_SECRET, id, origin) });
 }
 
