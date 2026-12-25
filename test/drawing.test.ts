@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from "node:fs";
 import { expect, test } from "vitest";
-import { isShape, shapesOf, type Drawing } from "../shared/drawing";
+import { captionOf, isShape, shapesOf, type Drawing } from "../shared/drawing";
 import { enlarge, fits } from "../shared/enlarge";
 import { planFor } from "../shared/follow";
 import { LANGUAGES } from "../shared/languages";
@@ -26,6 +26,34 @@ test("each part is drawn in the sentence that first names it, with the arrow tha
 test("every part of every ready-made drawing is drawn by the last sentence", () => {
   for (const d of library) for (const step of planFor(d, ["First, tokens.", "Then the model."])) expect(step).toBeLessThanOrEqual(1);
 });
+test("parts nobody names are drawn a few at a time, not all at once", () => {
+  const boxes = (n: number): Drawing => ({ title: "T", caption: "", width: 900, height: 500, items: Array.from({ length: n }, (_, i) => ({ kind: "box", id: `p${i}`, x: 10 + i * 80, y: 100, w: 60, h: 40, role: "data", label: `Part${"abcdefghij"[i]}` })) });
+  const quiet = Array.from({ length: 7 }, () => "Nothing is named here.");
+  expect(planFor(boxes(7), quiet)).toEqual([0, 1, 2, 3, 4, 5, 6]);
+  // Between two that are named, the rest are spread evenly.
+  expect(planFor(boxes(5), ["Parta comes first.", "So.", "Then.", "Now.", "At last, parte."])).toEqual([0, 1, 2, 3, 4]);
+  // Only one sentence has arrived so far: more are coming.
+  expect(planFor(boxes(7), ["Nothing yet."], [], false).filter((at) => at === 0)).toHaveLength(1);
+});
+test("small print is large enough to read on nearly every ready-made drawing", () => {
+  const sizes = library.flatMap((d) => shapesOf(enlarge(d)).filter((s) => s.lines?.length).map((s) => ((s.detail ?? 11.5) * 855) / d.width));
+  expect(sizes.filter((size) => size >= 13).length / sizes.length).toBeGreaterThan(0.95);
+});
+test("a caption moves out of the way of an arrow", () => {
+  const { drawing: d } = readSketch(`title Stages
+caption One.
+box top 60 90 150 50 human | Question
+region 30 220 700 200 data | THE FIRST STAGE
+box below 60 290 150 60 data | Index
+box right 320 290 150 60 model | Answer
+arrow top -> below
+arrow below -> right`);
+  const region = d!.items.find((i) => i.kind === "region")!;
+  const cap = captionOf(region);
+  const down = d!.items.find((i) => i.kind === "arrow")!;
+  expect(region.at).toBe("tr");
+  expect(down.points.every(([x]) => x < cap.x || x > cap.x + cap.w)).toBe(true);
+});
 test("a larger drawing keeps its words inside their shapes", () => {
   let grown = 0;
   for (const d of library) {
@@ -46,6 +74,10 @@ test("the sample lesson is complete in every language", () => {
     expect(scenes.map((s) => s.kind)).toEqual(["ask", "practice"]);
     const board = scenes[0]!.events.find((e) => e.type === "board")!.board;
     const parts = board?.kind === "sketch" ? shapesOf(board.drawing).map((s) => s.id) : [];
+    // While the tutor says what went well, the board points at something the learner did explain.
+    const [marks, praise] = scenes[1]!.events;
+    if (marks?.type !== "marks" || praise?.type !== "say") throw new Error("The second scene starts with marks and a word of praise");
+    for (const { id } of praise.cues!) expect(marks.marks.covered).toContain(id);
     for (const { voice, clips, events } of scenes) {
       for (const name of [voice, ...clips]) expect(existsSync(`public/samples/${name}.mp3`), name).toBe(true);
       const said = events.filter((e) => e.type === "say");

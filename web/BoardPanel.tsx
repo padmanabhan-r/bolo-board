@@ -20,10 +20,11 @@ export function BoardPanel({ room, onShow, onPick, onBroken }: Props) {
   const page = pages[shown]!;
   const { board, marks, topic, state } = page;
   const [large, setLarge] = useState(false);
+  const [zoomed, setZoomed] = useState(false);
   const shell = useRef<HTMLDialogElement>(null);
   const isLast = shown === pages.length - 1;
   const step = room.steps.at(-1);
-  const following = page.following && isLast && step ? { said: step.said, cues: step.cues, sentence: room.sentence ?? -1 } : null;
+  const following = page.following && isLast && step ? { said: step.said, cues: step.cues, whole: step.whole, sentence: room.sentence ?? -1 } : null;
 
   useEffect(() => {
     if (large) shell.current?.showModal();
@@ -34,7 +35,8 @@ export function BoardPanel({ room, onShow, onPick, onBroken }: Props) {
   ) : (
     <Picture key={page.key} board={board} onBroken={() => onBroken(page)} />
   );
-  const caption = board && (board.kind === "sketch" ? board.drawing.caption : board.caption);
+  const words = board && (board.kind === "sketch" ? board.drawing.caption : board.caption);
+  const caption = marks && board?.kind === "sketch" ? <Covered shapes={shapesOf(board.drawing)} covered={marks.covered} /> : words && <p className="caption">{words}</p>;
 
   return (
     <section className={`panel board${following ? " following" : ""}`} aria-label="Board">
@@ -55,7 +57,7 @@ export function BoardPanel({ room, onShow, onPick, onBroken }: Props) {
             </>
           )}
           {board && (
-            <button className="round" onClick={() => setLarge(true)} aria-label="Open the drawing large">
+            <button className="round" onClick={() => (setZoomed(false), setLarge(true))} aria-label="Open the drawing large">
               <Icon name="expand" />
             </button>
           )}
@@ -78,11 +80,7 @@ export function BoardPanel({ room, onShow, onPick, onBroken }: Props) {
 
       {state === "ready" && (
         <footer>
-          {marks && board?.kind === "sketch" ? (
-            <Covered shapes={shapesOf(board.drawing)} covered={marks.covered} />
-          ) : (
-            caption && <p className="caption">{caption}</p>
-          )}
+          {caption}
           {topic.formulas?.map((tex) => <Formula key={tex} tex={tex} />)}
         </footer>
       )}
@@ -91,12 +89,19 @@ export function BoardPanel({ room, onShow, onPick, onBroken }: Props) {
         <dialog className="large" ref={shell} onClose={() => setLarge(false)} aria-label={titleOf(board)}>
           <header>
             <h2>{titleOf(board)}</h2>
-            <button className="round" onClick={() => shell.current?.close()} aria-label="Close" autoFocus>
-              <Icon name="close" />
-            </button>
+            <div className="tools">
+              {board.kind !== "chart" && (
+                <button className="round" onClick={() => setZoomed(!zoomed)} aria-pressed={zoomed} aria-label="Zoom in">
+                  <Icon name={zoomed ? "out" : "zoom"} />
+                </button>
+              )}
+              <button className="round" onClick={() => shell.current?.close()} aria-label="Close" autoFocus>
+                <Icon name="close" />
+              </button>
+            </div>
           </header>
-          <Canvas live={live} marks={marks}>{picture}</Canvas>
-          {caption && <p className="caption">{caption}</p>}
+          <Canvas live={live} marks={marks} zoomed={zoomed}>{picture}</Canvas>
+          {caption}
         </dialog>
       )}
     </section>
@@ -123,7 +128,7 @@ function Covered({ shapes, covered }: { shapes: Shape[]; covered: string[] }) {
 }
 
 /** On a small screen the drawing keeps a readable size, and slides so that the part being explained, or the first one missed, stays in view. */
-function Canvas({ live, marks, children }: { live: string | null; marks: Marks | null; children: ReactNode }) {
+function Canvas({ live, marks, zoomed, children }: { live: string | null; marks: Marks | null; zoomed?: boolean; children: ReactNode }) {
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const view = box.current;
@@ -132,12 +137,12 @@ function Canvas({ live, marks, children }: { live: string | null; marks: Marks |
     const to = part.getBoundingClientRect();
     const from = view.getBoundingClientRect();
     view.scrollBy({ left: to.left + to.width / 2 - (from.left + from.width / 2), top: to.top + to.height / 2 - (from.top + from.height / 2), behavior: "smooth" });
-  }, [live, marks]);
+  }, [live, marks, zoomed]);
   // Fades the lower edge while there is more to scroll to.
   const [more, setMore] = useState(false);
   useEffect(() => {
     const view = box.current!;
-    const look = () => setMore(view.scrollTop + view.clientHeight < view.scrollHeight - 12);
+    const look = () => setMore(view.scrollTop + view.clientHeight < view.scrollHeight - 48);
     const size = new ResizeObserver(look);
     const inside = new MutationObserver(look);
     size.observe(view);
@@ -151,7 +156,7 @@ function Canvas({ live, marks, children }: { live: string | null; marks: Marks |
     };
   }, []);
   return (
-    <div className={`canvas${more ? " more" : ""}`} ref={box} tabIndex={-1}>
+    <div className={`canvas${more ? " more" : ""}${zoomed ? " zoomed" : ""}`} ref={box} tabIndex={-1}>
       {children}
     </div>
   );

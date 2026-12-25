@@ -33,6 +33,8 @@ export interface Following {
   said: string[];
   cues: (Cue[] | undefined)[];
   sentence: number;
+  /** Nothing more is coming after what has been said. */
+  whole: boolean;
 }
 export interface DrawingProps {
   drawing: DrawingData;
@@ -51,7 +53,7 @@ export function Drawing({ drawing: original, live, covered, inking, following, o
   const drawing = useMemo(() => (original.full ? original : enlarge(original)), [original]);
   const shapes = useMemo(() => shapesOf(drawing), [drawing]);
   const ends = useMemo(() => drawing.items.map((item) => (item.kind === "arrow" ? endsOf(item, shapes) : null)), [drawing, shapes]);
-  const plan = useMemo(() => (following ? planFor(drawing, following.said, following.cues) : null), [drawing, following?.said, following?.cues]);
+  const plan = useMemo(() => (following ? planFor(drawing, following.said, following.cues, following.whole) : null), [drawing, following?.said, following?.cues, following?.whole]);
   // Once a part is inked it stays inked. The number is its turn within its sentence.
   const inked = useRef(new Map<number, number>());
   let turn = 0;
@@ -74,7 +76,7 @@ export function Drawing({ drawing: original, live, covered, inking, following, o
         const about = "with" in item ? item.with : undefined;
         const now = Boolean(live) && (about ? about === live : ends[i]?.to === live);
         return (
-          <g key={i} className={["stroke", item.kind, now && "live", item.kind === "raw" && item.svg.includes("frame") && stateOf(about)].filter(Boolean).join(" ")} style={{ "--n": inked.current.get(i) } as CSSProperties}>
+          <g key={i} className={["stroke", item.kind, now && "live"].filter(Boolean).join(" ")} style={{ "--n": inked.current.get(i) } as CSSProperties}>
             {isShape(item) ? <Part shape={item} live={item.id === live} state={stateOf(item.id)} onPick={onPick} /> : draw(item, now, i)}
           </g>
         );
@@ -196,7 +198,7 @@ function Area(region: Region) {
 }
 
 function List({ x, y, w, h, role, label, rows, scale = 1 }: Panel) {
-  let at = y + 34 * scale;
+  let at = y + 30 + 4 * scale;
   return (
     <>
       <path className="body" d={outline(boxed(x, y, w, h), 12, label)} fill={fill(role)} />
@@ -205,13 +207,13 @@ function List({ x, y, w, h, role, label, rows, scale = 1 }: Panel) {
       </text>
       {panelRows(rows, w, scale).lines.map((lines, i) => {
         const top = at;
-        const tall = (lines.length * 15 + 9) * scale;
-        at += tall + 4 * scale;
+        const tall = lines.length * 15 * scale + 9;
+        at += tall + 4;
         return (
           <g key={i}>
             <rect x={x + 10} y={top} width={w - 20} height={tall} rx="7" fill="var(--board)" stroke={line(role)} strokeOpacity="0.6" />
             {lines.map((l, n) => (
-              <text key={n} x={x + 20} y={top + (16 + n * 15) * scale} fontSize={11.5 * scale} fill={ink(role)}>
+              <text key={n} x={x + 20} y={top + 4.5 + (n * 15 + 11.5) * scale} fontSize={11.5 * scale} fill={ink(role)}>
                 {l}
               </text>
             ))}

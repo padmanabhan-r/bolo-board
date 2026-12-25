@@ -28,7 +28,7 @@ What the parts mean:
 - Colours are roles: model (an LLM or network), data (stored or flowing data), compute (a step), amber (a check or a cost), output (a result), human (a person or their request), fail (a failure), slate (neutral), pink (measuring or a side note).
 
 What makes it good:
-- Draw how the thing really works inside, with the real names of its parts and a real example value where it helps. Never a plain row of boxes that only repeats the steps.
+- Draw how the thing really works inside, with the real names of its parts. An example value says what it is an example of, inside the part it belongs to ("e.g. leave policy, page 4"); never leave one on its own in free space. Never a plain row of boxes that only repeats the steps.
 - Choose the picture that suits the idea: two regions side by side for a comparison; a loop with its exit for an agent; a strip and cells for tokens and attention; stages in regions for a system; a decision ladder for a choice; a panel for rules or a worked example.
 - Use 6 to 14 shapes and at least two or three different kinds. Add the one detail a senior engineer would add, such as the failure path or the number to watch.
 - Leave at least 40 between shapes that have an arrow between them, 70 if the arrow has a label. Labels on arrows are one to three words. Details are at most five words each.

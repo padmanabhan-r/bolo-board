@@ -59,16 +59,32 @@ function middleOf(item: Item): Point {
   return [item.x + item.w / 2, item.y + item.h / 2];
 }
 
-/** For each item of the drawing, the sentence it is drawn in. Parts nobody names come with their neighbours, so the board is complete by the end. */
-export function planFor(drawing: Drawing, sentences: string[], known: (Cue[] | undefined)[] = []): number[] {
+/** An answer is about this long. While the rest is still being written, the drawing is paced for it. */
+const USUAL = 7;
+
+/** For parts in reading order, the sentence each is drawn in. The ones nobody names are spread evenly between those that are, so the board fills up as the voice goes on. */
+function paced(named: (number | undefined)[], last: number): number[] {
+  const fixed = named.flatMap((at, i): Point[] => (at === undefined ? [] : [[i, at]]));
+  if (named[0] === undefined) fixed.unshift([0, 0]);
+  if (named.length > 1 && named.at(-1) === undefined) fixed.push([named.length - 1, last]);
+  return named.map((at, i) => {
+    if (at !== undefined) return at;
+    const next = fixed.findIndex(([n]) => n >= i);
+    const [b, to] = fixed[next]!;
+    const [a, from] = fixed[next - 1] ?? [b, to];
+    return b === a ? to : Math.round(from + ((to - from) * (i - a)) / (b - a));
+  });
+}
+
+/** For each item of the drawing, the sentence it is drawn in. The board is complete by the end. */
+export function planFor(drawing: Drawing, sentences: string[], known: (Cue[] | undefined)[] = [], whole = true): number[] {
   const shapes = shapesOf(drawing);
-  const last = Math.max(0, sentences.length - 1);
+  const last = Math.max(0, sentences.length - 1, whole ? 0 : USUAL - 1);
   const named = new Map<string, number>();
   const nameable: Named[] = [...shapes, ...drawing.items.filter((i): i is Panel => i.kind === "panel").map((p) => ({ id: `panel ${p.label}`, label: p.label }))];
   sentences.forEach((sentence, i) => (known[i] ?? cuesFor(sentence, nameable)).forEach(({ id }) => named.has(id) || named.set(id, i)));
-  const step = new Map<string, number>();
-  let before = 0;
-  for (const { id } of shapes) step.set(id, (before = named.get(id) ?? before));
+  const steps = paced(shapes.map((s) => named.get(s.id)), last);
+  const step = new Map(shapes.map((s, i) => [s.id, steps[i]!]));
   const nearest = (item: Item) => {
     const [x, y] = middleOf(item);
     let best = 0;

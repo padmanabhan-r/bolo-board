@@ -141,9 +141,8 @@ button:disabled { cursor: default; }
 .part.live .body, .stroke.live .path, .raw.live .frame { stroke: var(--red); stroke-width: 4.5; }
 .stroke.live .path { stroke-width: 3.6; }
 /* What an answer left out turns back into a sketch, still easy to read. */
-.part.missed .body { fill: var(--board); stroke: var(--ink-soft); stroke-width: 2; stroke-dasharray: 7 6; }
-.part.missed text { fill: var(--ink-soft); }
-.raw.missed { opacity: 0.35; }
+.part.missed:not(.live) .body { fill: var(--board); stroke: var(--ink-soft); stroke-width: 2; stroke-dasharray: 7 6; }
+.part.missed:not(.live) text { fill: var(--ink-soft); }
 .tick circle { fill: var(--leaf); stroke: var(--ink); stroke-width: 2; }
 .tick path { fill: none; stroke: var(--ink); stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
 @media (hover: hover) { .part[role="button"]:hover .body { stroke-width: 3.6; } }
@@ -166,19 +165,25 @@ button:disabled { cursor: default; }
 .mermaid :is(rect.actor, .statediagram-state rect) { rx: 10px; ry: 10px; }
 .mermaid :is(.transition, .messageLine0, .messageLine1, .relationshipLine) { stroke: var(--ink) !important; stroke-width: 2.2px !important; }
 .mermaid [class*="node-line-"] { display: none; }
-.chart { display: grid; min-height: 15rem; }
-.chart.loading { visibility: hidden; }
+.mermaid path[class*="section-edge"] { stroke: var(--ink) !important; stroke-width: 2.2px !important; }
+.plot { display: flex; flex-direction: column; }
+.plot.loading { visibility: hidden; }
+.chart { display: grid; flex: 1; min-height: 15rem; }
 .chart.vega-embed { width: 100%; }
-.chart .vega-bindings { display: flex; flex-wrap: wrap; gap: 0.5rem 2rem; padding: 0.75rem 0 0; font-weight: 600; }
-.chart .vega-bind { display: flex; align-items: center; gap: 0.75rem; }
-.chart .vega-bind label { display: flex; align-items: center; gap: 0.75rem; }
-.chart input[type="range"] { width: 14rem; accent-color: var(--red); }
+.knobs { flex: none; display: flex; flex-wrap: wrap; gap: 0.5rem 2rem; font-weight: 600; }
+.knobs:not(:empty) { padding: 0.75rem 0 0.35rem; }
+.knobs form { display: contents; }
+.knobs .vega-bind { display: flex; align-items: center; gap: 0.75rem; }
+.knobs .vega-bind label { display: flex; align-items: center; gap: 0.75rem; }
+.knobs input[type="range"] { width: 14rem; accent-color: var(--red); }
 #vg-tooltip-element.bolo-theme { font: 500 1rem var(--text); color: var(--ink); background: var(--marigold-pale); border: 2px solid var(--ink); border-radius: 6px; padding: 0.5rem 0.75rem; box-shadow: none; }
 
 dialog.large { width: min(96vw, 110rem); max-width: none; height: 94dvh; max-height: none; padding: 1.25rem 1.5rem; border: 3px solid var(--ink); border-radius: 8px; background: var(--board); color: var(--ink); }
 dialog.large[open] { display: flex; flex-direction: column; }
 dialog.large > header { display: flex; justify-content: space-between; gap: 1rem; align-items: center; }
 dialog.large .caption { align-self: flex-start; }
+dialog.large .canvas > .drawing, dialog.large .canvas > .mermaid { min-width: 0; height: 100%; min-height: 0; }
+dialog.large .canvas.zoomed > .drawing, dialog.large .canvas.zoomed > .mermaid { width: max(150%, 58rem); height: auto; }
 ::backdrop { background: rgb(27 31 75 / 0.65); }
 
 /* Nothing asked yet */
@@ -233,7 +238,7 @@ dialog.large .caption { align-self: flex-start; }
 /* The talk button */
 .dock { display: grid; gap: 0.75rem; flex: none; }
 .dock .main .go { min-height: 64px; min-width: 0; }
-.dock .listening { background: #fff; color: var(--red-deep); border-color: var(--red); box-shadow: 0 0 0 calc(3px + var(--level, 0) * 13px) rgb(217 51 31 / 0.35); transition: box-shadow 0.09s linear; }
+.dock .listening { background: #fff; color: var(--red-deep); border-color: var(--red); box-shadow: 0 0 0 calc(3px + var(--level, 0) * 13px) var(--marigold); transition: box-shadow 0.09s linear; }
 .dock .thinking { background: #fff; color: var(--ink); padding-block: 0.3rem; }
 @media (hover: hover) { .dock .listening:not(:disabled):hover, .dock .thinking:not(:disabled):hover { background: var(--marigold-pale); } }
 .time { font-variant-numeric: tabular-nums; font-weight: 500; font-size: 1rem; white-space: nowrap; }
@@ -297,7 +302,7 @@ dialog.large .caption { align-self: flex-start; }
 .setup > .go { justify-self: start; }
 fieldset { display: grid; gap: 0.75rem; justify-items: start; min-width: 0; }
 legend { font-weight: 650; font-size: 1.1875rem; padding: 0; margin-bottom: 0.75rem; }
-legend small { color: var(--ink-soft); margin-left: 0.35rem; }
+legend small { color: var(--ink-soft); white-space: nowrap; }
 .chips { display: flex; flex-wrap: wrap; gap: 0.6rem; }
 .chip input { position: absolute; opacity: 0; }
 .chip span, .chip-button { display: inline-flex; align-items: center; min-height: 46px; padding: 0.2rem 1.1rem; border: 2px solid var(--ink); border-radius: 999px; background: #fff; font-weight: 600; cursor: pointer; transition: background 0.18s; }
@@ -307,7 +312,8 @@ legend small { color: var(--ink-soft); margin-left: 0.35rem; }
 @media (hover: hover) { .chip span:hover, .chip-button:hover { background: var(--marigold-pale); } .chip input:checked + span:hover { background: var(--marigold); } }
 .chip-button { min-height: 44px; border-color: var(--hair); }
 .agree { display: grid; grid-template-columns: auto 1fr; gap: 0.8rem; align-items: start; max-width: 62ch; }
-.agree input { width: 24px; height: 24px; margin: 0; }
+.agree input { appearance: none; width: 28px; height: 28px; margin: 0; border: var(--line); border-radius: 6px; background: #fff; cursor: pointer; }
+.agree input:checked { background: var(--leaf) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%231b1f4b' stroke-width='3.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.500l4.500 4.500L19 7.500'/%3E%3C/svg%3E") center / 20px no-repeat; }
 .saved { display: flex; align-items: center; gap: 0.5rem; font-weight: 600; }
 .prose { gap: 0.6rem; }
 .prose p { max-width: 68ch; }
@@ -349,10 +355,8 @@ legend small { color: var(--ink-soft); margin-left: 0.35rem; }
   .asked { padding: 0; gap: 0.8rem; }
   .asked p { font-size: 1.4rem; }
   dialog.large { width: 100vw; height: 100dvh; max-width: 100vw; border: 0; border-radius: 0; padding: 0.75rem; }
-  dialog.large .canvas > .drawing { min-width: 58rem; }
-  .welcome .studio { height: auto; grid-template-rows: none; }
-  .welcome .studio.started aside { height: 58dvh; }
-  .welcome .studio.started .board { height: 46dvh; }
+  .welcome .studio:not(.started) { height: auto; grid-template-rows: none; }
+  .welcome .studio.started { height: calc(100dvh - var(--bar)); }
   .welcome .studio:not(.started) .drawing { min-width: 0; min-height: 0; }
   .welcome .studio:not(.started) .board footer { display: none; }
   .welcome .dock .go { padding-inline: 1rem; font-size: 1.0625rem; }

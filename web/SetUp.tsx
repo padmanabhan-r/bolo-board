@@ -44,7 +44,7 @@ export function SetUp({ me, onDone }: { me: Me; onDone: (me: Me) => void }) {
         void save();
       }}
     >
-      <h1>{first ? `${me.name ? `Hello, ${me.name.split(" ")[0]}. ` : ""}Two quick things.` : "Your details"}</h1>
+      <h1>{first ? `${me.name ? `Hello, ${me.name.split(" ")[0]}. ` : ""}A little about you.` : "Your details"}</h1>
       <fieldset>
         <legend>Which language do you think in?</legend>
         <div className="chips">
@@ -60,7 +60,7 @@ export function SetUp({ me, onDone }: { me: Me; onDone: (me: Me) => void }) {
         <legend>
           What are you preparing for? <small>Optional</small>
         </legend>
-        <input className="field" value={goal} onChange={(e) => setGoal(e.target.value)} maxLength={200} placeholder="AI engineer at a fintech, first round in January" aria-label="What are you preparing for?" />
+        <input className="field" value={goal} onChange={(e) => setGoal(e.target.value)} maxLength={200} placeholder="AI engineer, round one in January" aria-label="What are you preparing for?" />
         <div className="chips">
           {GOALS.map((g) => (
             <button key={g} type="button" className="chip-button" aria-pressed={goal === g} onClick={() => setGoal(g)}>

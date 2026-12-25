@@ -110,8 +110,21 @@ export function readSketch(text: string): { drawing: Drawing | null; problems: s
 
   const blocks = items.filter((i) => i.kind !== "region").map(boxOf);
   // Arrow labels keep clear of the shapes, and of the captions the regions wear in their corners.
-  const names = items.filter((i) => i.kind === "region").filter((r) => r.label).map((r) => captionOf({ ...r, scale: 1.25 }));
-  const { arrows, mess } = route(named, links.filter((l) => !lost.includes(l) && l.from !== l.to), blocks, names);
+  const captioned = items.filter((i) => i.kind === "region").filter((r) => r.label);
+  const names = () => captioned.map((r) => captionOf({ ...r, scale: 1.25 }));
+  const joins = links.filter((l) => !lost.includes(l) && l.from !== l.to);
+  let { arrows, mess } = route(named, joins, blocks, names(), 0);
+  // A caption that an arrow has to run through moves to another corner of its region. If none is free, the arrow goes round.
+  const words = arrows.flatMap((a) => (a.labelAt ? [labelBox(a.label!, a.labelAt, a.labelAnchor)] : []));
+  const crossed = (cap: Box) => arrows.some((a) => crossings(a.points, [cap], 2));
+  for (const r of captioned) {
+    const covers = (at: string) => {
+      const cap = captionOf({ ...r, at, scale: 1.25 });
+      return crossed(cap) || crossings([[cap.x, cap.y], [cap.x + cap.w, cap.y + cap.h]], [...blocks, ...words], 2) > 0;
+    };
+    if (crossed(captionOf({ ...r, scale: 1.25 }))) r.at = ["tr", "bl", "br"].find((at) => !covers(at)) ?? "tl";
+  }
+  if (names().some(crossed)) ({ arrows, mess } = route(named, joins, blocks, names(), 160));
   // Regions go behind everything; arrows come before words so that no label is crossed out.
   const rank = (i: Item) => (i.kind === "region" ? 0 : i.kind === "arrow" ? 2 : i.kind === "text" ? 3 : 1);
   return { drawing: { title, caption, width: CANVAS, height, items: inOrder([...items, ...arrows], rank) }, problems, mess: mess + slips };
@@ -291,7 +304,7 @@ const port = (s: Box, side: Side, shift = 0): Point =>
   side === "left" ? [s.x, s.y + s.h / 2 + shift] : side === "right" ? [s.x + s.w, s.y + s.h / 2 + shift] : side === "top" ? [s.x + s.w / 2 + shift, s.y] : [s.x + s.w / 2 + shift, s.y + s.h];
 
 /** Finds a path for every arrow that goes round the other shapes, with as few bends as it can. */
-function route(named: Named[], links: Link[], blocks: Box[], names: Box[]): { arrows: Arrow[]; mess: number } {
+function route(named: Named[], links: Link[], blocks: Box[], names: Box[], round: number): { arrows: Arrow[]; mess: number } {
   // When a name was used twice, arrows go to the shape that had it first.
   const byId = new Map(named.toReversed().map((s) => [s.id, s]));
   const others = (a: Named, b: Named) => blocks.filter((o) => ![a, b].some((s) => o.x === s.x && o.y === s.y));
@@ -312,6 +325,7 @@ function route(named: Named[], links: Link[], blocks: Box[], names: Box[]): { ar
             length(points) +
             points.length * 26 +
             (crossings(points, inTheWay, 7) + crossings(points, [a, b], -3)) * 900 +
+            crossings(points, names, 2) * round +
             taken.reduce((sum, other) => sum + clashes(points, other), 0) * 60 +
             (busy.get(ends[0]) ?? 0) * 18 +
             (busy.get(ends[1]) ?? 0) * 18;
@@ -324,8 +338,7 @@ function route(named: Named[], links: Link[], blocks: Box[], names: Box[]): { ar
     const { labelAt, labelAnchor, free } = place(best!.points, link.label, labels);
     if (link.label) {
       if (!free) mess += 1;
-      const w = widthOf(link.label, 11.5, true);
-      labels.push({ x: labelAnchor === "middle" ? labelAt[0] - w / 2 : labelAnchor === "end" ? labelAt[0] - w : labelAt[0], y: labelAt[1] - 7, w, h: 14 });
+      labels.push(labelBox(link.label, labelAt, labelAnchor));
     }
     return {
       kind: "arrow",
@@ -408,6 +421,11 @@ function clashes(one: Point[], two: Point[]): number {
       if (!apart) count += (a[0] === b[0]) === (c[0] === d[0]) ? 3 : 1;
     }
   return count;
+}
+
+function labelBox(label: string, [x, y]: Point, anchor: Arrow["labelAnchor"]): Box {
+  const w = widthOf(label, 11.5, true);
+  return { x: anchor === "middle" ? x - w / 2 : anchor === "end" ? x - w : x, y: y - 7, w, h: 14 };
 }
 
 /** Puts an arrow's label beside its longest stretch, where it covers no shape. */

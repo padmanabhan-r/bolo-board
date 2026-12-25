@@ -5,7 +5,9 @@ import type { Board } from "../shared/lesson";
 const FONT = '"Anek Latin Variable", sans-serif';
 const INK = "#1b1f4b";
 /** How far a Mermaid diagram may shrink. */
-const SMALLEST = 0.85;
+const SMALLEST = 0.95;
+/** The branches of a mind map: pale fills and dark words, like the parts of a sketch. */
+const BRANCHES = [["#F1ECFF", "#3B2596"], ["#E7F0FF", "#1B418C"], ["#E3F6F2", "#0A5A51"], ["#FFF4D6", "#7A5300"], ["#E8F5E1", "#275C1C"], ["#FDE8E6", "#8E2A23"], ["#FDE9F3", "#8A1F58"], ["#F2F4F7", "#344054"]] as const;
 let count = 0;
 
 /** Draws Mermaid source. Asks for something else when the source does not work. */
@@ -54,7 +56,7 @@ export function Mermaid({ code, title, onBroken }: { code: string; title: string
           activationBorderColor: INK,
           git0: "#FFC62E",
           gitBranchLabel0: INK,
-          ...Object.fromEntries(["#6D4AE0", "#2F6FE4", "#0E8C7E", "#A56D00", "#3E8E2F", "#D0443A", "#B8357A", "#667085"].flatMap((c, i) => [[`cScale${i}`, c], [`cScaleLabel${i}`, "#ffffff"], [`cScalePeer${i}`, c]])),
+          ...Object.fromEntries(BRANCHES.flatMap(([fill, text], i) => [[`cScale${i}`, fill], [`cScaleLabel${i}`, text], [`cScalePeer${i}`, INK], [`cScaleInv${i}`, INK]])),
         },
       });
       await document.fonts.load(`15px ${FONT}`);
@@ -74,6 +76,7 @@ export function Mermaid({ code, title, onBroken }: { code: string; title: string
 /** Plots a chart, with its slider when it has one. */
 export function Chart({ spec, title, onBroken }: { spec: Record<string, unknown>; title: string; onBroken: () => void }) {
   const box = useRef<HTMLDivElement>(null);
+  const knobs = useRef<HTMLDivElement>(null);
   const [ready, setReady] = useState(false);
   const broken = useRef(onBroken);
   broken.current = onBroken;
@@ -89,6 +92,7 @@ export function Chart({ spec, title, onBroken }: { spec: Record<string, unknown>
       const whole = "hconcat" in spec || "vconcat" in spec || "facet" in spec;
       const result = await embed(box.current, { ...(whole ? {} : { width: "container", height: "container" }), autosize: { type: "fit", contains: "padding" }, ...spec } as never, {
         actions: false,
+        bind: knobs.current!,
         renderer: "svg",
         ast: true,
         expr: expressionInterpreter,
@@ -98,7 +102,7 @@ export function Chart({ spec, title, onBroken }: { spec: Record<string, unknown>
           background: "transparent",
           font: FONT,
           view: { stroke: null },
-          axis: { labelOverlap: true, labelSeparation: 10, labelFontSize: 14, titleFontSize: 15, titleFontWeight: 600, labelColor: "#4a5078", titleColor: INK, gridColor: "#e6e8f0", domainColor: "#9aa0bd", tickColor: "#9aa0bd", titlePadding: 10 },
+          axis: { tickCount: 6, labelOverlap: true, labelSeparation: 10, labelFontSize: 14, titleFontSize: 15, titleFontWeight: 600, labelColor: "#4a5078", titleColor: INK, gridColor: "#e6e8f0", domainColor: "#9aa0bd", tickColor: "#9aa0bd", titlePadding: 10 },
           axisX: { labelAngle: 0 },
           legend: { labelFontSize: 14, titleFontSize: 14, labelColor: INK, titleColor: INK, symbolStrokeWidth: 3 },
           line: { strokeWidth: 3, color: "#2F6FE4" },
@@ -106,7 +110,7 @@ export function Chart({ spec, title, onBroken }: { spec: Record<string, unknown>
           bar: { color: "#2F6FE4", cornerRadiusEnd: 4 },
           point: { size: 90, color: "#2F6FE4", filled: true },
           text: { fontSize: 14, color: INK },
-          range: { category: ["#2F6FE4", "#D9331F", "#0E8C7E", "#B27600", "#6D4AE0"] },
+          range: { category: ["#2F6FE4", "#B27600", "#0E8C7E", "#6D4AE0", "#A8447A"] },
         },
       });
       close = () => result.finalize();
@@ -123,7 +127,10 @@ export function Chart({ spec, title, onBroken }: { spec: Record<string, unknown>
   return (
     <>
       {!ready && <Sketching />}
-      <div className={ready ? "chart" : "chart loading"} ref={box} role="img" aria-label={title} />
+      <div className={ready ? "plot" : "plot loading"}>
+        <div className="chart" ref={box} role="img" aria-label={title} />
+        <div className="knobs" ref={knobs} />
+      </div>
     </>
   );
 }

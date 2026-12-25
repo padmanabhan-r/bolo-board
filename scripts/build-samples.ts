@@ -25,7 +25,7 @@ const TEACH: [id: string, word: string][][] = [
   [["fixprompt", "prompt"]],
   [],
 ];
-const ADVISE: typeof TEACH = [[["index", "facts"]], [["check", "chunk"], ["fixsearch", ""]]];
+const ADVISE: typeof TEACH = [[["chunks", "facts"]], [["check", "chunk"], ["fixsearch", ""]]];
 const cuesIn = (text: string, named: [string, string][]): Cue[] => named.map(([id, word]) => ({ id, at: word ? Math.max(0, text.indexOf(word) / text.length) : 0.75 }));
 
 const topic: Topic = { id: "sample", question: "What is RAG, and why does it sometimes fail?", area: "Retrieval-Augmented Generation (RAG)" };

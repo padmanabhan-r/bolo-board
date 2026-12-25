@@ -20,6 +20,7 @@ const PATHS = {
   plus: "M12 5v14M5 12h14",
   chat: "M4 5h16v11H10l-5 4v-4H4z",
   zoom: "M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14ZM16 16l5 5M8 11h6M11 8v6",
+  out: "M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14ZM16 16l5 5M8 11h6",
 } as const;
 export type IconName = keyof typeof PATHS;
 

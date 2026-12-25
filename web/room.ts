@@ -15,6 +15,8 @@ export interface Step {
   said: string[];
   /** Which parts each sentence is about, when the lesson says so itself. */
   cues: (Cue[] | undefined)[];
+  /** The last sentence has been written. */
+  whole: boolean;
   stronger: string;
   marks: Marks | null;
   sources: string[];
@@ -98,7 +100,7 @@ export class Lesson {
         if (e.board) page.board = e.board;
         page.state = page.board ? "ready" : "none";
       }
-      steps.push({ key: ++keys, kind: e.kind, heard: e.heard, said: e.said ? [e.said] : [], cues: [], stronger: e.stronger, marks: e.marks, sources: e.sources, problem: null });
+      steps.push({ key: ++keys, kind: e.kind, heard: e.heard, said: e.said ? [e.said] : [], cues: [], whole: true, stronger: e.stronger, marks: e.marks, sources: e.sources, problem: null });
     }
     this.#set({ ...fresh(mode), sessionId: id, steps, pages, shown: Math.max(0, pages.length - 1) });
   }
@@ -213,6 +215,7 @@ export class Lesson {
         if (event.type === "marks") await pause(1200);
         if (gone()) return;
       }
+      this.#last({ whole: true });
       await this.#player.finished();
       if (gone()) return;
     }
@@ -232,6 +235,7 @@ export class Lesson {
       });
       if (turn !== this.#turn) return;
       this.#request = null;
+      this.#last({ whole: true });
       await this.#player.finished();
       if (turn === this.#turn) this.#rest();
     } catch (error) {
@@ -320,7 +324,7 @@ export class Lesson {
     // A failed try makes way for the next one.
     const kept = this.room.steps.filter((s) => !s.problem || s.said.length || s.heard);
     const pages = this.room.pages.map((p) => (p.following ? { ...p, following: false } : p));
-    this.#set({ pages, steps: [...kept, { key: ++keys, kind, heard, said: [], cues: [], stronger: "", marks: null, sources: [], problem: null }] });
+    this.#set({ pages, steps: [...kept, { key: ++keys, kind, heard, said: [], cues: [], whole: false, stronger: "", marks: null, sources: [], problem: null }] });
   }
   #last(change: Partial<Step>) {
     const { steps } = this.room;
