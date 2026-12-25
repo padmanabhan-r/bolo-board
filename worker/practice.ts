@@ -15,6 +15,8 @@ export interface Practice extends Before {
 }
 
 const LEVELS = 4;
+/** How sure Prism must be that a part was mentioned. Parts nobody mentioned score under 0.2, so this errs towards the learner. */
+const SAID = 0.35;
 const SCALES = {
   correct: {
     type: "score",
@@ -104,8 +106,11 @@ async function partsCovered(board: Board | null, said: string, sarvam: Sarvam): 
   const shapes = board?.kind === "sketch" ? board.drawing.items.filter(isShape) : [];
   if (!shapes.length) return [];
   const questions = Object.fromEntries(
-    shapes.map((s, i): [string, Question] => [`part${i}`, { type: "noul", instructions: `Did the learner mention or explain this part, in any words: "${[s.label, ...(s.lines ?? [])].join(", ")}"?` }]),
+    shapes.map((s, i): [string, Question] => {
+      const smallPrint = s.lines?.length ? ` (small print: ${s.lines.join(", ")})` : "";
+      return [`part${i}`, { type: "noul", instructions: `A diagram has a part called "${s.label}"${smallPrint}. Does the learner's answer talk about that idea? Other words for it count, and the small print does not have to be said.` }];
+    }),
   );
   const answers = await sarvam.decide<Record<string, Question>>({ learner_answer: said }, questions);
-  return shapes.filter((_, i) => (answers[`part${i}`]?.noul ?? 0) >= 0.5).map((s) => s.id);
+  return shapes.filter((_, i) => (answers[`part${i}`]?.noul ?? 0) >= SAID).map((s) => s.id);
 }
