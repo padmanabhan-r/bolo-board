@@ -26,11 +26,14 @@ export const CLOSE_ENOUGH = 0.82;
 const all = questions as Stored[];
 const library = drawings as unknown as Record<string, Drawing>;
 
-let vectors: Float32Array[] | undefined;
-const nearest = (embedding: number[]): Match[] => {
-  vectors ??= all.map((q) => unpack(q.vector));
-  return vectors.map((v, i) => ({ ...all[i]!, score: likeness(v, embedding) })).sort((a, b) => b.score - a.score);
-};
+// Unpacked once when the server starts, so no lesson waits for it.
+const vectors = all.map((q) => unpack(q.vector));
+const nearest = (embedding: number[]): Match[] =>
+  vectors
+    .map((v, i) => ({ i, score: likeness(v, embedding) }))
+    .sort((a, b) => b.score - a.score)
+    .slice(0, 40)
+    .map(({ i, score }) => ({ ...all[i]!, score }));
 
 /** The questions nearest to what was asked, best first, leaving out any that are about something else. */
 export const closest = (embedding: number[], most = 2): Match[] => nearest(embedding).slice(0, most).filter((m) => m.score >= CLOSE_ENOUGH);
@@ -40,18 +43,25 @@ export const everyQuestion = (): Known[] => all;
 export const drawingFor = (id: string): Drawing | undefined => library[id];
 export const topicFor = ({ id, question, area, formulas }: Known): Topic => ({ id, question, area, ...(formulas.length ? { formulas } : {}) });
 
-/** Two finished diagrams on nearby subjects, written in the sketch language, to show the model what good looks like. */
-let shown: Map<string, string> | undefined;
+/** A finished diagram written in the sketch language, or null when it cannot be said in it. */
+const written = new Map<string, string | null>();
+function example(id: string): string | null {
+  if (!written.has(id)) {
+    const drawing = library[id];
+    // A few diagrams rely on free-hand SVG, which the sketch language cannot say.
+    const sketch = drawing && drawing.items.filter((i) => i.kind === "raw").length <= 2 ? toSketch(drawing) : null;
+    written.set(id, sketch && readSketch(sketch).problems.length === 0 ? sketch : null);
+  }
+  return written.get(id)!;
+}
+
+/** Two finished diagrams on nearby subjects, to show the model what good looks like. */
 export function examplesFor(embedding: number[]): string[] {
-  shown ??= new Map(
-    Object.entries(library)
-      // A few diagrams rely on free-hand SVG, which the sketch language cannot say.
-      .filter(([, d]) => d.items.filter((i) => i.kind === "raw").length <= 2)
-      .map(([id, d]) => [id, toSketch(d)] as const)
-      .filter(([, sketch]) => readSketch(sketch).drawing),
-  );
-  return nearest(embedding)
-    .filter((m) => shown!.has(m.id))
-    .slice(0, 2)
-    .map((m) => shown!.get(m.id)!);
+  const examples: string[] = [];
+  for (const { id } of nearest(embedding)) {
+    const sketch = example(id);
+    if (sketch) examples.push(sketch);
+    if (examples.length === 2) break;
+  }
+  return examples;
 }

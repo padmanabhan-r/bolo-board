@@ -68,8 +68,8 @@ export async function listen({ quiet, longest, onLevel }: { quiet: number; longe
       void context.suspend();
       onLevel(0, 0);
       if (!keep || ear.start === null) return resolve(null);
-      // A little air before the first word and after the last, and none of the silence around them.
-      const from = Math.max(0, ear.start - 12);
+      // A full second before the first loud sound, because a soft first word is easy to miss, and a little after the last.
+      const from = Math.max(0, ear.start - CHUNKS_PER_SECOND);
       const kept = chunks.slice(from, ear.end + 14);
       const all = new Float32Array(kept.reduce((sum, c) => sum + c.length, 0));
       let at = 0;
