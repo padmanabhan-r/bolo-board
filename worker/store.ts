@@ -1,0 +1,255 @@
+// Everything we keep, in Cloudflare D1: people and their minutes, sessions, what was said, and uploaded files.
+import { FREE_SECONDS, type Board, type Exchange, type Marks, type Mode, type Progress, type SessionSummary, type StoredFile, type Topic } from "../shared/lesson";
+import { likeness, pack, unpack } from "./vectors";
+
+export interface Person {
+  id: string;
+  name: string;
+  email: string;
+  picture: string;
+  language: string;
+  goal: string;
+  agreed: boolean;
+  secondsLeft: number;
+}
+export interface Session {
+  id: string;
+  mode: Mode;
+  language: string;
+  title: string;
+}
+export interface Hold {
+  personId: string;
+  seconds: number;
+  rupees: number;
+}
+export interface FileRow extends StoredFile {
+  jobId: string | null;
+  summary: string;
+}
+export interface Passage {
+  file: string;
+  text: string;
+  score: number;
+}
+
+/** Less than this is too short for a question and its answer. */
+const SHORTEST_TURN = 15;
+const read = <T>(text: string | null): T | null => (text ? (JSON.parse(text) as T) : null);
+const write = (value: unknown) => (value == null ? null : JSON.stringify(value));
+
+export class Store {
+  constructor(
+    readonly db: D1Database,
+    readonly budget: number,
+  ) {}
+
+  // People
+
+  /** Adds someone the first time, and brings back their minutes and history every time after. */
+  async signIn(subject: string, { name = "", email = "", picture = "" } = {}): Promise<string> {
+    const row = await this.db
+      .prepare("INSERT INTO people (id, subject, name, email, picture) VALUES (?1, ?2, ?3, ?4, ?5) ON CONFLICT (subject) DO UPDATE SET name = ?3, email = ?4, picture = ?5 RETURNING id")
+      .bind(crypto.randomUUID(), subject, name.slice(0, 80), email.slice(0, 200), picture.slice(0, 400))
+      .first<{ id: string }>();
+    return row!.id;
+  }
+
+  async person(id: string): Promise<Person | null> {
+    const row = await this.db
+      .prepare("SELECT id, name, email, picture, language, goal, agreed_at, seconds_used FROM people WHERE id = ?")
+      .bind(id)
+      .first<{ id: string; name: string; email: string; picture: string; language: string; goal: string; agreed_at: string | null; seconds_used: number }>();
+    if (!row) return null;
+    const { agreed_at, seconds_used, ...rest } = row;
+    return { ...rest, agreed: Boolean(agreed_at), secondsLeft: Math.max(0, FREE_SECONDS - seconds_used) };
+  }
+
+  async setUp(id: string, language: string, goal: string, agreed: boolean): Promise<void> {
+    await this.db
+      .prepare("UPDATE people SET language = ?2, goal = ?3, agreed_at = CASE WHEN ?4 THEN COALESCE(agreed_at, CURRENT_TIMESTAMP) ELSE agreed_at END WHERE id = ?1")
+      .bind(id, language, goal.slice(0, 200), agreed ? 1 : 0)
+      .run();
+  }
+
+  /** Deletes everything about someone except the one-way code and the minutes used, so an account cannot be refilled. */
+  async forget(id: string): Promise<void> {
+    await this.db.batch([
+      this.db.prepare("DELETE FROM exchanges WHERE session_id IN (SELECT id FROM sessions WHERE person_id = ?)").bind(id),
+      this.db.prepare("DELETE FROM sessions WHERE person_id = ?").bind(id),
+      this.db.prepare("DELETE FROM passages WHERE person_id = ?").bind(id),
+      this.db.prepare("DELETE FROM files WHERE person_id = ?").bind(id),
+      this.db.prepare("UPDATE people SET name = '', email = '', picture = '', language = '', goal = '', agreed_at = NULL WHERE id = ?").bind(id),
+    ]);
+  }
+
+  // Time and money
+
+  async open(): Promise<boolean> {
+    const row = await this.db.prepare("SELECT rupees FROM spending WHERE id = 1").first<{ rupees: number }>();
+    return (row?.rupees ?? 0) < this.budget;
+  }
+
+  /**
+   * Sets time and money aside before a turn starts, so two tabs cannot spend the same minutes. The real amount
+   * replaces it in `settle`.
+   */
+  async hold(personId: string, seconds: number, rupees: number): Promise<Hold | "minutes_used_up" | "busy"> {
+    if (!(await this.spend(rupees))) return "busy";
+    const time = await this.db
+      .prepare("UPDATE people SET seconds_used = seconds_used + ?1 WHERE id = ?2 AND seconds_used + ?3 <= ?4 RETURNING seconds_used")
+      .bind(seconds, personId, SHORTEST_TURN, FREE_SECONDS)
+      .first();
+    if (time) return { personId, seconds, rupees };
+    await this.refund(rupees);
+    return "minutes_used_up";
+  }
+
+  /** Swaps what was set aside for what was used. Returns the seconds left. */
+  async settle(hold: Hold, seconds: number, rupees: number): Promise<number> {
+    const row = await this.db
+      .prepare("UPDATE people SET seconds_used = MAX(0, seconds_used - ?1 + ?2) WHERE id = ?3 RETURNING seconds_used")
+      .bind(hold.seconds, seconds, hold.personId)
+      .first<{ seconds_used: number }>();
+    await this.refund(hold.rupees - rupees);
+    return Math.max(0, FREE_SECONDS - (row?.seconds_used ?? FREE_SECONDS));
+  }
+
+  /** Takes money from what is left for everyone. False when there is not enough. */
+  async spend(rupees: number): Promise<boolean> {
+    return Boolean(await this.db.prepare("UPDATE spending SET rupees = rupees + ?1 WHERE id = 1 AND rupees + ?1 <= ?2 RETURNING rupees").bind(rupees, this.budget).first());
+  }
+  async refund(rupees: number): Promise<void> {
+    await this.db.prepare("UPDATE spending SET rupees = MAX(0, rupees - ?) WHERE id = 1").bind(rupees).run();
+  }
+
+  // Sessions
+
+  async startSession(personId: string, mode: Mode, language: string): Promise<Session> {
+    const id = crypto.randomUUID();
+    await this.db.prepare("INSERT INTO sessions (id, person_id, mode, language) VALUES (?, ?, ?, ?)").bind(id, personId, mode, language).run();
+    return { id, mode, language, title: "" };
+  }
+
+  /** Null when the session does not exist or belongs to someone else. */
+  session(personId: string, id: string): Promise<Session | null> {
+    return this.db.prepare("SELECT id, mode, language, title FROM sessions WHERE id = ? AND person_id = ?").bind(id, personId).first<Session>();
+  }
+
+  async sessions(personId: string): Promise<SessionSummary[]> {
+    const { results } = await this.db
+      .prepare(
+        `SELECT s.id, s.title, s.mode, s.language, s.updated_at AS updatedAt, (SELECT AVG(score) FROM exchanges WHERE session_id = s.id AND score IS NOT NULL) AS score
+         FROM sessions s WHERE s.person_id = ? AND s.title != '' ORDER BY s.updated_at DESC, s.rowid DESC LIMIT 50`,
+      )
+      .bind(personId)
+      .all<SessionSummary>();
+    return results;
+  }
+
+  async exchanges(sessionId: string): Promise<Exchange[]> {
+    const { results } = await this.db
+      .prepare("SELECT kind, heard, said, stronger, topic, board, marks, sources FROM exchanges WHERE session_id = ? ORDER BY id")
+      .bind(sessionId)
+      .all<{ kind: Exchange["kind"]; heard: string; said: string; stronger: string; topic: string | null; board: string | null; marks: string | null; sources: string | null }>();
+    return results.map((r) => ({ ...r, topic: read<Topic>(r.topic), board: read<Board>(r.board), marks: read<Marks>(r.marks), sources: read<string[]>(r.sources) ?? [] }));
+  }
+
+  async addExchange(sessionId: string, e: Exchange): Promise<void> {
+    const title = e.topic?.question ?? "";
+    await this.db.batch([
+      this.db
+        .prepare("INSERT INTO exchanges (session_id, kind, heard, said, stronger, topic, board, marks, sources, area, score) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
+        .bind(sessionId, e.kind, e.heard, e.said, e.stronger, write(e.topic), write(e.board), write(e.marks), write(e.sources), e.topic?.area ?? "", e.marks?.total ?? null),
+      this.db.prepare("UPDATE sessions SET updated_at = CURRENT_TIMESTAMP, title = CASE WHEN title = '' THEN ?2 ELSE title END WHERE id = ?1").bind(sessionId, (title || e.heard).slice(0, 120)),
+    ]);
+  }
+
+  /** Replaces a picture that could not be shown. */
+  async replaceBoard(sessionId: string, board: Board): Promise<void> {
+    await this.db.prepare("UPDATE exchanges SET board = ? WHERE id = (SELECT MAX(id) FROM exchanges WHERE session_id = ? AND board IS NOT NULL)").bind(write(board), sessionId).run();
+  }
+
+  async deleteSession(personId: string, id: string): Promise<void> {
+    await this.db.batch([
+      this.db.prepare("DELETE FROM exchanges WHERE session_id = (SELECT id FROM sessions WHERE id = ? AND person_id = ?)").bind(id, personId),
+      this.db.prepare("DELETE FROM sessions WHERE id = ? AND person_id = ?").bind(id, personId),
+    ]);
+  }
+
+  async progress(personId: string): Promise<Progress> {
+    const mine = "FROM exchanges e JOIN sessions s ON s.id = e.session_id WHERE s.person_id = ? AND e.score IS NOT NULL";
+    const [areas, recent] = await Promise.all([
+      this.db.prepare(`SELECT e.area, COUNT(*) AS answers, AVG(e.score) AS average ${mine} GROUP BY e.area ORDER BY average`).bind(personId).all<{ area: string; answers: number; average: number }>(),
+      this.db.prepare(`SELECT e.topic, e.score, e.created_at AS at ${mine} ORDER BY e.id DESC LIMIT 12`).bind(personId).all<{ topic: string | null; score: number; at: string }>(),
+    ]);
+    const answers = areas.results.reduce((sum, a) => sum + a.answers, 0);
+    const round = (n: number) => Math.round(n * 10) / 10;
+    return {
+      answers,
+      average: answers ? round(areas.results.reduce((sum, a) => sum + a.average * a.answers, 0) / answers) : null,
+      areas: areas.results.map((a) => ({ ...a, area: a.area || "Your own questions", average: round(a.average) })),
+      recent: recent.results.map((r) => ({ question: read<Topic>(r.topic)?.question ?? "", score: r.score, at: r.at })),
+    };
+  }
+
+  /** Every question this person has already been asked in an interview. */
+  async asked(personId: string): Promise<Topic[]> {
+    const { results } = await this.db
+      .prepare("SELECT e.topic FROM exchanges e JOIN sessions s ON s.id = e.session_id WHERE s.person_id = ? AND e.kind = 'question' ORDER BY e.id DESC LIMIT 100")
+      .bind(personId)
+      .all<{ topic: string | null }>();
+    return results.flatMap((r) => read<Topic>(r.topic) ?? []);
+  }
+
+  // Files
+
+  async files(personId: string): Promise<FileRow[]> {
+    const { results } = await this.db.prepare("SELECT id, name, kind, status, pages, summary, job_id AS jobId FROM files WHERE person_id = ? ORDER BY created_at DESC, rowid DESC").bind(personId).all<FileRow>();
+    return results;
+  }
+  async addFile(personId: string, file: { id: string; name: string; kind: string; jobId: string | null }): Promise<void> {
+    await this.db.prepare("INSERT INTO files (id, person_id, name, kind, status, job_id) VALUES (?, ?, ?, ?, 'reading', ?)").bind(file.id, personId, file.name, file.kind, file.jobId).run();
+  }
+  /** Marks a file as being indexed. False when another request got there first. */
+  async claimFile(id: string): Promise<boolean> {
+    return Boolean(await this.db.prepare("UPDATE files SET job_id = NULL WHERE id = ? AND job_id IS NOT NULL RETURNING id").bind(id).first());
+  }
+  async finishFile(id: string, personId: string, passages: { text: string; embedding: number[] }[], pages: number, summary: string): Promise<void> {
+    const add = this.db.prepare("INSERT INTO passages (file_id, person_id, n, text, vector) VALUES (?, ?, ?, ?, ?)");
+    await this.db.batch([
+      ...passages.map((p, n) => add.bind(id, personId, n, p.text, pack(p.embedding))),
+      this.db.prepare("UPDATE files SET status = 'ready', pages = ?, summary = ? WHERE id = ?").bind(pages, summary, id),
+    ]);
+  }
+  async failFile(id: string): Promise<void> {
+    await this.db.prepare("UPDATE files SET status = 'failed', job_id = NULL WHERE id = ?").bind(id).run();
+  }
+  async deleteFile(personId: string, id: string): Promise<void> {
+    await this.db.batch([
+      this.db.prepare("DELETE FROM passages WHERE file_id = ? AND person_id = ?").bind(id, personId),
+      this.db.prepare("DELETE FROM files WHERE id = ? AND person_id = ?").bind(id, personId),
+    ]);
+  }
+  /** The passages in someone's own files that are nearest to what they asked. */
+  async search(personId: string, embedding: number[], most: number): Promise<Passage[]> {
+    const { results } = await this.db
+      .prepare("SELECT f.name AS file, p.text, p.vector FROM passages p JOIN files f ON f.id = p.file_id WHERE p.person_id = ?")
+      .bind(personId)
+      .all<{ file: string; text: string; vector: string }>();
+    return results
+      .map(({ file, text, vector }) => ({ file, text, score: likeness(unpack(vector), embedding) }))
+      .sort((a, b) => b.score - a.score)
+      .slice(0, most);
+  }
+
+  // Invite codes
+
+  async tooManyWrongCodes(minute: number): Promise<boolean> {
+    const row = await this.db.prepare("SELECT count FROM wrong_codes WHERE minute = ?").bind(minute).first<{ count: number }>();
+    return (row?.count ?? 0) >= 20;
+  }
+  async wrongCode(minute: number): Promise<void> {
+    await this.db.prepare("INSERT INTO wrong_codes (minute, count) VALUES (?, 1) ON CONFLICT (minute) DO UPDATE SET count = count + 1").bind(minute).run();
+  }
+}

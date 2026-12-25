@@ -1,14 +1,282 @@
-import { expect, test } from "vitest";
-import worker from "../worker/index";
+import { afterEach, expect, test, vi } from "vitest";
+import { FREE_SECONDS, type LessonEvent } from "../shared/lesson";
+import worker, { type Env } from "../worker/index";
+import { bucket, database, sarvam, wav, type Script } from "./fakes";
 
-const get = (path: string) => worker.fetch(new Request(`https://bolo.test${path}`));
+const ORIGIN = "https://bolo.test";
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.useRealTimers();
+});
+
+function app(settings: Partial<Env> = {}) {
+  const files = bucket();
+  const env: Env = { DB: database(), FILES: files as unknown as R2Bucket, SARVAM_API_KEY: "sarvam-key", SESSION_SECRET: "secret", BUDGET_RUPEES: "100", INVITE_CODE: "neem-kite-1234", ...settings };
+  const waiting: Promise<unknown>[] = [];
+  const ctx = { waitUntil: (p: Promise<unknown>) => void waiting.push(p), passThroughOnException() {} } as unknown as ExecutionContext;
+  const call = (path: string, init: RequestInit = {}) =>
+    worker.fetch(new Request(ORIGIN + path, { ...init, headers: { ...(init.method && init.method !== "GET" ? { origin: ORIGIN } : {}), ...init.headers } }) as never, env, ctx);
+  const enter = async (code = "neem-kite-1234") => {
+    const res = await call("/api/invite", { method: "POST", body: JSON.stringify({ code }) });
+    return { res, cookie: res.headers.get("set-cookie")?.split(";")[0] ?? "" };
+  };
+  /** Signs in and agrees to the privacy note. */
+  const join = async () => {
+    const { cookie } = await enter();
+    await call("/api/me", { method: "PUT", headers: { cookie }, body: JSON.stringify({ language: "ta-IN", goal: "AI engineer", agreed: true }) });
+    return cookie;
+  };
+  const get = async (cookie: string, path: string) => (await call(path, { headers: { cookie } })).json() as Promise<any>;
+  const turn = (cookie: string, fields: Record<string, string | Blob> = {}, path = "/api/turn") => {
+    const body = new FormData();
+    for (const [k, v] of Object.entries({ language: "ta-IN", ...fields })) body.append(k, v);
+    return call(path, { method: "POST", body, headers: { cookie } });
+  };
+  return { env, files, call, enter, join, get, turn, settled: () => Promise.all(waiting) };
+}
+const clip = (seconds: number, rate?: number) => new Blob([wav(seconds, rate)], { type: "audio/wav" });
+const events = async (res: Response) => (await res.text()).trim().split("\n").map((line) => JSON.parse(line) as LessonEvent);
+const useSarvam = (script?: Script) => {
+  const service = sarvam(script);
+  vi.stubGlobal("fetch", service.fake);
+  return service;
+};
 
 test("the health check answers", async () => {
-  const res = await get("/api/health");
-  expect(res.status).toBe(200);
-  expect(await res.json()).toEqual({ ok: true });
+  expect(await (await app().call("/api/health")).json()).toEqual({ ok: true });
 });
 
 test("an unknown address is a 404, not a page", async () => {
-  expect((await get("/api/nothing")).status).toBe(404);
+  const { join, call } = app();
+  expect((await call("/api/nothing", { headers: { cookie: await join() } })).status).toBe(404);
+});
+
+test("a signed-out visitor cannot start a lesson, and nothing is spent", async () => {
+  const service = useSarvam();
+  expect((await app().turn("", { audio: clip(1) })).status).toBe(401);
+  expect(service.calls).toHaveLength(0);
+});
+
+test("another site cannot use someone's session", async () => {
+  const { call, enter } = app();
+  const { cookie } = await enter();
+  expect((await call("/api/me", { method: "DELETE", headers: { cookie, origin: "https://evil.test" } })).status).toBe(400);
+});
+
+test("the invite code lets someone in with 30 minutes", async () => {
+  const { call, enter } = app();
+  expect((await enter("wrong")).res.status).toBe(403);
+  const { cookie } = await enter(" NEEM-kite-1234 ");
+  expect(await (await call("/api/me", { headers: { cookie } })).json()).toMatchObject({ signedIn: true, secondsLeft: FREE_SECONDS, open: true });
+});
+
+test("guessing the invite code is stopped", async () => {
+  const { enter } = app();
+  for (let i = 0; i < 20; i++) await enter(`guess-${i}`);
+  expect((await enter()).res.status).toBe(503);
+});
+
+test("a changed cookie is refused", async () => {
+  const { call, enter } = app();
+  const { cookie } = await enter();
+  const forged = cookie.replace(/=.{4}/, "=0000");
+  expect(await (await call("/api/me", { headers: { cookie: forged } })).json()).toMatchObject({ signedIn: false });
+});
+
+test("a turn streams the lesson and takes only the time used", async () => {
+  useSarvam();
+  const { join, turn, call } = app();
+  const cookie = await join();
+  const all = await events(await turn(cookie, { audio: clip(4) }));
+  expect(all.at(-1)).toEqual({ type: "done" });
+  const left = (all.find((e) => e.type === "minutes") as { secondsLeft: number }).secondsLeft;
+  expect(left).toBeLessThan(FREE_SECONDS - 3.9);
+  expect(left).toBeGreaterThan(FREE_SECONDS - 6);
+  expect(await (await call("/api/me", { headers: { cookie } })).json()).toMatchObject({ secondsLeft: left });
+});
+
+test("the Sarvam key never reaches the page", async () => {
+  useSarvam({ fail: { "/v2/embeddings": 500 } });
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  const { join, turn } = app();
+  const text = await (await turn(await join(), { audio: clip(1) })).text();
+  expect(text).toContain('"failed"');
+  expect(text).not.toContain("sarvam-key");
+});
+
+test("lessons stop when the minutes are used up", async () => {
+  useSarvam();
+  const { env, join, turn } = app();
+  const cookie = await join();
+  await env.DB.prepare("UPDATE people SET seconds_used = ?").bind(FREE_SECONDS - 5).run();
+  expect((await turn(cookie, { audio: clip(1) })).status).toBe(402);
+});
+
+test("two tabs cannot spend the same last minutes", async () => {
+  const { fake } = sarvam();
+  let release = () => {};
+  const released = new Promise<void>((resolve) => (release = resolve));
+  vi.stubGlobal("fetch", async (...args: Parameters<typeof fetch>) => released.then(() => fake(...args)));
+  const { env, join, turn } = app();
+  const cookie = await join();
+  await env.DB.prepare("UPDATE people SET seconds_used = ?").bind(FREE_SECONDS - 60).run();
+  // The first lesson is still running when the second tab asks.
+  const first = await turn(cookie, { audio: clip(1) });
+  expect([first.status, (await turn(cookie, { audio: clip(1) })).status]).toEqual([200, 402]);
+  release();
+  expect((await events(first)).at(-1)).toEqual({ type: "done" });
+});
+
+test("lessons stop for everyone when the budget is spent", async () => {
+  useSarvam();
+  const { env, join, turn, call } = app({ BUDGET_RUPEES: "3" });
+  const cookie = await join();
+  expect((await turn(cookie, { audio: clip(1) })).status).toBe(503);
+  await env.DB.prepare("UPDATE spending SET rupees = 3").run();
+  expect(await (await call("/api/me")).json()).toMatchObject({ open: false });
+});
+
+test("when Sarvam is out of credit the page is told it is busy", async () => {
+  useSarvam({ fail: { "/speech-to-text": 402 } });
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  const { join, turn } = app();
+  const all = await events(await turn(await join(), { audio: clip(1) }));
+  expect(all).toContainEqual({ type: "error", code: "busy" });
+  expect(all).toContainEqual({ type: "minutes", secondsLeft: FREE_SECONDS });
+});
+
+test.each([
+  ["a language we do not teach in", { language: "fr-FR", text: "hi" }, 400],
+  ["nothing said", {}, 400],
+  ["a recording that is too long", { audio: clip(31) }, 413],
+  ["a recording in another format", { audio: clip(1, 44_100) }, 400],
+  ["a file that is not a recording", { audio: new Blob(["hello"]) }, 400],
+  ["someone else's session", { text: "hi", session: "3f0c8a52-0000-4000-8000-000000000000" }, 404],
+])("%s is refused before it costs anything", async (_name, fields, status) => {
+  const service = useSarvam();
+  const { join, turn } = app();
+  expect((await turn(await join(), fields as Record<string, string>)).status).toBe(status);
+  expect(service.calls).toHaveLength(0);
+});
+
+test("nothing is recorded before the learner agrees", async () => {
+  const service = useSarvam();
+  const { enter, turn } = app();
+  expect((await turn((await enter()).cookie, { audio: clip(1) })).status).toBe(400);
+  expect(service.calls).toHaveLength(0);
+});
+
+test("a session is saved and can be opened again", async () => {
+  useSarvam();
+  const { join, turn, get, call, settled } = app();
+  const cookie = await join();
+  const first = await events(await turn(cookie, { audio: clip(2) }));
+  const { id } = first[0] as { id: string };
+  await events(await turn(cookie, { text: "Why?", session: id }));
+  await settled();
+  expect(await get(cookie, "/api/sessions")).toMatchObject([{ id, title: "What is RAG?", mode: "study", language: "ta-IN" }]);
+  const saved = await get(cookie, `/api/sessions/${id}`);
+  expect(saved.exchanges).toHaveLength(2);
+  expect(saved.exchanges[0]).toMatchObject({ heard: "What is RAG?", board: { kind: "sketch" }, topic: { question: "What is RAG?" } });
+  expect((await call(`/api/sessions/${id}`, { method: "DELETE", headers: { cookie } })).status).toBe(200);
+  expect(await get(cookie, "/api/sessions")).toEqual([]);
+});
+
+test("nobody can open or delete someone else's session", async () => {
+  useSarvam();
+  const { join, turn, call, get } = app();
+  const mine = await join();
+  const theirs = await join();
+  const { id } = (await events(await turn(mine, { audio: clip(2) })))[0] as { id: string };
+  expect((await call(`/api/sessions/${id}`, { headers: { cookie: theirs } })).status).toBe(404);
+  expect((await call(`/api/sessions/${id}`, { method: "DELETE", headers: { cookie: theirs } })).status).toBe(404);
+  expect(await get(mine, "/api/sessions")).toHaveLength(1);
+});
+
+test("the tutor remembers what was said earlier in the session", async () => {
+  const service = useSarvam();
+  const { join, turn, settled } = app();
+  const cookie = await join();
+  const { id } = (await events(await turn(cookie, { audio: clip(2) })))[0] as { id: string };
+  await settled();
+  await events(await turn(cookie, { text: "Why is that slow?", session: id }));
+  const messages = service.to("/v2/chat/completions").findLast((c) => c.body.stream)!.body.messages;
+  expect(messages.map((m: { role: string }) => m.role)).toEqual(["system", "user", "assistant", "user"]);
+});
+
+test("an interview question, the answer in two pieces, and the marks", async () => {
+  const service = useSarvam({ transcript: "It searches the index and then writes the answer.", scores: { correct: 3, complete: 3, clear: 3 } });
+  const { join, call, turn, get, settled } = app();
+  const cookie = await join();
+  const asked = await events(await turn(cookie, { language: "hi-IN" }, "/api/question"));
+  const { id } = asked[0] as { id: string };
+  expect(asked.find((e) => e.type === "topic")).toMatchObject({ drawing: false });
+  await settled();
+  const body = new FormData();
+  body.append("language", "hi-IN");
+  body.append("session", id);
+  body.append("audio", clip(20));
+  body.append("audio", clip(12));
+  const all = await events(await call("/api/practice", { method: "POST", body, headers: { cookie } }));
+  expect(all.find((e) => e.type === "marks")).toMatchObject({ marks: { total: 7.5 } });
+  expect(service.to("/speech-to-text")).toHaveLength(2);
+  await settled();
+  expect(await get(cookie, "/api/progress")).toMatchObject({ answers: 1, average: 7.5, areas: [{ area: "Must Know" }] });
+  expect(await get(cookie, "/api/sessions")).toMatchObject([{ mode: "interview", score: 7.5 }]);
+});
+
+test("there is nothing to practise before a question", async () => {
+  const { join, turn } = app();
+  expect((await turn(await join(), { audio: clip(2) }, "/api/practice")).status).toBe(400);
+});
+
+const upload = (cookie: string, name: string, kind = "notes") => {
+  const body = new FormData();
+  body.append("kind", kind);
+  body.append("file", new File(["Chunk by heading, then embed each chunk with its title."], name));
+  return { method: "POST", body, headers: { cookie } };
+};
+
+test("a resume is read, summed up and searched, and a new one takes its place", async () => {
+  vi.useFakeTimers();
+  const service = useSarvam({ pages: ["Built a claims chatbot at an insurer.", "Led search for two years."], answer: "They built a claims chatbot.", yes: () => true });
+  const { files, join, call, get, turn, settled } = app();
+  const cookie = await join();
+  expect((await call("/api/files", upload(cookie, "resume.pdf", "resume"))).status).toBe(200);
+  await vi.runAllTimersAsync();
+  await settled();
+  vi.useRealTimers();
+  expect(await get(cookie, "/api/files")).toMatchObject([{ name: "resume.pdf", kind: "resume", status: "ready", pages: 2 }]);
+  expect(await events(await turn(cookie, { text: "Tell me about RAG" }))).toContainEqual({ type: "sources", names: ["resume.pdf"] });
+  expect(service.to("/v2/chat/completions").findLast((c) => c.body.stream)!.body.messages[0].content).toContain("They built a claims chatbot.");
+  await call("/api/files", upload(cookie, "resume-2.txt", "resume"));
+  expect((await get(cookie, "/api/files")).map((f: { name: string }) => f.name)).toEqual(["resume-2.txt"]);
+  expect(files.kept.size).toBe(1);
+});
+
+test("text files are ready at once, other kinds are refused, and five is the most", async () => {
+  useSarvam();
+  const { join, call } = app();
+  const cookie = await join();
+  expect(await (await call("/api/files", upload(cookie, "notes.md"))).json()).toMatchObject([{ status: "ready" }]);
+  expect((await call("/api/files", upload(cookie, "virus.exe"))).status).toBe(415);
+  for (let i = 0; i < 4; i++) await call("/api/files", upload(cookie, `more-${i}.txt`));
+  expect((await call("/api/files", upload(cookie, "sixth.txt"))).status).toBe(409);
+});
+
+test("deleting an account removes the words, the files and the name, but not the minutes used", async () => {
+  useSarvam();
+  const { env, files, join, call, turn, settled } = app();
+  const cookie = await join();
+  await events(await turn(cookie, { audio: clip(2) }));
+  await call("/api/files", upload(cookie, "notes.md"));
+  await settled();
+  await env.DB.prepare("UPDATE people SET name = 'Asha', email = 'asha@example.com'").run();
+  const res = await call("/api/me", { method: "DELETE", headers: { cookie } });
+  expect(res.headers.get("set-cookie")).toContain("Max-Age=0");
+  for (const table of ["sessions", "exchanges", "files", "passages"]) expect(await env.DB.prepare(`SELECT COUNT(*) AS n FROM ${table}`).first()).toEqual({ n: 0 });
+  expect(files.kept.size).toBe(0);
+  const person = await env.DB.prepare("SELECT name, email, seconds_used FROM people").first<{ seconds_used: number }>();
+  expect(person).toMatchObject({ name: "", email: "" });
+  expect(person!.seconds_used).toBeGreaterThan(0);
 });

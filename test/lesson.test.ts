@@ -1,0 +1,179 @@
+import { expect, test } from "vitest";
+import { languageFor } from "../shared/languages";
+import type { Board, LessonEvent } from "../shared/lesson";
+import { readSketch } from "../shared/sketch";
+import { askNext, pickQuestion } from "../worker/coach";
+import { teach, type Learner, type Turn } from "../worker/lesson";
+import { mark, marksFrom } from "../worker/practice";
+import { Sarvam } from "../worker/sarvam";
+import { SKETCH, embeddingOf, sarvam, wav, type Script } from "./fakes";
+
+const learner: Learner = { language: languageFor("ta-IN")!, goal: "", background: "", search: async () => [] };
+const topic = { id: "", question: "What is RAG?", area: "" };
+const board: Board = { kind: "sketch", drawing: readSketch(SKETCH).drawing! };
+const start = { topic: null, board: null, explanation: "", history: [] };
+const later = { topic, board, explanation: "Search, then answer.", history: [] };
+type Of<T extends LessonEvent["type"]> = Extract<LessonEvent, { type: T }>;
+
+function listen(script: Script) {
+  const service = sarvam(script);
+  const events: LessonEvent[] = [];
+  return {
+    ...service,
+    events,
+    client: new Sarvam("k", service.fake),
+    send: (e: LessonEvent) => void events.push(e),
+    of: <T extends LessonEvent["type"]>(type: T) => events.filter((e) => e.type === type) as Of<T>[],
+    types: () => events.map((e) => e.type),
+  };
+}
+async function lesson(turn: Partial<Turn> = {}, script: Script = {}) {
+  const run = listen(script);
+  await teach({ ...start, learner, clip: { wav: wav(2), seconds: 2 }, ...turn }, run.client, run.send);
+  return run;
+}
+
+test("a new question is heard, answered aloud and drawn", async () => {
+  const run = await lesson();
+  expect(run.types()[0]).toBe("heard");
+  expect(run.of("topic")[0]).toMatchObject({ drawing: true, topic: { question: "What is RAG?" } });
+  expect(run.of("say").map((s) => s.index)).toEqual([0, 1]);
+  expect(run.of("audio").map((a) => a.index)).toEqual([0, 1]);
+  expect(run.of("board")[0]!.board).toMatchObject({ kind: "sketch", drawing: { title: "RAG: answer from your own data" } });
+});
+
+test("a question we know shows its finished diagram before the tutor speaks", async () => {
+  const run = await lesson({}, { embedding: embeddingOf("00-q02"), yes: (q) => q.includes("diagram called") });
+  expect(run.of("topic")[0]!.topic.id).toBe("00-q02");
+  expect(run.types().indexOf("board")).toBeLessThan(run.types().indexOf("say"));
+  expect(run.to("/v2/chat/completions").every((c) => c.body.stream)).toBe(true);
+  expect(run.to("/v2/chat/completions")[0]!.body.messages[0].content).toContain("On the board now:");
+});
+
+test("a finished diagram that does not fit the question is not shown", async () => {
+  const run = await lesson({}, { embedding: embeddingOf("00-q02"), yes: () => false });
+  expect(run.of("board")[0]!.board).toMatchObject({ drawing: { title: "RAG: answer from your own data" } });
+});
+
+test("the tutor speaks the learner's language in its own voice", async () => {
+  const run = await lesson();
+  expect(run.to("/speech-to-text")[0]!.body).toMatchObject({ mode: "codemix", language_code: "ta-IN" });
+  expect(run.to("/text-to-speech")[0]!.body).toMatchObject({ language_code: "ta-IN", speaker: "meenakshi_ta_narration" });
+  expect(run.to("/v2/chat/completions")[0]!.body.messages[0].content).toContain("Tamil script");
+});
+
+test("without written notes the drawing is made from what the tutor said", async () => {
+  const run = await lesson({}, { answer: "Search first, then write the answer from it." });
+  const asked = run.to("/v2/chat/completions").find((c) => !c.body.stream)!;
+  expect(JSON.stringify(asked.body.messages)).toContain("Search first, then write the answer from it.");
+});
+
+test("the learner's own notes are used, and named", async () => {
+  const mine: Learner = { ...learner, background: "Built a claims chatbot.", search: async () => [{ file: "rag-notes.pdf", text: "Chunk by heading.", score: 0.9 }, { file: "tax.pdf", text: "Form 16.", score: 0.4 }] };
+  const run = await lesson({ learner: mine }, { yes: (q) => q.includes("Chunk by heading") });
+  expect(run.of("sources")).toEqual([{ type: "sources", names: ["rag-notes.pdf"] }]);
+  const prompt = run.to("/v2/chat/completions").find((c) => c.body.stream)!.body.messages[0].content;
+  expect(prompt).toContain("Chunk by heading.");
+  expect(prompt).toContain("Built a claims chatbot.");
+  expect(prompt).not.toContain("Form 16");
+});
+
+test("a follow-up keeps the board as it is", async () => {
+  const run = await lesson(later, { kind: "follow_up" });
+  expect(run.types()).not.toContain("topic");
+  expect(run.types()).not.toContain("board");
+  expect(run.types()).toContain("audio");
+});
+
+test("asking for another picture draws the same topic again", async () => {
+  const run = await lesson(later, { kind: "redraw", picture: "sequence", drawings: ["RAG\nRead down.\nsequenceDiagram\n  App->>Index: search"] });
+  expect(run.of("topic")[0]!.topic).toEqual(topic);
+  expect(run.of("board")[0]!.board).toMatchObject({ kind: "mermaid" });
+});
+
+test("a picture that cannot be made becomes a sketch", async () => {
+  const run = await lesson({}, { picture: "curve", drawings: ["not a chart", SKETCH] });
+  expect(run.of("board")[0]!.board).toMatchObject({ kind: "sketch" });
+});
+
+test("asking to practise opens practice instead of answering", async () => {
+  const run = await lesson(later, { kind: "practice" });
+  expect(run.types()).toEqual(["heard", "practice"]);
+  expect(run.to("/text-to-speech")).toHaveLength(0);
+});
+
+test("silence costs nothing beyond listening", async () => {
+  const run = await lesson({}, { transcript: "  " });
+  expect(run.events).toEqual([{ type: "error", code: "no_speech" }]);
+  expect(run.calls).toHaveLength(1);
+});
+
+test("the voice carries on when the drawing fails", async () => {
+  const run = await lesson({}, { fail: { draw: 500 } });
+  expect(run.of("board")[0]!.board).toBeNull();
+  expect(run.of("audio")).toHaveLength(2);
+});
+
+test("the words still show when one clip cannot be spoken", async () => {
+  const run = await lesson({}, { fail: { "/text-to-speech": 400 } });
+  expect(run.of("say")).toHaveLength(2);
+  expect(run.of("audio").every((a) => a.mp3 === null)).toBe(true);
+});
+
+test("every call adds to the cost", async () => {
+  const run = await lesson();
+  const said = run.of("say").reduce((sum, s) => sum + s.text.length, 0);
+  // Listening, speaking, one decision, the tutor's words and two sketches.
+  expect(run.client.rupees).toBeCloseTo((2 * 0.49) / 60 + (said * 2) / 1000 + (100 * 4 + (100 * 10 + 50 * 25) + 2 * (100 * 14 + 50 * 55)) / 1e6, 6);
+});
+
+const answered = { ...later, learner, clips: [{ wav: wav(3), seconds: 3 }] };
+
+test("practice is marked, corrected and shown on the board", async () => {
+  const run = listen({
+    transcript: "RAG searches first and then the model writes the answer.",
+    answer: "You left out the index. Say how the chunks are stored before the search begins.",
+    scores: { correct: 4, complete: 2, clear: 3 },
+    yes: (question) => question.includes("Search"),
+  });
+  await mark(answered, run.client, run.send);
+  expect(run.of("marks")).toEqual([{ type: "marks", marks: { correct: 10, complete: 5, clear: 7.5, total: 7.6, covered: ["search"] } }]);
+  expect(run.of("stronger")).toHaveLength(1);
+  expect(run.to("/speech-to-text")[0]!.body).toMatchObject({ language_code: "en-IN", mode: "transcribe" });
+  expect(run.to("/text-to-speech")[0]!.body.language_code).toBe("ta-IN");
+});
+
+test("in an interview the board appears only after the answer", async () => {
+  const run = listen({ transcript: "It looks up the facts first and then answers." });
+  await mark({ ...answered, topic: { id: "00-q02", question: "?", area: "" }, board: null }, run.client, run.send);
+  expect(run.types().indexOf("board")).toBeGreaterThan(run.types().indexOf("heard"));
+  expect(run.types().indexOf("board")).toBeLessThan(run.types().indexOf("marks"));
+});
+
+test("a few words are not an answer", async () => {
+  const run = listen({ transcript: "um okay" });
+  await mark(answered, run.client, run.send);
+  expect(run.events).toEqual([{ type: "error", code: "no_speech" }]);
+});
+
+test("marks run from 0 to 10", () => {
+  expect(marksFrom({ correct: 0, complete: 0, clear: 0 }, []).total).toBe(0);
+  expect(marksFrom({ correct: 4, complete: 4, clear: 4 }, []).total).toBe(10);
+});
+
+const none = { answers: 0, average: null, areas: [], recent: [] };
+
+test("the interviewer asks about the resume, in English", async () => {
+  const run = listen({ answer: "How did you keep the claims chatbot from making things up?" });
+  await askNext({ learner: { ...learner, background: "Built a claims chatbot." }, source: "resume", asked: [], progress: none }, run.client, run.send);
+  expect(run.of("topic")[0]).toMatchObject({ drawing: false, topic: { id: "", area: "Your experience" } });
+  expect(run.to("/text-to-speech")[0]!.body.language_code).toBe("en-IN");
+});
+
+test("the interviewer goes to the weakest subject and does not repeat itself", () => {
+  const areas = [{ area: "Multimodal AI", answers: 2, average: 4 }, { area: "Must Know", answers: 2, average: 8 }];
+  const first = pickQuestion({ source: "weak", asked: [], progress: { ...none, areas } }, () => 0);
+  expect(first.area).toBe("Multimodal AI");
+  const second = pickQuestion({ source: "weak", asked: [first], progress: { ...none, areas } }, () => 0);
+  expect(second.id).not.toBe(first.id);
+});

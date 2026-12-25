@@ -1,0 +1,110 @@
+// The learner answers in English, as they would in the interview. Sarvam Prism marks the answer and checks which parts of
+// the diagram it covered; Sarvam 105B says what to fix and how a strong version sounds.
+import { isShape } from "../shared/drawing";
+import type { Board, Marks, Topic } from "../shared/lesson";
+import { takeSentences } from "../shared/sentences";
+import { byId, drawingFor, examplesFor } from "./knowledge";
+import { Speech, drawPicture, type Before, type Clip, type Learner, type Send } from "./lesson";
+import type { Question, Sarvam } from "./sarvam";
+
+export interface Practice extends Before {
+  learner: Learner;
+  clips: Clip[];
+  topic: Topic;
+}
+
+const LEVELS = 4;
+const SCALES = {
+  correct: {
+    type: "score",
+    instructions: "How technically correct is what the learner said, compared with the reference?",
+    criteria: ["Wrong or not about the question", "Mostly wrong", "Right in part, with a real mistake", "Right, with a small slip", "Fully right"],
+  },
+  complete: {
+    type: "score",
+    instructions: "How much of what matters in the reference did the learner explain in their own answer?",
+    criteria: ["Almost nothing", "One small part", "About half", "Most of it", "Everything that matters"],
+  },
+  clear: {
+    type: "score",
+    instructions: "If an interviewer heard only the learner's answer, how easy would it be to follow?",
+    criteria: ["Impossible to follow", "Hard to follow", "Can be followed with effort", "Easy to follow", "Clear, direct and in a sensible order"],
+  },
+} satisfies Record<string, Question>;
+
+/** Marks out of 10 from Prism's answers. Being right counts most. */
+export function marksFrom(scores: Record<"correct" | "complete" | "clear", number>, covered: string[]): Marks {
+  const outOfTen = (score: number) => Math.round((score / LEVELS) * 100) / 10;
+  const correct = outOfTen(scores.correct);
+  const complete = outOfTen(scores.complete);
+  const clear = outOfTen(scores.clear);
+  return { correct, complete, clear, covered, total: Math.round((correct * 0.4 + complete * 0.35 + clear * 0.25) * 10) / 10 };
+}
+
+export async function mark({ learner, clips, topic, board, explanation }: Practice, sarvam: Sarvam, send: Send): Promise<void> {
+  const { language } = learner;
+  const parts = await Promise.all(clips.map((c) => sarvam.transcribe(c.wav, c.seconds, "en-IN")));
+  const said = parts.join(" ").trim();
+  if (said.split(/\s+/).length < 5) return send({ type: "error", code: "no_speech" });
+  send({ type: "heard", text: said });
+
+  const reference = byId(topic.id)?.answer.slice(0, 2600) || explanation;
+  const about = `Interview question: ${topic.question}\n${reference ? `\nReference answer:\n${reference}\n` : ""}\nWhat the learner said, written down by a machine that may mishear a word:\n${said}`;
+
+  const [picture, scores, gap] = await Promise.all([
+    board ?? firstPicture(topic, reference, sarvam, send),
+    sarvam.decide({ interview_question: topic.question, reference: reference || "Judge by what a senior AI engineer would expect.", learner_answer: said }, SCALES),
+    sarvam.writeAll(
+      [
+        {
+          role: "system",
+          content: `You coach someone for an AI engineering interview. They just answered out loud in English. Tell them, in ${language.name === "English" ? "plain English" : `everyday spoken ${language.name} in ${language.script} script with technical terms kept in English letters`}, the one thing that would improve their answer most: something wrong if there is something wrong, otherwise the most important thing they left out. Say what it is and what they should have said. Two short sentences. This is speech: no lists, symbols or headings. No praise and no greeting. Speak to them directly.`,
+        },
+        { role: "user", content: about },
+      ],
+      350,
+    ),
+    sarvam
+      .writeAll(
+        [
+          {
+            role: "system",
+            content:
+              "Rewrite the learner's interview answer as the strong version they could say next time. Keep their order and their good phrases, correct what is wrong, and add what is missing from the reference. Plain spoken English, first sentence answers the question, 80 to 110 words, short sentences. No lists, symbols, headings or quotation marks. Reply with the answer only.",
+          },
+          { role: "user", content: about },
+        ],
+        400,
+      )
+      .then((text) => send({ type: "stronger", text })),
+  ]);
+
+  const covered = await partsCovered(picture, said, sarvam);
+  send({ type: "marks", marks: marksFrom({ correct: scores.correct.score ?? 0, complete: scores.complete.score ?? 0, clear: scores.clear.score ?? 0 }, covered) });
+
+  const speech = new Speech(sarvam, language, send);
+  const { ready, rest } = takeSentences(gap);
+  for (const sentence of [...ready, rest.trim()].filter(Boolean)) speech.say(sentence);
+  await speech.finished();
+}
+
+/** In an interview the board stays empty until they have answered. Then it shows what a full answer covers. */
+async function firstPicture(topic: Topic, reference: string, sarvam: Sarvam, send: Send): Promise<Board | null> {
+  const drawing = drawingFor(topic.id);
+  const board: Board | null = drawing
+    ? { kind: "sketch", drawing }
+    : await drawPicture("system", { question: topic.question, notes: reference.slice(0, 2400), examples: examplesFor(await sarvam.embed(topic.question)) }, sarvam);
+  if (board) send({ type: "board", board });
+  return board;
+}
+
+/** Which parts of the diagram the learner brought up themselves. */
+async function partsCovered(board: Board | null, said: string, sarvam: Sarvam): Promise<string[]> {
+  const shapes = board?.kind === "sketch" ? board.drawing.items.filter(isShape) : [];
+  if (!shapes.length) return [];
+  const questions = Object.fromEntries(
+    shapes.map((s, i): [string, Question] => [`part${i}`, { type: "noul", instructions: `Did the learner mention or explain this part, in any words: "${[s.label, ...(s.lines ?? [])].join(", ")}"?` }]),
+  );
+  const answers = await sarvam.decide<Record<string, Question>>({ learner_answer: said }, questions);
+  return shapes.filter((_, i) => (answers[`part${i}`]?.noul ?? 0) >= 0.5).map((s) => s.id);
+}

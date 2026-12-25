@@ -1,0 +1,124 @@
+// Stand-ins for Cloudflare's database and for Sarvam, so the tests need no key, no network and no money.
+import { readFileSync } from "node:fs";
+import { DatabaseSync } from "node:sqlite";
+import questions from "../data/questions.json";
+import { unpack } from "../worker/vectors";
+
+export function database(): D1Database {
+  const db = new DatabaseSync(":memory:");
+  db.exec(readFileSync("migrations/0001_start.sql", "utf8"));
+  const prepare = (sql: string) => {
+    const statement = (values: any[]) => ({
+      bind: (...next: any[]) => statement(next),
+      first: async () => (db.prepare(sql).get(...values) as object) ?? null,
+      run: async () => ({ results: [], meta: db.prepare(sql).run(...values) }),
+      all: async () => ({ results: db.prepare(sql).all(...values) }),
+    });
+    return statement([]);
+  };
+  return { prepare, batch: async (all: { all(): Promise<unknown> }[]) => Promise.all(all.map((s) => s.all())) } as unknown as D1Database;
+}
+
+export function bucket() {
+  const kept = new Map<string, unknown>();
+  return {
+    kept,
+    put: async (key: string, value: unknown) => void kept.set(key, value),
+    delete: async (keys: string | string[]) => [keys].flat().forEach((k) => kept.delete(k)),
+    list: async ({ prefix }: { prefix: string }) => ({ objects: [...kept.keys()].filter((k) => k.startsWith(prefix)).map((key) => ({ key })) }),
+  };
+}
+
+export const SKETCH = `title RAG: answer from your own data
+caption Follow the question from left to right.
+pill question 40 200 140 50 human | Question
+cylinder search 300 190 140 80 data | Search | nearest chunks
+box answer 560 200 140 60 model | Answer
+arrow question -> search
+arrow search -> answer | chunks`;
+
+export interface Script {
+  transcript?: string;
+  kind?: string;
+  picture?: string;
+  answer?: string;
+  /** Replies of the drawing model, in turn. The last one repeats. */
+  drawings?: string[];
+  embedding?: number[];
+  scores?: { correct: number; complete: number; clear: number };
+  /** Which yes or no questions get a yes. */
+  yes?: (instructions: string) => boolean;
+  /** Pages of a document, or null while it is being read. */
+  pages?: string[] | null;
+  fail?: Record<string, number>;
+}
+
+/** Answers like Sarvam would, following a script, and keeps what it was sent. */
+export function sarvam(script: Script = {}) {
+  const calls: { path: string; body: any }[] = [];
+  let drawn = 0;
+  const fake = (async (url: string, init: RequestInit) => {
+    const path = new URL(url).pathname;
+    const body = init.body instanceof FormData ? Object.fromEntries(init.body) : init.body ? JSON.parse(init.body as string) : null;
+    calls.push({ path, body });
+    const status = script.fail?.[path === "/v2/chat/completions" && !body.stream ? "draw" : path];
+    if (status) return new Response("no", { status });
+    if (path.endsWith("/status")) return Response.json({ status: script.pages === null ? "running" : "completed" });
+    if (path.endsWith("/results"))
+      return Response.json({ documents: [{ pages: (script.pages ?? ["Notes on retrieval."]).map((text) => ({ blocks: [{ text, reading_order: 1 }] })) }] });
+    switch (path) {
+      case "/speech-to-text":
+        return Response.json({ transcript: script.transcript ?? "What is RAG?" });
+      case "/text-to-speech":
+        return Response.json({ audios: [Buffer.from(`mp3:${body.text}`).toString("base64")] });
+      case "/v2/embeddings": {
+        const embedding = script.embedding ?? Array.from({ length: 768 }, (_, i) => (i === 0 ? 1 : 0));
+        return Response.json({ data: body.input.map((_: string, index: number) => ({ index, embedding })) });
+      }
+      case "/doc-ai/v1/job/parse":
+        return Response.json({ job_id: "job-1" });
+      case "/v2/systemone": {
+        const answers = Object.entries<any>(body.questions).map(([id, q]) => {
+          if (q.type === "choice") return [id, { choice: id === "picture" ? (script.picture ?? "system") : (script.kind ?? "new_question") }];
+          if (q.type === "score") return [id, { score: script.scores?.[id as "clear"] ?? 2 }];
+          return [id, { noul: script.yes?.(q.instructions) ? 0.9 : 0.1 }];
+        });
+        return Response.json({ answers: Object.fromEntries(answers), usage: { input_tokens: 100 } });
+      }
+      case "/v2/chat/completions": {
+        const usage = { prompt_tokens: 100, completion_tokens: 50 };
+        if (!body.stream) {
+          const replies = script.drawings ?? [SKETCH];
+          return Response.json({ choices: [{ message: { content: replies[Math.min(drawn++, replies.length - 1)] } }], usage });
+        }
+        const pieces = (script.answer ?? "RAG looks facts up before it answers, so replies stay current. It fails when the search is poor.").match(/.{1,7}/gs)!;
+        const lines = [...pieces.map((content) => ({ choices: [{ delta: { content } }] })), { choices: [], usage }].map((part) => `data: ${JSON.stringify(part)}\n\n`);
+        return new Response([...lines, "data: [DONE]\n\n"].join(""));
+      }
+    }
+    throw new Error(`Unexpected call to ${path}`);
+  }) as unknown as typeof fetch;
+  return { fake, calls, to: (path: string) => calls.filter((c) => c.path === path) };
+}
+
+/** What the embedding model would say for one of our own questions. */
+export function embeddingOf(id: string): number[] {
+  const { vector } = (questions as { id: string; vector: string }[]).find((q) => q.id === id)!;
+  return [...unpack(vector), ...Array<number>(512).fill(0)];
+}
+
+/** A silent WAV of this length, in the format the page records. */
+export function wav(seconds: number, rate = 16_000): Uint8Array<ArrayBuffer> {
+  const bytes = new Uint8Array(44 + Math.round(seconds * rate) * 2);
+  const view = new DataView(bytes.buffer);
+  const word = (at: number, text: string) => bytes.set(new TextEncoder().encode(text), at);
+  word(0, "RIFF");
+  word(8, "WAVEfmt ");
+  view.setUint32(16, 16, true);
+  view.setUint16(20, 1, true);
+  view.setUint16(22, 1, true);
+  view.setUint32(24, rate, true);
+  view.setUint16(34, 16, true);
+  word(36, "data");
+  return bytes;
+}

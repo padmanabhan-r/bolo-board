@@ -1,0 +1,11 @@
+Bolo Board
+
+data/questions.json and data/drawings.json are built from "AI Engineer Interview Questions"
+(https://github.com/padmanabhan-r/AI-Engineer-Interview-Questions), licensed under the Apache License, Version 2.0.
+The answers and figures there are original work by the author of Bolo Board.
+
+The list of questions is adapted from "AI Engineering Interview Questions"
+(https://github.com/amitshekhariitbhu/ai-engineering-interview-questions),
+Copyright (C) 2026 Outcome School, licensed under the Apache License, Version 2.0.
+
+Changes: answers were turned into plain text with search vectors, and diagrams into data that can be drawn stroke by stroke.

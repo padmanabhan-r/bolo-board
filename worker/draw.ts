@@ -1,0 +1,154 @@
+// Draws a new diagram for a question nobody has drawn yet, in the same hand as the ready-made ones. Runs on Sarvam's Token Factory.
+import type { Drawing } from "../shared/drawing";
+import type { Board } from "../shared/lesson";
+import { readSketch } from "../shared/sketch";
+
+const INSTRUCTIONS = `You draw the whiteboard for an AI engineering tutor. Given an interview question and the tutor's answer, draw the diagram a strong senior engineer would draw while answering it: specific, correct, and worth more than the words alone.
+
+You draw on a board 900 wide. The title takes the top, so everything sits between y 84 and y 600. x and y are always the top left corner. One part per line:
+
+title RAG: answer from your own data
+caption One sentence on what to look at.
+region 24 84 852 130 data | OFFLINE: build the index
+box chunk 48 120 140 62 data | Chunk | split into passages
+pill question 48 290 140 40 human | Question
+cylinder index 545 114 130 76 data | Vector index
+hexagon guard 300 290 150 60 amber | Safety check
+diamond enough 500 280 130 90 amber | Enough evidence?
+arrow chunk -> index data | vectors
+arrow enough -> chunk fail dashed | no: search again
+strip tokens 48 420 400 28 compute | The | cat | sat | on
+panel rules 640 300 236 200 amber | Classify before retrying | 429: retry after a wait | 400: never retry
+cells 48 420 22 model | 1 0 0 | 0.5 1 0 | 0.2 0.4 1
+text 690 140 start data | vectors + chunk text
+
+What the parts mean:
+- box: a component, with a short name and one or two details. pill: a start, an end or a small step. cylinder: stored data. hexagon: a check that can block. diamond: a decision, with an arrow out for each answer. region: a stage or a side that holds other parts; make it big enough to hold them with 24 to spare, and its label sits in its top left corner, so start the parts 34 below its top.
+- strip: a row of tokens, layers or blocks. panel: a side list of rules, examples or trade-offs, 28 tall for each row plus 40. cells: a small grid of shaded squares from 0 to 1, such as attention weights. text: a short note in free space.
+- Colours are roles: model (an LLM or network), data (stored or flowing data), compute (a step), amber (a check or a cost), output (a result), human (a person or their request), fail (a failure), slate (neutral), pink (measuring or a side note).
+
+What makes it good:
+- Draw how the thing really works inside, with the real names of its parts and a real example value where it helps. Never a plain row of boxes that only repeats the steps.
+- Choose the picture that suits the idea: two regions side by side for a comparison; a loop with its exit for an agent; a strip and cells for tokens and attention; stages in regions for a system; a decision ladder for a choice; a panel for rules or a worked example.
+- Use 6 to 14 shapes and at least two or three different kinds. Add the one detail a senior engineer would add, such as the failure path or the number to watch.
+- Leave at least 40 between shapes that have an arrow between them, 70 if the arrow has a label. Labels on arrows are one to three words. Details are at most five words each.
+- Arrows are written by name; their path is worked out for you. They join anything with a name: shapes, strips and panels, never a region or a text.
+- Everything in English, and nothing you are not sure of.
+
+Reply with the lines only.`;
+
+const MAX_TOKENS = 1500;
+const MODEL = "deepseekv4.1-flash-1214";
+
+export interface Usage {
+  prompt_tokens: number;
+  completion_tokens: number;
+}
+export interface DrawOptions {
+  key: string;
+  fetch?: typeof fetch;
+  signal?: AbortSignal;
+  /** Called with the tokens each call used. */
+  count?: (usage: Usage) => void;
+}
+export interface Subject {
+  question: string;
+  /** The tutor's answer or the written one, so the picture matches the voice. */
+  notes?: string;
+  /** Good drawings of nearby subjects, in the sketch language. */
+  examples?: string[];
+}
+type Message = { role: "system" | "user" | "assistant"; content: string };
+
+async function ask(messages: Message[], temperature: number, options: DrawOptions): Promise<string> {
+  const res = await (options.fetch ?? fetch)("https://api.sarvam.ai/v2/chat/completions", {
+    method: "POST",
+    headers: { "api-subscription-key": options.key, "content-type": "application/json" },
+    signal: options.signal,
+    body: JSON.stringify({ model: MODEL, messages, reasoning_effort: "none", temperature, max_tokens: MAX_TOKENS }),
+  });
+  if (!res.ok) throw new Error(`Sarvam answered ${res.status}: ${(await res.text()).slice(0, 300)}`);
+  const body = (await res.json()) as { choices: { message: { content: string | null } }[]; usage: Usage };
+  options.count?.(body.usage);
+  return body.choices[0]?.message.content ?? "";
+}
+const about = ({ question, notes }: Subject) => `Question: ${question}${notes ? `\n\nThe answer, which the drawing must match:\n${notes}` : ""}`;
+
+/** Sketches the subject twice at once and keeps the tidier one. If neither can be drawn, one is sent back to be fixed. */
+export async function sketch(subject: Subject, options: DrawOptions): Promise<Drawing | null> {
+  const shown = (subject.examples ?? []).map((e, i) => `Example ${i + 1}, on a nearby subject. Match its quality, not its layout:\n${e}\n\n`).join("");
+  const opening: Message[] = [
+    { role: "system", content: INSTRUCTIONS },
+    { role: "user", content: `${shown}Now draw this.\n${about(subject)}` },
+  ];
+  const results = await Promise.allSettled([ask(opening, 0.3, options), ask(opening, 0.7, options)]);
+  const replies = results.flatMap((r) => (r.status === "fulfilled" ? [r.value] : []));
+  if (!replies.length) throw (results[0] as PromiseRejectedResult).reason;
+  const tries = replies.map((reply) => ({ reply, ...readSketch(reply) })).sort((a, b) => a.mess - b.mess);
+  const best = tries[0]!;
+  if (best.drawing) return best.drawing;
+  const fixed = await ask(
+    [...opening, { role: "assistant", content: best.reply }, { role: "user", content: `That cannot be drawn:\n- ${best.problems.slice(0, 12).join("\n- ")}\nSend all the lines again with these fixed.` }],
+    0.4,
+    options,
+  );
+  return readSketch(fixed).drawing;
+}
+
+/** Pictures with a layout of their own, written as Mermaid. */
+export type MermaidKind = "sequence" | "states" | "overview" | "named";
+const MERMAID: Record<MermaidKind, string> = {
+  sequence: "a sequenceDiagram. Three to five participants with short names, six to twelve messages, and alt, loop or Note blocks where the behaviour really branches or repeats.",
+  states: "a stateDiagram-v2. Five to ten states with readable names (state \"Waiting for tool\" as Waiting), a label on every transition, and the failure path.",
+  overview: "a mindmap. One root, three to six branches, two to four leaves on each. Leaves are specific: names, numbers or trade-offs, not categories.",
+  named: "the kind of diagram the learner asked for by name: classDiagram, erDiagram, timeline, gantt, quadrantChart, sequenceDiagram, stateDiagram-v2, mindmap or flowchart TB with subgraphs.",
+};
+const STARTS = /^(sequenceDiagram|stateDiagram-v2|mindmap|classDiagram|erDiagram|timeline|gantt|quadrantChart|flowchart (TB|LR))\b/;
+
+export async function mermaid(kind: MermaidKind, subject: Subject, options: DrawOptions): Promise<Extract<Board, { kind: "mermaid" }> | null> {
+  const reply = await ask(
+    [
+      {
+        role: "system",
+        content: `You draw for an AI engineering tutor. Draw the answer as ${MERMAID[kind]}\n\nReply with the title on the first line, one sentence on how to read it on the second, then the Mermaid source from the third line on. Plain text, no code fence. Labels are in English and a few words long, with no semicolons, quotes or brackets inside them. No styling, colours, classDef, links or init lines. Draw how the thing really works, with the real names of its parts, and leave out what you are not sure of.`,
+      },
+      { role: "user", content: about(subject) },
+    ],
+    0.3,
+    options,
+  );
+  const [title = "", caption = "", ...rest] = reply.replace(/^```\w*$/gm, "").trim().split("\n");
+  const code = rest.join("\n").trim();
+  if (!STARTS.test(code) || /%%\{|\bclick\b|https?:/i.test(code)) return null;
+  const clean = (text: string) => text.replace(/^(?:title|caption|#+)\s*:?\s*/i, "").trim();
+  return { kind: "mermaid", title: clean(title).slice(0, 100), caption: clean(caption).slice(0, 240), code };
+}
+
+/** Curves and comparisons, written as Vega-Lite. A slider lets the learner turn the knob the idea is about. */
+export async function chart(subject: Subject, options: DrawOptions): Promise<Extract<Board, { kind: "chart" }> | null> {
+  const reply = await ask(
+    [
+      {
+        role: "system",
+        content: `You draw charts for an AI engineering tutor. Reply with one line of compact JSON: {"title": string, "caption": string, "spec": Vega-Lite v6 spec}.
+- No $schema, width, height, config, url or colours in the spec. Title both axes.
+- For a curve, make the points: "data": {"sequence": {"start": 0, "stop": 10, "step": 0.1, "as": "x"}} and "transform": [{"calculate": "...", "as": "y"}]. Expressions are Vega's: exp, log, pow, sqrt, abs, min, max, + - * / and a ? b : c. For several curves, calculate each and use fold. Pick simple formulas whose shape shows the idea plainly.
+- For a comparison, use "data": {"values": [...]} with at most 40 rows.
+- When the idea is how something responds to a setting (temperature, learning rate, a threshold), add one slider: "params": [{"name": "T", "value": 1, "bind": {"input": "range", "min": 0.1, "max": 3, "step": 0.1, "name": "Temperature "}}] and use it in calculate.
+- caption: one sentence on what to look at. If the numbers are made up to show a shape, the caption says "Illustrative numbers."`,
+      },
+      { role: "user", content: about(subject) },
+    ],
+    0.3,
+    options,
+  );
+  try {
+    const { title, caption, spec } = JSON.parse(reply.replace(/^```\w*$/gm, "").trim()) as { title: string; caption: string; spec: Record<string, unknown> };
+    const text = JSON.stringify(spec);
+    const drawable = ["mark", "layer", "hconcat", "vconcat", "facet"].some((k) => k in spec);
+    if (!drawable || text.length > 20_000 || /"(?:url|href|image)"\s*:/.test(text)) return null;
+    return { kind: "chart", title: String(title).slice(0, 100), caption: String(caption ?? "").slice(0, 240), spec };
+  } catch {
+    return null;
+  }
+}

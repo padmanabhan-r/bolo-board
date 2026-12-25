@@ -2,3 +2,16 @@
 
 # Sarvam AI: https://indus.sarvam.ai/key-management
 SARVAM_API_KEY=
+
+# Signs the sign-in cookie. Any long random text will do.
+SESSION_SECRET=
+
+# Lets you in without Google. Choose any code, then type it on the page.
+INVITE_CODE=
+
+# The address you open while developing.
+SITE_ORIGIN=http://localhost:5173
+
+# Optional: Google sign-in. https://console.cloud.google.com/auth/clients
+GOOGLE_CLIENT_ID=
+GOOGLE_CLIENT_SECRET=

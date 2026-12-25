@@ -1,0 +1,116 @@
+// What the page and the server say to each other. During a lesson the server answers with one JSON object per line.
+import type { Drawing } from "./drawing";
+
+export type Mode = "study" | "interview";
+
+/** What is on the board. `mermaid` and `chart` hold source that the page turns into a picture. */
+export type Board =
+  | { kind: "sketch"; drawing: Drawing }
+  | { kind: "mermaid"; title: string; caption: string; code: string }
+  | { kind: "chart"; title: string; caption: string; spec: Record<string, unknown> };
+export const titleOf = (board: Board) => (board.kind === "sketch" ? board.drawing.title : board.title);
+
+export interface Topic {
+  /** The matching question in our set, or "" when the learner asked something else. */
+  id: string;
+  question: string;
+  area: string;
+  /** LaTeX, for topics that turn on a formula. */
+  formulas?: string[];
+}
+
+/** Marks out of 10, and which parts of the drawing the learner's answer covered. */
+export interface Marks {
+  total: number;
+  correct: number;
+  complete: number;
+  clear: number;
+  covered: string[];
+}
+
+export type LessonEvent =
+  | { type: "session"; id: string }
+  | { type: "heard"; text: string }
+  /** `drawing` says a new picture is on its way. */
+  | { type: "topic"; topic: Topic; drawing: boolean }
+  /** The learner's own files that this answer draws on. */
+  | { type: "sources"; names: string[] }
+  | { type: "say"; index: number; text: string }
+  | { type: "audio"; index: number; mp3: string | null }
+  | { type: "board"; board: Board | null }
+  | { type: "practice" }
+  | { type: "marks"; marks: Marks }
+  | { type: "stronger"; text: string }
+  | { type: "minutes"; secondsLeft: number }
+  | { type: "done" }
+  | { type: "error"; code: ErrorCode };
+
+export type ErrorCode =
+  | "not_signed_in"
+  | "minutes_used_up"
+  | "busy"
+  | "no_speech"
+  | "too_long"
+  | "bad_request"
+  | "wrong_code"
+  | "too_many_files"
+  | "unreadable"
+  | "not_found"
+  | "failed";
+
+export interface Me {
+  signedIn: boolean;
+  name: string;
+  email: string;
+  picture: string;
+  language: string;
+  goal: string;
+  agreed: boolean;
+  secondsLeft: number;
+  /** Which ways in are switched on. */
+  google: boolean;
+  invite: boolean;
+  /** False when the lesson credits have run out for everyone. */
+  open: boolean;
+}
+
+export interface SessionSummary {
+  id: string;
+  title: string;
+  mode: Mode;
+  language: string;
+  updatedAt: string;
+  score: number | null;
+}
+export interface Exchange {
+  kind: "ask" | "question" | "practice";
+  heard: string;
+  said: string;
+  stronger: string;
+  topic: Topic | null;
+  board: Board | null;
+  marks: Marks | null;
+  sources: string[];
+}
+export interface StoredFile {
+  id: string;
+  name: string;
+  kind: "resume" | "notes";
+  status: "reading" | "ready" | "failed";
+  pages: number;
+}
+export interface Progress {
+  answers: number;
+  average: number | null;
+  areas: { area: string; answers: number; average: number }[];
+  recent: { question: string; score: number; at: string }[];
+}
+
+export const FREE_SECONDS = 30 * 60;
+/** Sarvam transcribes at most 30 seconds at a time, so longer answers are sent in pieces. */
+export const MAX_CLIP_SECONDS = 28;
+export const MAX_PRACTICE_SECONDS = 90;
+export const SAMPLE_RATE = 16_000;
+export const MAX_FILES = 5;
+export const MAX_FILE_BYTES = 8_000_000;
+export const FILE_TYPES = [".pdf", ".docx", ".png", ".jpg", ".jpeg", ".txt", ".md"];
