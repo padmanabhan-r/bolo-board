@@ -1,6 +1,6 @@
 // The short language the tutor's hand draws in: one part per line, and arrows by name. Our own code works out the arrow
 // paths and refuses anything that would not be readable, so a drawing is checked before anyone sees it.
-import { ROLES, SHAPES, isShape, roomIn, widthOf, wrap, type Arrow, type Drawing, type Item, type Point, type Role, type Shape, type ShapeKind } from "./drawing";
+import { captionOf, ROLES, SHAPES, isShape, roomIn, widthOf, wrap, type Arrow, type Drawing, type Item, type Point, type Role, type Shape, type ShapeKind } from "./drawing";
 
 export const CANVAS = 900;
 const TOP = 78;
@@ -109,8 +109,8 @@ export function readSketch(text: string): { drawing: Drawing | null; problems: s
   if (crowded.length || shapes.length < 3 || lost.length * 2 > links.length || height > TALLEST * 1.4) return { drawing: null, problems, mess: Infinity };
 
   const blocks = items.filter((i) => i.kind !== "region").map(boxOf);
-  // Arrow labels keep clear of the shapes, and of the names the regions wear in their corners.
-  const names = items.filter((i) => i.kind === "region").map((r) => ({ x: r.x + 12, y: r.y + 8, w: widthOf(r.label, 12.5, true) + 8, h: 20 }));
+  // Arrow labels keep clear of the shapes, and of the captions the regions wear in their corners.
+  const names = items.filter((i) => i.kind === "region").filter((r) => r.label).map((r) => captionOf({ ...r, scale: 1.25 }));
   const { arrows, mess } = route(named, links.filter((l) => !lost.includes(l) && l.from !== l.to), blocks, names);
   // Regions go behind everything; arrows come before words so that no label is crossed out.
   const rank = (i: Item) => (i.kind === "region" ? 0 : i.kind === "arrow" ? 2 : i.kind === "text" ? 3 : 1);

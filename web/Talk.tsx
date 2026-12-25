@@ -18,7 +18,11 @@ export function Conversation({ room, language, greeting }: { room: Room; languag
       const from = now.getBoundingClientRect();
       const to = view.getBoundingClientRect();
       view.scrollBy({ top: from.top + from.height / 2 - (to.top + to.height * 0.45), behavior: "smooth" });
-    } else if (!speaking) view.scrollTo({ top: view.scrollHeight, behavior: "smooth" });
+    } else if (!speaking) {
+      // After an answer the marks come first, with the advice below them.
+      const marks = last?.marks ? [...view.querySelectorAll<HTMLElement>(".result")].at(-1) : null;
+      view.scrollTo({ top: marks ? marks.offsetTop - 8 : view.scrollHeight, behavior: "smooth" });
+    }
   }, [room.sentence, speaking, room.steps.length, last?.heard, last?.marks, last?.problem]);
   return (
     <div className="talk" role="log" aria-label="Conversation" ref={box}>

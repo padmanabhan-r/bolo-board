@@ -82,17 +82,47 @@ const about = ({ question, notes }: Subject) => `Question: ${question}${notes ? 
 /** Above this, a sketch has slips worth a second round. */
 const UNTIDY = 12;
 
-/** Sketches the subject twice at once and keeps the tidier one. If neither is good enough, one is sent back to be fixed. */
+/** Once one good sketch is in, the other has this long to be better. */
+const GRACE = 700;
+/** With nothing back after this long, a spare try joins in. */
+const STUCK = 5500;
+type Try = { reply: string } & ReturnType<typeof readSketch>;
+
+/** Sketches the subject twice at once. One slow or failed request does not hold up a good one. */
+async function tryTwice(opening: Message[], options: DrawOptions): Promise<Try[]> {
+  const tries: Try[] = [];
+  let failure: unknown;
+  let spare: ReturnType<typeof setTimeout> | null = null;
+  await new Promise<void>((resolve) => {
+    let open = 0;
+    const start = (temperature: number) => {
+      open++;
+      void ask(opening, temperature, options)
+        .then((reply) => {
+          const one = { reply, ...readSketch(reply) };
+          tries.push(one);
+          if (one.drawing && one.mess < UNTIDY) setTimeout(resolve, GRACE);
+        })
+        .catch((error: unknown) => (failure = error))
+        .finally(() => --open || resolve());
+    };
+    start(0.3);
+    start(0.7);
+    spare = setTimeout(() => !tries.length && start(0.5), STUCK);
+  });
+  clearTimeout(spare);
+  if (!tries.length) throw failure;
+  return tries.sort((a, b) => a.mess - b.mess);
+}
+
+/** Keeps the tidier of two sketches. If neither is good enough, one is sent back to be fixed. */
 export async function sketch(subject: Subject, options: DrawOptions): Promise<Drawing | null> {
   const shown = (subject.examples ?? []).map((e, i) => `Example ${i + 1}, on a nearby subject. Match its quality, not its layout:\n${e}\n\n`).join("");
   const opening: Message[] = [
     { role: "system", content: INSTRUCTIONS },
     { role: "user", content: `${shown}Now draw this.\n${about(subject)}` },
   ];
-  const results = await Promise.allSettled([ask(opening, 0.3, options), ask(opening, 0.7, options)]);
-  const replies = results.flatMap((r) => (r.status === "fulfilled" ? [r.value] : []));
-  if (!replies.length) throw (results[0] as PromiseRejectedResult).reason;
-  const tries = replies.map((reply) => ({ reply, ...readSketch(reply) })).sort((a, b) => a.mess - b.mess);
+  const tries = await tryTwice(opening, options);
   const best = tries[0]!;
   const named = (drawing: Drawing | null) => drawing && { ...drawing, title: drawing.title || subject.question.slice(0, 90) };
   if (best.drawing && (best.mess < UNTIDY || !best.problems.length)) return named(best.drawing);
@@ -108,10 +138,10 @@ export async function sketch(subject: Subject, options: DrawOptions): Promise<Dr
 /** Pictures with a layout of their own, written as Mermaid. */
 export type MermaidKind = "sequence" | "states" | "overview" | "named";
 const MERMAID: Record<MermaidKind, string> = {
-  sequence: "a sequenceDiagram. Three to five participants with short names, five to nine messages, and at most two alt, loop or Note blocks, where the behaviour really branches or repeats.",
-  states: "a stateDiagram-v2. Five to ten states with readable names (state \"Waiting for tool\" as Waiting), a label on every transition, and the failure path.",
+  sequence: "a sequenceDiagram. Three or four participants with short names, five to eight messages, and at most two alt, loop or Note blocks, where the behaviour really branches or repeats.",
+  states: "a stateDiagram-v2. Five to eight states with readable names (state \"Waiting for tool\" as Waiting), a label on every transition, and the failure path.",
   overview: "a mindmap. One root, three to six branches, two to four leaves on each. Leaves are specific: names, numbers or trade-offs, not categories.",
-  named: "the kind of diagram the learner asked for by name: classDiagram, erDiagram, timeline, gantt, quadrantChart, sequenceDiagram, stateDiagram-v2 or mindmap. Never a flowchart.",
+  named: "the kind of diagram the learner asked for by name: classDiagram, erDiagram, timeline, gantt, quadrantChart, sequenceDiagram, stateDiagram-v2 or mindmap. Never a flowchart. Keep it to what fits one screen: at most five tables or classes with at most four lines each.",
 };
 const STARTS = /^(sequenceDiagram|stateDiagram-v2|mindmap|classDiagram|erDiagram|timeline|gantt|quadrantChart)\b/;
 

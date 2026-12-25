@@ -1,5 +1,6 @@
 // What the page and the server say to each other. During a lesson the server answers with one JSON object per line.
 import type { Drawing } from "./drawing";
+import type { Cue } from "./follow";
 
 export type Mode = "study" | "interview";
 
@@ -35,7 +36,8 @@ export type LessonEvent =
   | { type: "topic"; topic: Topic; drawing: boolean }
   /** The learner's own files that this answer draws on. */
   | { type: "sources"; names: string[] }
-  | { type: "say"; index: number; text: string }
+  /** A recorded lesson says itself which parts each sentence is about. */
+  | { type: "say"; index: number; text: string; cues?: Cue[] }
   | { type: "audio"; index: number; mp3: string | null }
   | { type: "board"; board: Board | null }
   | { type: "practice" }
@@ -44,6 +46,16 @@ export type LessonEvent =
   | { type: "minutes"; secondsLeft: number }
   | { type: "done" }
   | { type: "error"; code: ErrorCode };
+
+/** One turn of a recorded lesson: the learner's voice, then what the tutor did. */
+export interface Scene {
+  kind: "ask" | "practice";
+  heard: string;
+  voice: string;
+  /** The recording of each sentence the tutor says. */
+  clips: string[];
+  events: LessonEvent[];
+}
 
 export type ErrorCode =
   | "not_signed_in"

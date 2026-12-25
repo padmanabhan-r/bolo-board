@@ -114,6 +114,7 @@ button:disabled { cursor: default; }
 .tools { display: flex; align-items: center; gap: 0.6rem; flex: none; }
 .count { font-variant-numeric: tabular-nums; font-weight: 600; white-space: nowrap; }
 .canvas { flex: 1; min-height: 0; display: grid; overflow: auto; margin: 0.75rem 0; overscroll-behavior: contain; }
+.canvas.more { mask-image: linear-gradient(#000 calc(100% - 3.5rem), rgb(0 0 0 / 0.15)); }
 .canvas > * { width: 100%; height: 100%; min-height: 0; min-width: 0; }
 .board > footer { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem 1.5rem; }
 .caption { background: var(--marigold); border: 2px solid var(--ink); border-radius: 4px; padding: 0.45rem 0.9rem; font-weight: 550; line-height: 1.4; }
@@ -129,14 +130,22 @@ button:disabled { cursor: default; }
 .drawing { font-family: var(--text); overflow: visible; }
 .drawing .mono { font-family: ui-monospace, "SF Mono", Menlo, monospace; }
 .drawing .tag { paint-order: stroke; stroke: var(--board); stroke-width: 5px; stroke-linejoin: round; }
-.part .body { transition: stroke 0.25s, stroke-width 0.25s; }
+.drawing .body { stroke: var(--ink); stroke-width: 2.4; stroke-linejoin: round; }
+.drawing .cap { fill: var(--marigold); stroke-width: 2; }
+.drawing .path { stroke: var(--ink); }
+.pencil path { fill: none; stroke: #a9cbea; stroke-width: 1.8; }
+.part .body, .raw .frame { transition: stroke 0.25s, stroke-width 0.25s; }
 .part[role="button"] { cursor: pointer; }
 .part[role="button"]:focus { outline: none; }
-.part[role="button"]:focus-visible .body { stroke: var(--ink); stroke-width: 4.5; }
-.part.live .body, .part.live ellipse { stroke: var(--red); stroke-width: 4.5; }
-.part.missed { opacity: 0.4; }
-.part.missed .body { stroke-dasharray: 5 5; }
-.part.covered .body { stroke-width: 3.2; }
+.part[role="button"]:focus-visible .body { stroke-width: 4.5; }
+.part.live .body, .stroke.live .path, .raw.live .frame { stroke: var(--red); stroke-width: 4.5; }
+.stroke.live .path { stroke-width: 3.6; }
+/* What an answer left out turns back into a sketch, still easy to read. */
+.part.missed .body { fill: var(--board); stroke: var(--ink-soft); stroke-width: 2; stroke-dasharray: 7 6; }
+.part.missed text { fill: var(--ink-soft); }
+.raw.missed { opacity: 0.35; }
+.tick circle { fill: var(--leaf); stroke: var(--ink); stroke-width: 2; }
+.tick path { fill: none; stroke: var(--ink); stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
 @media (hover: hover) { .part[role="button"]:hover .body { stroke-width: 3.6; } }
 @media (prefers-reduced-motion: no-preference) {
   .inking .stroke { animation: ink 0.5s var(--ease) calc(var(--n) * 95ms) backwards; }
@@ -152,7 +161,11 @@ button:disabled { cursor: default; }
 .sketching svg { width: 100%; height: 100%; max-height: 26rem; fill: none; stroke: #c3c8dc; stroke-width: 2.5; }
 .sketching p { background: #fff; padding: 0.4rem 1rem; font-weight: 600; color: var(--ink-soft); }
 .mermaid { display: grid; place-items: center; }
-.mermaid svg { width: 100% !important; height: 100%; max-width: 62rem !important; }
+.mermaid svg { width: 100% !important; height: 100%; max-width: 62rem !important; min-width: min(100%, var(--wide)); min-height: var(--high); }
+.mermaid :is(rect.actor, rect.note, .statediagram-state rect, .outer-path, .node-bkg, .labelBox) { stroke: var(--ink) !important; stroke-width: 2.4px !important; }
+.mermaid :is(rect.actor, .statediagram-state rect) { rx: 10px; ry: 10px; }
+.mermaid :is(.transition, .messageLine0, .messageLine1, .relationshipLine) { stroke: var(--ink) !important; stroke-width: 2.2px !important; }
+.mermaid [class*="node-line-"] { display: none; }
 .chart { display: grid; min-height: 15rem; }
 .chart.loading { visibility: hidden; }
 .chart.vega-embed { width: 100%; }
@@ -236,6 +249,7 @@ dialog.large .caption { align-self: flex-start; }
 .welcome { display: grid; }
 .welcome .studio { height: calc(100dvh - 68px - 1.5rem); }
 .welcome a.go { width: 100%; }
+.free { text-align: center; font-weight: 600; }
 .pitch { flex: 1; display: grid; align-content: center; gap: 1rem; min-height: 0; }
 .pitch h1 { font-size: clamp(2rem, 2.9vw, 2.75rem); font-weight: 800; line-height: 1.08; letter-spacing: -0.02em; }
 .pitch p { font-size: 1.1875rem; max-width: 44ch; }
@@ -323,6 +337,8 @@ legend small { color: var(--ink-soft); margin-left: 0.35rem; }
   .board > header h1, .board > header h2 { font-size: 1.2rem; }
   .board > header .round { width: 40px; height: 40px; }
   .canvas { margin: 0.4rem 0; }
+  /* The drawing gets the room while it is being made. */
+  .board.following > footer { display: none; }
   .canvas > .drawing, .canvas > .mermaid { min-width: 46rem; height: auto; min-height: 100%; }
   .caption { font-size: 0.9375rem; padding: 0.3rem 0.65rem; }
   .board > footer .formula { display: none; }
@@ -335,9 +351,11 @@ legend small { color: var(--ink-soft); margin-left: 0.35rem; }
   dialog.large { width: 100vw; height: 100dvh; max-width: 100vw; border: 0; border-radius: 0; padding: 0.75rem; }
   dialog.large .canvas > .drawing { min-width: 58rem; }
   .welcome .studio { height: auto; grid-template-rows: none; }
-  .welcome .studio aside { order: -1; }
-  .welcome .studio.started aside { order: 0; height: 58dvh; }
-  .welcome .board { height: 46dvh; }
+  .welcome .studio.started aside { height: 58dvh; }
+  .welcome .studio.started .board { height: 46dvh; }
+  .welcome .studio:not(.started) .drawing { min-width: 0; min-height: 0; }
+  .welcome .studio:not(.started) .board footer { display: none; }
+  .welcome .dock .go { padding-inline: 1rem; font-size: 1.0625rem; }
   .pitch h1 { font-size: 2rem; }
   .strip { grid-template-columns: 1fr; padding: 0.75rem 0.75rem 1.25rem; gap: 0.75rem; }
   .foot { padding: 0 1rem 1.5rem; }

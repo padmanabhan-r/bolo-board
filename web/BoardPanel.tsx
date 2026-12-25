@@ -2,42 +2,42 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { Shape } from "../shared/drawing";
 import { shapesOf } from "../shared/drawing";
-import { titleOf } from "../shared/lesson";
+import { titleOf, type Marks } from "../shared/lesson";
 import { Drawing } from "./Drawing";
 import { Icon } from "./Icons";
 import { Formula, Picture, Sketching } from "./Picture";
-import type { Page } from "./room";
+import type { Page, Room } from "./room";
 
 interface Props {
-  pages: Page[];
-  shown: number;
-  live: string | null;
+  room: Room;
   onShow: (page: number) => void;
   onPick?: (shape: Shape) => void;
   onBroken: (page: Page) => void;
 }
 
-export function BoardPanel({ pages, shown, live, onShow, onPick, onBroken }: Props) {
+export function BoardPanel({ room, onShow, onPick, onBroken }: Props) {
+  const { pages, shown, live } = room;
   const page = pages[shown]!;
   const { board, marks, topic, state } = page;
   const [large, setLarge] = useState(false);
   const shell = useRef<HTMLDialogElement>(null);
   const isLast = shown === pages.length - 1;
-  const parts = board?.kind === "sketch" ? shapesOf(board.drawing).length : 0;
+  const step = room.steps.at(-1);
+  const following = page.following && isLast && step ? { said: step.said, cues: step.cues, sentence: room.sentence ?? -1 } : null;
 
   useEffect(() => {
     if (large) shell.current?.showModal();
   }, [large]);
 
   const picture = !board ? null : board.kind === "sketch" ? (
-    <Drawing key={page.key} drawing={board.drawing} live={isLast ? live : null} covered={marks?.covered ?? null} inking={page.inking && !marks} onPick={onPick} />
+    <Drawing key={page.key} drawing={board.drawing} live={isLast ? live : null} covered={marks?.covered ?? null} inking={page.inking && !marks} following={following} onPick={onPick} />
   ) : (
     <Picture key={page.key} board={board} onBroken={() => onBroken(page)} />
   );
   const caption = board && (board.kind === "sketch" ? board.drawing.caption : board.caption);
 
   return (
-    <section className="panel board" aria-label="Board">
+    <section className={`panel board${following ? " following" : ""}`} aria-label="Board">
       <header>
         <h1>{state === "hidden" ? "Your interviewer asks" : board ? titleOf(board) : topic.question}</h1>
         <div className="tools">
@@ -74,14 +74,12 @@ export function BoardPanel({ pages, shown, live, onShow, onPick, onBroken }: Pro
           <p>There is no drawing for this one. The explanation is beside it. Ask for a picture, and the tutor will try again.</p>
         </div>
       )}
-      {state === "ready" && !large && <Canvas live={isLast ? live : null}>{picture}</Canvas>}
+      {state === "ready" && !large && <Canvas live={isLast ? live : null} marks={marks}>{picture}</Canvas>}
 
       {state === "ready" && (
         <footer>
-          {marks && parts > 0 ? (
-            <p className="caption covered">
-              Your answer covered {marks.covered.length} of {parts} parts. The faded ones are what to add.
-            </p>
+          {marks && board?.kind === "sketch" ? (
+            <Covered shapes={shapesOf(board.drawing)} covered={marks.covered} />
           ) : (
             caption && <p className="caption">{caption}</p>
           )}
@@ -97,7 +95,7 @@ export function BoardPanel({ pages, shown, live, onShow, onPick, onBroken }: Pro
               <Icon name="close" />
             </button>
           </header>
-          <Canvas live={live}>{picture}</Canvas>
+          <Canvas live={live} marks={marks}>{picture}</Canvas>
           {caption && <p className="caption">{caption}</p>}
         </dialog>
       )}
@@ -105,19 +103,55 @@ export function BoardPanel({ pages, shown, live, onShow, onPick, onBroken }: Pro
   );
 }
 
-/** On a small screen the drawing keeps a readable size, and slides so that the part being explained stays in view. */
-function Canvas({ live, children }: { live: string | null; children: ReactNode }) {
+/** What an English answer talked about, and what to add next time, by name. */
+function Covered({ shapes, covered }: { shapes: Shape[]; covered: string[] }) {
+  const missed = shapes.filter((s) => !covered.includes(s.id)).map((s) => s.label.replaceAll("\n", " ").replace(/\?$/, ""));
+  const some = missed.slice(0, 3);
+  const more = missed.length - some.length;
+  return (
+    <p className="caption covered">
+      {missed.length === 0 ? (
+        "You talked about every part of the drawing."
+      ) : (
+        <>
+          You covered {shapes.length - missed.length} of {shapes.length} parts. <strong>{shapes.length === missed.length ? "Start with" : "Add"}:</strong> {some.join(", ")}
+          {more > 0 && ` and ${more} more`}.
+        </>
+      )}
+    </p>
+  );
+}
+
+/** On a small screen the drawing keeps a readable size, and slides so that the part being explained, or the first one missed, stays in view. */
+function Canvas({ live, marks, children }: { live: string | null; marks: Marks | null; children: ReactNode }) {
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const view = box.current;
-    const part = view?.querySelector(".part.live");
+    const part = view?.querySelector(live ? ".part.live" : ".part.missed");
     if (!view || !part || view.scrollWidth <= view.clientWidth + 4) return;
     const to = part.getBoundingClientRect();
     const from = view.getBoundingClientRect();
     view.scrollBy({ left: to.left + to.width / 2 - (from.left + from.width / 2), top: to.top + to.height / 2 - (from.top + from.height / 2), behavior: "smooth" });
-  }, [live]);
+  }, [live, marks]);
+  // Fades the lower edge while there is more to scroll to.
+  const [more, setMore] = useState(false);
+  useEffect(() => {
+    const view = box.current!;
+    const look = () => setMore(view.scrollTop + view.clientHeight < view.scrollHeight - 12);
+    const size = new ResizeObserver(look);
+    const inside = new MutationObserver(look);
+    size.observe(view);
+    inside.observe(view, { childList: true, subtree: true });
+    view.addEventListener("scroll", look, { passive: true });
+    look();
+    return () => {
+      size.disconnect();
+      inside.disconnect();
+      view.removeEventListener("scroll", look);
+    };
+  }, []);
   return (
-    <div className="canvas" ref={box} tabIndex={-1}>
+    <div className={`canvas${more ? " more" : ""}`} ref={box} tabIndex={-1}>
       {children}
     </div>
   );

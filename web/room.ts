@@ -1,8 +1,8 @@
 // The lesson as the page sees it: what is on the board, what was said, and whose turn it is. Kept outside React so that
 // sound, microphone and network can all move it along.
-import { cuesFor } from "../shared/follow";
+import { cuesFor, type Cue } from "../shared/follow";
 import { shapesOf } from "../shared/drawing";
-import { MAX_CLIP_SECONDS, MAX_PRACTICE_SECONDS, type Board, type ErrorCode, type Exchange, type LessonEvent, type Marks, type Mode, type Topic } from "../shared/lesson";
+import { MAX_CLIP_SECONDS, MAX_PRACTICE_SECONDS, type Board, type ErrorCode, type Exchange, type LessonEvent, type Marks, type Mode, type Scene, type Topic } from "../shared/lesson";
 import { ApiError, api, streamLesson } from "./api";
 import { Player, fromBase64 } from "./player";
 import { MicError, listen, prepare, type Listening, type MicProblem } from "./recorder";
@@ -13,6 +13,8 @@ export interface Step {
   kind: Exchange["kind"];
   heard: string;
   said: string[];
+  /** Which parts each sentence is about, when the lesson says so itself. */
+  cues: (Cue[] | undefined)[];
   stronger: string;
   marks: Marks | null;
   sources: string[];
@@ -26,6 +28,8 @@ export interface Page {
   state: "waiting" | "ready" | "none" | "hidden";
   marks: Marks | null;
   inking: boolean;
+  /** Being drawn along with the voice. */
+  following: boolean;
 }
 export interface Room {
   phase: "idle" | "listening" | "thinking" | "speaking";
@@ -87,14 +91,14 @@ export class Lesson {
     const steps: Step[] = [];
     const pages: Page[] = [];
     for (const e of exchanges) {
-      if (e.topic && e.kind !== "practice") pages.push({ key: ++keys, topic: e.topic, board: e.board, state: e.board ? "ready" : e.kind === "question" ? "hidden" : "none", marks: null, inking: false });
+      if (e.topic && e.kind !== "practice") pages.push({ key: ++keys, topic: e.topic, board: e.board, state: e.board ? "ready" : e.kind === "question" ? "hidden" : "none", marks: null, inking: false, following: false });
       const page = pages.at(-1);
       if (page && e.kind === "practice") {
         page.marks = e.marks;
         if (e.board) page.board = e.board;
         page.state = page.board ? "ready" : "none";
       }
-      steps.push({ key: ++keys, kind: e.kind, heard: e.heard, said: e.said ? [e.said] : [], stronger: e.stronger, marks: e.marks, sources: e.sources, problem: null });
+      steps.push({ key: ++keys, kind: e.kind, heard: e.heard, said: e.said ? [e.said] : [], cues: [], stronger: e.stronger, marks: e.marks, sources: e.sources, problem: null });
     }
     this.#set({ ...fresh(mode), sessionId: id, steps, pages, shown: Math.max(0, pages.length - 1) });
   }
@@ -160,9 +164,13 @@ export class Lesson {
     this.#request = null;
     this.#player.stop();
     this.#dropCues();
-    const pages = this.room.pages.map((p) => (p.state === "waiting" ? { ...p, state: "none" as const } : p));
-    this.#set({ phase: "idle", hearing: null, live: null, sentence: null, pages });
+    this.#set({ pages: this.room.pages.map((p) => (p.state === "waiting" ? { ...p, state: "none" as const } : p)) });
+    this.#rest();
   };
+  /** Nothing is happening any more, so whatever is on the board is shown whole. */
+  #rest() {
+    this.#set({ phase: "idle", hearing: null, live: null, sentence: null, pages: this.room.pages.map((p) => (p.following ? { ...p, following: false } : p)) });
+  }
 
   /** The page could not show a picture, so ask for a plain sketch instead. */
   async redraw(key: number) {
@@ -177,21 +185,38 @@ export class Lesson {
   }
 
   /** Plays a recorded lesson with the same board and voice as a live one. */
-  async play(events: LessonEvent[], clip: (index: number) => Promise<ArrayBuffer | null>) {
+  async play(scenes: Scene[], clip: (name: string) => Promise<ArrayBuffer | null>) {
     this.begin("study");
     this.#player.unlock();
     const turn = this.#turn;
-    this.#step("ask", "");
-    this.#set({ phase: "thinking" });
+    const gone = () => turn !== this.#turn;
     const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
-    for (const event of events) {
-      if (turn !== this.#turn) return;
-      if (event.type === "audio") this.#player.add({ index: event.index, audio: clip(event.index) });
-      else this.#handle(event);
-      if (event.type === "heard") await pause(900);
+    // Everything is fetched at once, so there is no wait between sentences.
+    const voices = scenes.map((s) => ({ learner: clip(s.voice), tutor: s.clips.map(clip) }));
+    for (const [i, { kind, heard, events }] of scenes.entries()) {
+      const { learner, tutor } = voices[i]!;
+      this.#step(kind, "");
+      this.#set({ phase: "listening", hearing: kind });
+      this.#player.add({ index: -1, audio: learner });
+      await learner.catch(() => null);
+      await pause(600);
+      if (gone()) return;
+      this.#last({ heard });
+      await this.#player.finished();
+      if (gone()) return;
+      this.#set({ phase: "thinking", hearing: null });
+      await pause(700);
+      if (gone()) return;
+      for (const event of events) {
+        if (event.type === "audio") this.#player.add({ index: event.index, audio: tutor[event.index]! });
+        else this.#handle(event);
+        if (event.type === "marks") await pause(1200);
+        if (gone()) return;
+      }
+      await this.#player.finished();
+      if (gone()) return;
     }
-    await this.#player.finished();
-    if (turn === this.#turn) this.#set({ phase: "idle", live: null, sentence: null });
+    this.#rest();
   }
 
   async #run(kind: Exchange["kind"], form: FormData, text = "") {
@@ -208,7 +233,7 @@ export class Lesson {
       if (turn !== this.#turn) return;
       this.#request = null;
       await this.#player.finished();
-      if (turn === this.#turn) this.#set({ phase: "idle", live: null, sentence: null });
+      if (turn === this.#turn) this.#rest();
     } catch (error) {
       if (turn !== this.#turn) return;
       this.#last({ problem: error instanceof ApiError ? error.code : "failed" });
@@ -229,7 +254,7 @@ export class Lesson {
       case "heard":
         return this.#last({ heard: event.text });
       case "topic": {
-        const page: Page = { key: ++keys, topic: event.topic, board: null, state: event.drawing ? "waiting" : "hidden", marks: null, inking: true };
+        const page: Page = { key: ++keys, topic: event.topic, board: null, state: event.drawing ? "waiting" : "hidden", marks: null, inking: true, following: true };
         return this.#set({ pages: [...pages, page], shown: pages.length });
       }
       case "board": {
@@ -241,7 +266,7 @@ export class Lesson {
       case "sources":
         return this.#last({ sources: event.names });
       case "say":
-        return this.#last({ said: [...last.said, event.text] });
+        return this.#last({ said: [...last.said, event.text], cues: [...last.cues, event.cues] });
       case "audio":
         return this.#player.add({ index: event.index, audio: Promise.resolve(event.mp3 ? fromBase64(event.mp3) : null) });
       case "practice":
@@ -264,12 +289,15 @@ export class Lesson {
 
   /** A sentence starts: light it up, and follow the parts it names as they are said. */
   #speaking(index: number, seconds: number) {
+    // The learner's own recording in a sample.
+    if (index < 0) return;
     this.#dropCues();
-    this.#set({ phase: "speaking", sentence: index });
+    this.#set({ phase: "speaking", sentence: index, live: null });
     const { pages, steps } = this.room;
     const board = pages.at(-1)?.board;
     if (board?.kind !== "sketch") return;
-    const cues = cuesFor(steps.at(-1)?.said[index] ?? "", shapesOf(board.drawing));
+    const step = steps.at(-1);
+    const cues = step?.cues[index] ?? cuesFor(step?.said[index] ?? "", shapesOf(board.drawing));
     for (const { id, at } of cues) {
       const timer = window.setTimeout(() => {
         this.#cues.delete(timer);
@@ -291,7 +319,8 @@ export class Lesson {
   #step(kind: Exchange["kind"], heard: string) {
     // A failed try makes way for the next one.
     const kept = this.room.steps.filter((s) => !s.problem || s.said.length || s.heard);
-    this.#set({ steps: [...kept, { key: ++keys, kind, heard, said: [], stronger: "", marks: null, sources: [], problem: null }] });
+    const pages = this.room.pages.map((p) => (p.following ? { ...p, following: false } : p));
+    this.#set({ pages, steps: [...kept, { key: ++keys, kind, heard, said: [], cues: [], stronger: "", marks: null, sources: [], problem: null }] });
   }
   #last(change: Partial<Step>) {
     const { steps } = this.room;

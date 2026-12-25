@@ -1,7 +1,10 @@
-// Draws a drawing. Colours come from the page's own custom properties, so every diagram belongs to the page around it.
-import type { CSSProperties, KeyboardEvent, ReactNode } from "react";
-import { isShape, roomIn, wrap, type Arrow, type Drawing as DrawingData, type Item, type Panel, type Region, type Shape, type Words } from "../shared/drawing";
-import { rowsOf } from "../shared/sketch";
+// Draws a drawing the way a comic is made: a light pencil sketch first, then each part inked as the tutor reaches it.
+// Colours come from the page's own custom properties, so every diagram belongs to the page around it.
+import { useMemo, useRef, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
+import { captionOf, isShape, shapesOf, slantOf, type Arrow, type Drawing as DrawingData, type Item, type Panel, type Region, type Shape, type Words } from "../shared/drawing";
+import { TOP, enlarge, panelRows, wordsOf } from "../shared/enlarge";
+import { endsOf, planFor, type Cue } from "../shared/follow";
+import { boxed, outline, trail } from "./pen";
 
 const line = (role: string) => `var(--${role}-line)`;
 const fill = (role: string) => `var(--${role}-fill)`;
@@ -25,55 +28,95 @@ const recolour = (svg: string) =>
 const roleOf = (hex: string) => NAMED[hex.toUpperCase()]?.match(/--(\w+)-/)?.[1] ?? "slate";
 const colour = (name = "slate") => (name.startsWith("#") ? (NAMED[name.toUpperCase()] ?? name) : ink(name));
 
+/** Where the tutor is: what has been said so far, and the sentence being spoken now. Before the voice starts it is -1. */
+export interface Following {
+  said: string[];
+  cues: (Cue[] | undefined)[];
+  sentence: number;
+}
 export interface DrawingProps {
   drawing: DrawingData;
   /** The part being talked about, and the parts an English answer covered. */
   live?: string | null;
   covered?: string[] | null;
-  /** Draw it stroke by stroke instead of all at once. */
+  /** Ink it stroke by stroke instead of all at once. */
   inking?: boolean;
+  /** Ink each part only when the tutor gets to it. */
+  following?: Following | null;
   onPick?: (shape: Shape) => void;
 }
+type State = "covered" | "missed" | null;
 
-export function Drawing({ drawing, live, covered, inking, onPick }: DrawingProps) {
+export function Drawing({ drawing: original, live, covered, inking, following, onPick }: DrawingProps) {
+  const drawing = useMemo(() => (original.full ? original : enlarge(original)), [original]);
+  const shapes = useMemo(() => shapesOf(drawing), [drawing]);
+  const ends = useMemo(() => drawing.items.map((item) => (item.kind === "arrow" ? endsOf(item, shapes) : null)), [drawing, shapes]);
+  const plan = useMemo(() => (following ? planFor(drawing, following.said, following.cues) : null), [drawing, following?.said, following?.cues]);
+  // Once a part is inked it stays inked. The number is its turn within its sentence.
+  const inked = useRef(new Map<number, number>());
+  let turn = 0;
+  drawing.items.forEach((_, i) => {
+    if (!inked.current.has(i) && (!plan || plan[i]! <= following!.sentence)) inked.current.set(i, turn++);
+  });
+  const stateOf = (id: string | undefined): State => (!covered || !id ? null : covered.includes(id) ? "covered" : "missed");
+
   return (
-    <svg className={`drawing${inking ? " inking" : ""}`} viewBox={`0 66 ${drawing.width} ${drawing.height - 66}`} role="group" aria-label={drawing.title}>
+    <svg className={`drawing${inking ? " inking" : ""}`} viewBox={`0 ${TOP} ${drawing.width} ${drawing.height - TOP}`} role="group" aria-label={drawing.title}>
       <defs>
         {["model", "data", "compute", "amber", "output", "human", "fail", "slate", "pink"].map((role) => (
-          <marker key={role} id={`head-${role}`} viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
-            <path d="M0,0 L10,5 L0,10 z" fill={line(role)} />
-          </marker>
+          <Head key={role} name={role} colour={line(role)} />
         ))}
+        <Head name="now" colour="var(--red)" />
+        <Head name="pen" colour="var(--ink)" />
       </defs>
-      {drawing.items.map((item, i) => (
-        <g key={i} className={`stroke ${item.kind}`} style={{ "--n": i } as CSSProperties}>
-          {isShape(item) ? <Part shape={item} live={item.id === live} state={covered ? (covered.includes(item.id) ? "covered" : "missed") : null} onPick={onPick} /> : draw(item)}
-        </g>
-      ))}
+      {drawing.items.map((item, i) => {
+        if (!inked.current.has(i)) return <g key={`pencil ${i}`} className="pencil">{pencil(item)}</g>;
+        const about = "with" in item ? item.with : undefined;
+        const now = Boolean(live) && (about ? about === live : ends[i]?.to === live);
+        return (
+          <g key={i} className={["stroke", item.kind, now && "live", item.kind === "raw" && item.svg.includes("frame") && stateOf(about)].filter(Boolean).join(" ")} style={{ "--n": inked.current.get(i) } as CSSProperties}>
+            {isShape(item) ? <Part shape={item} live={item.id === live} state={stateOf(item.id)} onPick={onPick} /> : draw(item, now, i)}
+          </g>
+        );
+      })}
     </svg>
   );
 }
 
-function draw(item: Exclude<Item, Shape>): ReactNode {
+const Head = ({ name, colour }: { name: string; colour: string }) => (
+  <marker id={`head-${name}`} viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="15" markerHeight="15" markerUnits="userSpaceOnUse" orient="auto-start-reverse">
+    <path d="M0.5,0.5 L10,5 L0.5,9.5 L2.4,5 z" fill={colour} />
+  </marker>
+);
+
+/** What shows before a part is inked. */
+function pencil(item: Item): ReactNode {
+  if (isShape(item)) return <path d={bodyOf(item)} />;
+  if (item.kind === "region" || item.kind === "panel" || item.kind === "strip") return <path d={outline(boxed(item.x, item.y, item.w, item.h), 12, `${item.x}${item.y}`)} />;
+  return item.kind === "arrow" ? <path d={wayOf(item, 0)} /> : null;
+}
+
+function draw(item: Exclude<Item, Shape>, live: boolean, i: number): ReactNode {
   switch (item.kind) {
     case "region":
       return <Area {...item} />;
     case "arrow":
-      return <Line {...item} />;
+      return <Line arrow={item} live={live} index={i} />;
     case "text":
       return <Label {...item} />;
     case "cells":
       return item.rows.flatMap((row, r) =>
         row.map((v, c) => (
-          <rect key={`${r}-${c}`} x={item.x + c * item.cell} y={item.y + r * item.cell} width={item.cell - 2} height={item.cell - 2} rx="3" fill={v > 0 ? line(item.role) : fill("slate")} fillOpacity={v > 0 ? 0.15 + 0.7 * Math.min(1, v) : 1} stroke={v > 0 ? line(item.role) : "var(--hair)"} />
+          <rect key={`${r}-${c}`} x={item.x + c * item.cell} y={item.y + r * item.cell} width={item.cell - 2} height={item.cell - 2} rx="3" fill={v > 0 ? line(item.role) : fill("slate")} fillOpacity={v > 0 ? 0.15 + 0.7 * Math.min(1, v) : 1} stroke={v > 0 ? "var(--ink)" : "var(--hair)"} />
         )),
       );
     case "strip": {
       const w = item.w / item.cells.length;
-      return item.cells.map((cell, i) => (
-        <g key={i}>
-          <rect x={item.x + i * w} y={item.y} width={w - 4} height={item.h} rx="6" fill={fill(item.role)} stroke={line(item.role)} strokeWidth="1.4" />
-          <text x={item.x + i * w + w / 2 - 2} y={item.y + item.h / 2 + 4} textAnchor="middle" fontSize="11.5" fontWeight="600" fill={ink(item.role)}>
+      const size = 11.5 * (item.scale ?? 1);
+      return item.cells.map((cell, n) => (
+        <g key={n}>
+          <path className="body" d={outline(boxed(item.x + n * w, item.y, w - 4, item.h), 6, `${cell}${n}`)} fill={fill(item.role)} />
+          <text x={item.x + n * w + w / 2 - 2} y={item.y + item.h / 2 + size * 0.35} textAnchor="middle" fontSize={size} fontWeight="600" fill={ink(item.role)}>
             {cell}
           </text>
         </g>
@@ -86,14 +129,21 @@ function draw(item: Exclude<Item, Shape>): ReactNode {
   }
 }
 
-function Part({ shape, live, state, onPick }: { shape: Shape; live: boolean; state: "covered" | "missed" | null; onPick?: (shape: Shape) => void }) {
-  const { kind, x, y, w, h, role, label, lines = [], size = 13, detail = 11.5, mono } = shape;
-  const look = { fill: fill(role), stroke: line(role), strokeWidth: 1.8 };
+/** The outline of a part. A cylinder's lid is drawn on top. */
+function bodyOf({ kind, id, x, y, w, h }: Shape): string {
+  if (kind === "cylinder") return `M${x},${y + 9} V${y + h - 9} A${w / 2},9 0 0 0 ${x + w},${y + h - 9} V${y + 9}`;
+  if (kind === "hexagon") {
+    const s = slantOf(h);
+    return outline([[x + s, y], [x + w - s, y], [x + w, y + h / 2], [x + w - s, y + h], [x + s, y + h], [x, y + h / 2]], 5, id);
+  }
+  if (kind === "diamond") return outline([[x + w / 2, y], [x + w, y + h / 2], [x + w / 2, y + h], [x, y + h / 2]], 6, id);
+  return outline(boxed(x, y, w, h), kind === "pill" ? h / 2 : 11, id);
+}
+
+function Part({ shape, live, state, onPick }: { shape: Shape; live: boolean; state: State; onPick?: (shape: Shape) => void }) {
+  const { kind, x, y, w, h, role, label, mono } = shape;
   const cx = x + w / 2;
-  const room = roomIn(shape);
-  const title = wrap(label, size, room, true).map((text) => ({ text, size, bold: true }));
-  const details = lines.flatMap((l) => wrap(l, detail, room).map((text) => ({ text, size: detail, bold: false })));
-  const all = [...title, ...details];
+  const all = wordsOf(shape);
   const height = all.reduce((sum, t) => sum + t.size * 1.28, 0);
   let at = y + h / 2 - height / 2 + (kind === "cylinder" ? 5 : 0);
   const button = onPick && {
@@ -105,16 +155,8 @@ function Part({ shape, live, state, onPick }: { shape: Shape; live: boolean; sta
   };
   return (
     <g className={["part", live && "live", state].filter(Boolean).join(" ")} {...button}>
-      {kind === "box" && <rect className="body" x={x} y={y} width={w} height={h} rx="12" {...look} />}
-      {kind === "pill" && <rect className="body" x={x} y={y} width={w} height={h} rx={h / 2} {...look} />}
-      {kind === "hexagon" && <polygon className="body" points={[[x + h / 2, y], [x + w - h / 2, y], [x + w, y + h / 2], [x + w - h / 2, y + h], [x + h / 2, y + h], [x, y + h / 2]].join(" ")} {...look} />}
-      {kind === "diamond" && <polygon className="body" points={[[cx, y], [x + w, y + h / 2], [cx, y + h], [x, y + h / 2]].join(" ")} {...look} />}
-      {kind === "cylinder" && (
-        <>
-          <path className="body" d={`M${x},${y + 9} V${y + h - 9} A${w / 2},9 0 0 0 ${x + w},${y + h - 9} V${y + 9}`} {...look} />
-          <ellipse cx={cx} cy={y + 9} rx={w / 2} ry="9" {...look} />
-        </>
-      )}
+      <path className="body" d={bodyOf(shape)} fill={fill(role)} />
+      {kind === "cylinder" && <ellipse className="body" cx={cx} cy={y + 9} rx={w / 2} ry="9" fill={fill(role)} />}
       <text textAnchor="middle" fill={ink(role)} className={mono ? "mono" : undefined}>
         {all.map((t, i) => {
           at += t.size * 1.28;
@@ -125,41 +167,51 @@ function Part({ shape, live, state, onPick }: { shape: Shape; live: boolean; sta
           );
         })}
       </text>
+      {state === "covered" && (
+        <g className="tick" transform={`translate(${x + w - (kind === "diamond" ? w * 0.24 : 3)} ${y + (kind === "diamond" ? h * 0.24 : 3)})`}>
+          <circle r="11" />
+          <path d="M-5,0.5 L-1.5,4.2 L5,-3.6" />
+        </g>
+      )}
     </g>
   );
 }
 
-function Area({ x, y, w, h, role, label, dashed, at = "tl" }: Region) {
-  const right = at.endsWith("r");
+function Area(region: Region) {
+  const { x, y, w, h, role, label, dashed } = region;
+  const cap = captionOf(region);
   return (
     <>
-      <rect x={x} y={y} width={w} height={h} rx="16" fill={fill(role)} fillOpacity="0.42" stroke={line(role)} strokeOpacity="0.6" strokeWidth="1.5" strokeDasharray={dashed ? "6 5" : undefined} />
+      <path className="body" d={outline(boxed(x, y, w, h), 14, label)} fill={fill(role)} fillOpacity="0.5" strokeDasharray={dashed ? "8 6" : undefined} />
       {label && (
-        <text x={right ? x + w - 16 : x + 16} y={at.startsWith("t") ? y + 22 : y + h - 12} textAnchor={right ? "end" : "start"} fontSize="12.5" fontWeight="700" fill={ink(role)}>
-          {label}
-        </text>
+        <>
+          <path className="body cap" d={outline(boxed(cap.x, cap.y, cap.w, cap.h), 3, `${label} cap`)} />
+          <text x={cap.x + cap.w / 2} y={cap.y + cap.h / 2 + cap.size * 0.35} textAnchor="middle" fontSize={cap.size} fontWeight="700" fill="var(--ink)">
+            {label}
+          </text>
+        </>
       )}
     </>
   );
 }
 
-function List({ x, y, w, h, role, label, rows }: Panel) {
-  let at = y + 34;
+function List({ x, y, w, h, role, label, rows, scale = 1 }: Panel) {
+  let at = y + 34 * scale;
   return (
     <>
-      <rect x={x} y={y} width={w} height={h} rx="14" fill={fill(role)} fillOpacity="0.45" stroke={line(role)} strokeOpacity="0.7" strokeWidth="1.5" />
-      <text x={x + 14} y={y + 22} fontSize="12.5" fontWeight="700" fill={ink(role)}>
+      <path className="body" d={outline(boxed(x, y, w, h), 12, label)} fill={fill(role)} />
+      <text x={x + 14} y={y + 22 * scale} fontSize={12.5 * scale} fontWeight="700" fill={ink(role)}>
         {label}
       </text>
-      {rowsOf(rows, w).map((lines, i) => {
+      {panelRows(rows, w, scale).lines.map((lines, i) => {
         const top = at;
-        const tall = lines.length * 15 + 9;
-        at += tall + 4;
+        const tall = (lines.length * 15 + 9) * scale;
+        at += tall + 4 * scale;
         return (
           <g key={i}>
-            <rect x={x + 10} y={top} width={w - 20} height={tall} rx="7" fill="var(--board)" stroke={line(role)} strokeOpacity="0.5" />
+            <rect x={x + 10} y={top} width={w - 20} height={tall} rx="7" fill="var(--board)" stroke={line(role)} strokeOpacity="0.6" />
             {lines.map((l, n) => (
-              <text key={n} x={x + 20} y={top + 16 + n * 15} fontSize="11.5" fill={ink(role)}>
+              <text key={n} x={x + 20} y={top + (16 + n * 15) * scale} fontSize={11.5 * scale} fill={ink(role)}>
                 {l}
               </text>
             ))}
@@ -170,14 +222,18 @@ function List({ x, y, w, h, role, label, rows }: Panel) {
   );
 }
 
-function Line({ points, role, head = true, dashed, curve, width = 2, label, labelAt, labelAnchor = "middle" }: Arrow) {
+function wayOf({ points, curve }: Arrow, index: number): string {
   const [a, b, c, d] = points;
-  const path = curve ? `M${a} C${b} ${c} ${d}` : `M${points.join(" L")}`;
+  return curve ? `M${a} C${b} ${c} ${d}` : trail(points, 12, `${index}${a}`);
+}
+function Line({ arrow, live, index }: { arrow: Arrow; live: boolean; index: number }) {
+  const { role, head = true, dashed, width = 2, label, labelAt, labelAnchor = "middle", scale = 1 } = arrow;
+  const size = 11.5 * scale;
   return (
     <>
-      <path className="path" d={path} pathLength={dashed ? undefined : 1} fill="none" stroke={line(role)} strokeWidth={width} strokeLinecap="round" strokeLinejoin="round" strokeDasharray={dashed ? "5 4" : undefined} markerEnd={head ? `url(#head-${role})` : undefined} />
+      <path className="path" d={wayOf(arrow, index)} pathLength={dashed ? undefined : 1} fill="none" strokeWidth={Math.max(2.4, width)} strokeLinecap="round" strokeLinejoin="round" strokeDasharray={dashed ? "7 6" : undefined} markerEnd={head ? `url(#head-${live ? "now" : "pen"})` : undefined} />
       {label && labelAt && (
-        <text className="tag" x={labelAt[0]} y={labelAt[1] + 4} textAnchor={labelAnchor} fontSize="11.5" fontWeight="600" fill={ink(role)}>
+        <text className="tag" x={labelAt[0]} y={labelAt[1] + size * 0.35} textAnchor={labelAnchor} fontSize={size} fontWeight="600" fill={ink(role)}>
           {label}
         </text>
       )}

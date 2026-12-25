@@ -31,6 +31,8 @@ export interface Region {
   label: string;
   dashed?: boolean;
   at?: string;
+  /** How much larger than usual its words are. */
+  scale?: number;
 }
 export interface Arrow {
   kind: "arrow";
@@ -43,6 +45,10 @@ export interface Arrow {
   label?: string;
   labelAt?: Point;
   labelAnchor?: "start" | "middle" | "end";
+  /** How much larger than usual its words are. */
+  scale?: number;
+  /** The part it belongs to, so both are drawn together. */
+  with?: string;
 }
 export interface Words {
   kind: "text";
@@ -55,6 +61,8 @@ export interface Words {
   anchor?: "start" | "middle" | "end";
   mono?: boolean;
   italic?: boolean;
+  /** The part it belongs to, so both are drawn together. */
+  with?: string;
 }
 export interface Cells {
   kind: "cells";
@@ -74,6 +82,8 @@ export interface Strip {
   h: number;
   role: Role;
   cells: string[];
+  /** How much larger than usual its words are. */
+  scale?: number;
 }
 /** A side list with a heading: rules, steps, examples, trade-offs. */
 export interface Panel {
@@ -86,11 +96,15 @@ export interface Panel {
   role: Role;
   label: string;
   rows: string[];
+  /** How much larger than usual its words are. */
+  scale?: number;
 }
 /** A finished piece of SVG. Only the ready-made diagrams have these; nothing a model writes is ever put on the page as SVG. */
 export interface Raw {
   kind: "raw";
   svg: string;
+  /** The part it belongs to, so both are drawn together. */
+  with?: string;
 }
 export type Item = Shape | Region | Arrow | Words | Cells | Strip | Panel | Raw;
 
@@ -100,6 +114,8 @@ export interface Drawing {
   width: number;
   height: number;
   items: Item[];
+  /** Already made at the size of the board. */
+  full?: boolean;
 }
 
 export const isShape = (item: Item): item is Shape => (SHAPES as readonly string[]).includes(item.kind);
@@ -124,6 +140,16 @@ export function wrap(label: string, size: number, width: number, bold = false, m
   }
   return lines;
 }
+/** How far in the corners of a hexagon sit. A tall one keeps blunt ends, so its words still fit. */
+export const slantOf = (h: number) => Math.min(h / 2, 32);
 /** The room for text inside a shape: a diamond has far less than a box. */
 export const roomIn = ({ kind, w, h }: Pick<Shape, "kind" | "w" | "h">) =>
-  kind === "diamond" ? w * 0.62 : kind === "hexagon" ? w - h * 0.7 : kind === "pill" ? w - h * 0.5 : w - 20;
+  kind === "diamond" ? w * 0.62 : kind === "hexagon" ? w - slantOf(h) * 1.4 : kind === "pill" ? w - h * 0.5 : w - 20;
+
+/** The caption box in a corner of a region. Capitals take more room. */
+export function captionOf({ x, y, w, h, label, at = "tl", scale = 1 }: Region): { x: number; y: number; w: number; h: number; size: number } {
+  const size = 12.5 * scale;
+  const wide = [...label].reduce((sum, c) => sum + (/[A-Z0-9]/.test(c) ? 0.66 : 0.54), 0) * size + size * 1.3;
+  const high = size * 1.65;
+  return { x: at.endsWith("r") ? x + w - wide - 10 : x + 10, y: at.startsWith("t") ? y + 7 : y + h - high - 7, w: wide, h: high, size };
+}

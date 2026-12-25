@@ -1,9 +1,11 @@
 // Pictures that need a library of their own: Mermaid diagrams, charts and formulas. Each library loads on first use.
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import type { Board } from "../shared/lesson";
 
 const FONT = '"Anek Latin Variable", sans-serif';
 const INK = "#1b1f4b";
+/** How far a Mermaid diagram may shrink. */
+const SMALLEST = 0.85;
 let count = 0;
 
 /** Draws Mermaid source. Asks for something else when the source does not work. */
@@ -26,30 +28,32 @@ export function Mermaid({ code, title, onBroken }: { code: string; title: string
           fontSize: "15px",
           background: "#ffffff",
           textColor: INK,
-          lineColor: "#4a5078",
+          lineColor: INK,
           primaryColor: "#E7F0FF",
-          primaryBorderColor: "#2F6FE4",
+          primaryBorderColor: INK,
           primaryTextColor: "#1B418C",
           secondaryColor: "#FFF4D6",
-          secondaryBorderColor: "#C98A06",
+          secondaryBorderColor: INK,
           secondaryTextColor: "#7A5300",
           tertiaryColor: "#E3F6F2",
-          tertiaryBorderColor: "#0E8C7E",
+          tertiaryBorderColor: INK,
           tertiaryTextColor: "#0A5A51",
           actorBkg: "#E7F0FF",
-          actorBorder: "#2F6FE4",
+          actorBorder: INK,
           actorTextColor: "#1B418C",
           signalColor: INK,
           signalTextColor: INK,
           noteBkgColor: "#FFF4D6",
-          noteBorderColor: "#C98A06",
+          noteBorderColor: INK,
           noteTextColor: "#7A5300",
           labelBoxBkgColor: "#E3F6F2",
-          labelBoxBorderColor: "#0E8C7E",
+          labelBoxBorderColor: INK,
           labelTextColor: "#0A5A51",
           loopTextColor: "#0A5A51",
           activationBkgColor: "#F1ECFF",
-          activationBorderColor: "#6D4AE0",
+          activationBorderColor: INK,
+          git0: "#FFC62E",
+          gitBranchLabel0: INK,
           ...Object.fromEntries(["#6D4AE0", "#2F6FE4", "#0E8C7E", "#A56D00", "#3E8E2F", "#D0443A", "#B8357A", "#667085"].flatMap((c, i) => [[`cScale${i}`, c], [`cScaleLabel${i}`, "#ffffff"], [`cScalePeer${i}`, c]])),
         },
       });
@@ -61,7 +65,10 @@ export function Mermaid({ code, title, onBroken }: { code: string; title: string
     });
     return () => void (gone = true);
   }, [code]);
-  return svg ? <div className="mermaid" role="img" aria-label={title} dangerouslySetInnerHTML={{ __html: svg }} /> : <Sketching />;
+  // A long diagram scrolls before its words get too small to read.
+  const [, , wide, high] = svg.match(/viewBox="([^"]+)"/)?.[1]?.split(/[\s,]+/).map(Number) ?? [];
+  const least = { "--wide": `${(wide ?? 0) * SMALLEST}px`, "--high": `${(high ?? 0) * SMALLEST}px` } as CSSProperties;
+  return svg ? <div className="mermaid" style={least} role="img" aria-label={title} dangerouslySetInnerHTML={{ __html: svg }} /> : <Sketching />;
 }
 
 /** Plots a chart, with its slider when it has one. */

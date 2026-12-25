@@ -22,3 +22,8 @@ test("a sentence that names nothing on the board lights nothing", () => {
   expect(cuesFor("இது ரொம்ப simple.", board)).toEqual([]);
   expect(cuesFor("Anything at all", [shape("n", "छोटा")])).toEqual([]);
 });
+test("a word that many parts share lights nothing", () => {
+  const chunks = [shape("a", "Good chunk"), shape("b", "Bad chunk"), shape("c", "Lost chunk")];
+  expect(cuesFor("Look at the chunk.", chunks)).toEqual([]);
+  expect(cuesFor("Here is the lost chunk.", chunks).map((c) => c.id)).toEqual(["c"]);
+});
