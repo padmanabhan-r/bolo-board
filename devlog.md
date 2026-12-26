@@ -223,5 +223,5 @@ ready and nothing has to be looked up or drawn (`worker/index.ts`, `web/Welcome.
 - **Decision:** nothing that is said is kept, and no account is made. The page says where the voice goes before the microphone can be turned on.
 - **Limits:** 28 seconds of speech, one try a day for each browser, five for each network and thirty for everyone. When today's are gone, the button is not shown, so nobody speaks
   for nothing. They also stop at three quarters of the app's budget, which leaves the rest to people who signed in.
-- **Measured:** with a computer voice as the learner, on a laptop and a phone screen, the marks came within a second of the answer being sent, and the advice came in English and in Hindi.
+- **Measured:** with a computer voice as the learner, on a laptop and a phone screen. Timed once on the live site, the marks came 1.1 seconds after the answer was sent. The advice came in English and in Hindi.
 - **Tests:** `npm test` ran, 178 passed. Type checks and build passed.
