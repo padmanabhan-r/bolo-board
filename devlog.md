@@ -178,3 +178,5 @@ Wander off to something the drawing doesn't show, and the tutor now turns to a n
   drawing were spotted, and none of the other 8 would have changed the page.
 - **Decision:** The examples are saved results, labelled as such. A computer voice played the candidate and read the English clip.
 - **Tests:** `npm test` ran, 151 passed. Type checks and build passed.
+- **Fixed:** "How does an LLM like Sarvam 105B work?" was explained correctly beside a drawing about something else, because only the closest written question
+  was checked for a drawing. The nearest three are now checked together and the best fit is shown, with no extra wait (`worker/lesson.ts`). 152 tests passed.

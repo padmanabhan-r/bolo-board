@@ -158,21 +158,27 @@ export async function teach(turn: Turn, sarvam: Sarvam, send: Send): Promise<voi
 
   const area = about.choice ?? AI;
   // The set is only about AI, and "What is recursion?" would otherwise find an answer about AI that improves itself.
-  let matches = closest(embedding, 3).filter((m) => area === AI || m.score >= SAME_QUESTION);
+  const near = closest(embedding, 8).filter((m) => area === AI || m.score >= SAME_QUESTION);
+  let matches = near.slice(0, 3);
   let passages = wants === "chat" ? [] : await learner.search(embedding, 3);
-  // A near tie goes to the question that already has a diagram.
-  const drawn = isNew ? matches.find((m) => drawingFor(m.id) && m.score >= matches[0]!.score - 0.03) : undefined;
-  if (drawn || passages.length) {
-    const checks: Record<string, Question> = Object.fromEntries(
-      passages.map((p, i): [string, Question] => [`passage${i}`, { type: "noul", instructions: `Would this passage help to answer the learner?\n${p.text}` }]),
-    );
-    if (drawn) checks["fits"] = { type: "noul", instructions: `Would a diagram called "${drawingFor(drawn.id)!.title}", drawn for the question "${drawn.question}", answer what the learner asked?` };
+  // "How does an LLM work?" sits closest to "How does vLLM work?", so the nearest few with a diagram are each checked and the best fit wins.
+  const drawn = isNew ? near.filter((m) => drawingFor(m.id)).slice(0, 3) : [];
+  let fits: Known | undefined;
+  if (drawn.length || passages.length) {
+    const checks: Record<string, Question> = Object.fromEntries([
+      ...passages.map((p, i): [string, Question] => [`passage${i}`, { type: "noul", instructions: `Would this passage help to answer the learner?\n${p.text}` }]),
+      ...drawn.map((m, i): [string, Question] => [`fits${i}`, { type: "noul", instructions: `Would a diagram called "${drawingFor(m.id)!.title}", drawn for the question "${m.question}", answer what the learner asked?` }]),
+    ]);
     const checked = await sarvam.decide<Record<string, Question>>(state, checks);
     passages = passages.filter((_, i) => (checked[`passage${i}`]?.noul ?? 0) >= 0.6);
-    if (drawn && (checked["fits"]?.noul ?? 0) >= 0.5) matches = [drawn, ...matches.filter((m) => m !== drawn)];
-    else if (drawn) matches = matches.filter((m) => m !== drawn);
+    const score = (i: number) => checked[`fits${i}`]?.noul ?? 0;
+    const best = drawn.map((_, i) => i).toSorted((x, y) => score(y) - score(x))[0];
+    if (best !== undefined && score(best) >= 0.5) fits = drawn[best];
+    if (fits) matches = [near.find((m) => m.id === fits!.id)!, ...matches.filter((m) => m.id !== fits!.id)];
+    // Its notes answer another question, unless nothing else is close.
+    else if (matches.length > 1 && matches[0]!.id === drawn[0]?.id) matches = matches.slice(1);
   }
-  const ready = isNew && matches[0] && matches[0] === drawn ? drawingFor(matches[0].id) : undefined;
+  const ready = fits && drawingFor(fits.id);
 
   let notes: Known[] = matches.slice(0, 2);
   // "And why is that slow?" matches nothing by itself, so a follow-up keeps the notes the topic started with.

@@ -133,7 +133,7 @@ request got stuck; a spare one now starts after 5.5 s. After an English answer, 
 | An 18-second English clip, from adding it to hearing it in Hindi, on 26 December | 72 s |
 | A planned week, from the tap to seven days on the page, on 26 December | 13 s |
 
-The code has 151 automated tests. They use no key and make no paid calls.
+The code has 152 automated tests. They use no key and make no paid calls.
 
 ## The tech, part by part
 

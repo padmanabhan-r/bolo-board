@@ -51,6 +51,12 @@ test("a question we know shows its finished diagram before the tutor speaks", as
   expect(run.to("/v2/chat/completions")[0]!.body.messages[0].content).toContain("On the board now:");
 });
 
+test("the diagram that fits best is shown, even when a closer question has none", async () => {
+  const run = await lesson({}, { embedding: embeddingOf("08-q29"), yes: (q) => q.includes('drawn for the question "What is an LLM?"') });
+  expect(run.of("topic")[0]!.topic.id).toBe("00-q01");
+  expect(run.of("board")[0]!.board).toMatchObject({ drawing: { title: "An LLM predicts the next token, in a loop" } });
+});
+
 test("a finished diagram that does not fit the question is not shown", async () => {
   const run = await lesson({}, { embedding: embeddingOf("00-q02"), yes: () => false });
   expect(run.of("board")[0]!.board).toMatchObject({ drawing: { title: "RAG: answer from your own data" } });
