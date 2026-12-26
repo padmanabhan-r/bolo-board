@@ -58,6 +58,10 @@ seconds after opening the page, the tutor is explaining how a vaccine protects y
 It is a real lesson, saved on 26 December: the tutor's words, the drawing, the marks and the advice are what the app gave. The question and the answer
 were read by a computer voice. Short of time? **Skip to the marks**, where the answer gets checked against the drawing. Then press **Now hear it in हिन्दी**.
 
+**Then try it yourself, still without signing in.** Press **Answer it yourself, out loud** and say what you know about vaccines, in English. Up to half a minute, rough
+is fine. You get your own marks, your own gaps on the drawing, and advice in the language you picked. One try a day for each browser, thirty a day for everyone.
+We keep nothing you say.
+
 To ask your own question, continue with Google. You get 15 minutes free.
 
 ## Watch it
@@ -147,7 +151,7 @@ request got stuck; a spare one now starts after 5.5 s. After an English answer, 
 | An 18-second English clip, from adding it to hearing it in Hindi, on 26 December | 72 s |
 | A planned week, from the tap to seven days on the page, on 26 December | 13 s |
 
-The code has 171 automated tests. They use no key and make no paid calls.
+The code has 178 automated tests. They use no key and make no paid calls.
 
 ## Why each Sarvam product is here
 

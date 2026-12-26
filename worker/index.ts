@@ -1,8 +1,9 @@
 // The server half of Bolo Board. It holds the Sarvam key, keeps everyone's sessions and files, counts their minutes, and
 // runs the lessons.
 import { languageFor } from "../shared/languages";
-import { MAX_CALL_SECONDS, MAX_CLIP_SECONDS, MAX_DUB_SECONDS, MAX_FILE_BYTES, MAX_PRACTICE_SECONDS, SAMPLE_RATE, type ErrorCode, type Exchange, type LessonEvent, type Me, type Mode, type ProgressReport, type WeekState } from "../shared/lesson";
+import { MAX_CALL_SECONDS, MAX_CLIP_SECONDS, MAX_DUB_SECONDS, MAX_FILE_BYTES, MAX_PRACTICE_SECONDS, SAMPLE_RATE, TRY, type ErrorCode, type Exchange, type LessonEvent, type Me, type Mode, type ProgressReport, type Scene, type WeekState } from "../shared/lesson";
 import { finishGoogle, noSession, sameSecret, sessionCookie, startGoogle, subjectFor, whoIs, type Google } from "./auth";
+import sample from "../public/samples/real/en-IN/lesson.json";
 import { Clips } from "./clips";
 import { askAgain, askNext, type Source } from "./coach";
 import { Files } from "./files";
@@ -123,6 +124,8 @@ async function answer(call: Call, pathname: string): Promise<Response> {
       return invite(call);
     case "POST /api/trial":
       return trial(call);
+    case "POST /api/try":
+      return tryOnce(call);
     case "POST /api/sign-out":
       return json({ ok: true }, 200, { "set-cookie": noSession(origin) });
   }
@@ -203,8 +206,9 @@ async function me(call: Call): Promise<Me> {
   const { request, env, store } = call;
   const id = await whoIs(request, env.SESSION_SECRET);
   const [person, open] = await Promise.all([id ? store.person(id) : null, store.open()]);
+  const tryOpen = !person && (await store.canTry(await visitorOf(call), TRY_HOLD));
   const { name = "", email = "", picture = "", language = "", goal = "", agreed = false, secondsLeft = 0 } = person ?? {};
-  return { signedIn: Boolean(person), name, email, picture, language, goal, agreed, secondsLeft, google: googleFrom(call) !== null, invite: Boolean(env.INVITE_CODE), invited: Boolean(person?.invited), planner: Boolean(env.PLANNER_AGENT), live: !agentFrom(env) ? null : person?.invited ? "ready" : "invite", open };
+  return { signedIn: Boolean(person), name, email, picture, language, goal, agreed, secondsLeft, google: googleFrom(call) !== null, invite: Boolean(env.INVITE_CODE), invited: Boolean(person?.invited), planner: Boolean(env.PLANNER_AGENT), live: !agentFrom(env) ? null : person?.invited ? "ready" : "invite", open, tryOpen };
 }
 
 async function invite(call: Call): Promise<Response> {
@@ -226,13 +230,73 @@ async function invite(call: Call): Promise<Response> {
   return json({ ok: true }, 200, { "set-cookie": await sessionCookie(env.SESSION_SECRET, id, origin) });
 }
 
+/** A one-way code for today's network address. It cannot be turned back into the address, or matched with another day. */
+const visitorOf = ({ request, env }: Call) => subjectFor(env.SESSION_SECRET, `visitor:${new Date().toISOString().slice(0, 10)}:${request.headers.get("cf-connecting-ip") ?? "local"}`);
+
+/** Set aside for one answer on the front page. More than one has ever cost. */
+const TRY_HOLD = 2;
+const saved = sample as unknown as Scene[];
+/** The sample lesson's drawing and words, which answers on the front page are marked against. */
+const SAMPLE = {
+  board: saved[0]!.events.flatMap((e) => (e.type === "board" && e.board ? [e.board] : [])).at(-1)!,
+  explanation: saved[0]!.events.flatMap((e) => (e.type === "say" ? [e.text] : [])).join(" "),
+};
+
+/** Marks one spoken answer to the front page's question for anyone. Nothing that was said is kept. */
+async function tryOnce(call: Call): Promise<Response> {
+  const { request, env, ctx, store } = call;
+  if (Number(request.headers.get("content-length") ?? 0) > MAX_BODY) throw new Refusal("too_long");
+  const form = await request.formData().catch(() => null);
+  const language = languageFor(form?.get("language"));
+  const audio = form?.getAll("audio") ?? [];
+  if (!language || audio.length !== 1) throw new Refusal();
+  const clip = await readClip(audio[0]!);
+  if (!(await store.takeTry(await visitorOf(call), TRY_HOLD))) throw new Refusal("no_trials");
+  const stopped = new AbortController();
+  const sarvam = new Sarvam(env.SARVAM_API_KEY, undefined, stopped.signal);
+  const learner: Learner = { language, goal: "", background: "", search: async () => [] };
+  return streamed(ctx, stopped, async (send) => {
+    try {
+      await mark({ topic: TRY, board: null, earlier: SAMPLE.board, explanation: SAMPLE.explanation, history: [], learner, clips: [clip] }, sarvam, send);
+    } catch (error) {
+      failed(error, stopped.signal, send);
+    } finally {
+      await store.refund(TRY_HOLD - sarvam.rupees);
+    }
+    send({ type: "done" });
+  });
+}
+
+/** Sends a lesson to the page as it happens, one event on each line. */
+function streamed(ctx: ExecutionContext, stopped: AbortController, run: (send: Send) => Promise<void>): Response {
+  const encoder = new TextEncoder();
+  let page: ReadableStreamDefaultController<Uint8Array>;
+  const stream = new ReadableStream<Uint8Array>({
+    start: (controller) => void (page = controller),
+    // The learner interrupted or closed the page. Stop paying for an answer nobody hears.
+    cancel: () => stopped.abort(),
+  });
+  const send: Send = (event) => {
+    if (!stopped.signal.aborted) page.enqueue(encoder.encode(`${JSON.stringify(event)}\n`));
+  };
+  ctx.waitUntil(
+    run(send)
+      .catch((error) => console.error("Saving a lesson failed:", error instanceof Error ? error.message : error))
+      .finally(() => void (stopped.signal.aborted || page.close())),
+  );
+  return new Response(stream, { headers: { ...NO_STORE, "content-type": "application/x-ndjson; charset=utf-8", "x-content-type-options": "nosniff" } });
+}
+function failed(error: unknown, stopped: AbortSignal, send: Send) {
+  if (stopped.aborted) return;
+  console.error("Lesson failed:", error instanceof Error ? error.message : error);
+  send({ type: "error", code: error instanceof SarvamError && isFull(error) ? "busy" : "failed" });
+}
+
 /** A few minutes for anyone, on a copy of the app that has no sign-in. */
 async function trial(call: Call): Promise<Response> {
-  const { request, env, store, origin } = call;
+  const { env, store, origin } = call;
   if (googleFrom(call)) throw new Refusal("not_signed_in");
-  const day = new Date().toISOString().slice(0, 10);
-  const visitor = await subjectFor(env.SESSION_SECRET, `visitor:${day}:${request.headers.get("cf-connecting-ip") ?? "local"}`);
-  const id = await store.startTrial(visitor, await subjectFor(env.SESSION_SECRET, `trial:${crypto.randomUUID()}`));
+  const id = await store.startTrial(await visitorOf(call), await subjectFor(env.SESSION_SECRET, `trial:${crypto.randomUUID()}`));
   if (!id) throw new Refusal("no_trials");
   return json({ ok: true }, 200, { "set-cookie": await sessionCookie(env.SESSION_SECRET, id, origin) });
 }
@@ -508,20 +572,12 @@ async function lesson({ request, env, ctx, store }: Call, personId: string, kind
     search: (embedding, most) => (files.some((f) => f.status === "ready") ? store.search(person.id, embedding, most) : Promise.resolve([])),
   };
 
-  const encoder = new TextEncoder();
-  let page: ReadableStreamDefaultController<Uint8Array>;
-  const stream = new ReadableStream<Uint8Array>({
-    start: (controller) => void (page = controller),
-    // The learner interrupted or closed the page. Stop paying for an answer nobody hears.
-    cancel: () => stopped.abort(),
-  });
   const record: Exchange = { kind: kind === "turn" ? "ask" : kind, heard: "", said: "", stronger: "", topic: null, board: null, marks: null, sources: [] };
-  const send: Send = (event) => {
-    note(record, event);
-    if (!stopped.signal.aborted) page.enqueue(encoder.encode(`${JSON.stringify(event)}\n`));
-  };
-
-  const run = async () => {
+  return streamed(ctx, stopped, async (show) => {
+    const send: Send = (event) => {
+      note(record, event);
+      show(event);
+    };
     send({ type: "session", id: sessionId });
     try {
       if (kind === "turn") await teach({ ...now, learner, clip: clips[0], text }, sarvam, send);
@@ -533,10 +589,7 @@ async function lesson({ request, env, ctx, store }: Call, personId: string, kind
         await askNext({ learner, source: ["resume", "goal", "weak"].includes(source) ? source : "any", asked, progress }, sarvam, send);
       }
     } catch (error) {
-      if (!stopped.signal.aborted) {
-        console.error("Lesson failed:", error instanceof Error ? error.message : error);
-        send({ type: "error", code: error instanceof SarvamError && isFull(error) ? "busy" : "failed" });
-      }
+      failed(error, stopped.signal, send);
     }
     // Practice is filed under the topic it was about, so progress can be shown by subject.
     if (record.marks) record.topic = now.topic;
@@ -554,10 +607,7 @@ async function lesson({ request, env, ctx, store }: Call, personId: string, kind
     const secondsLeft = await store.settle(hold, heard + sarvam.spoken, sarvam.rupees);
     send({ type: "minutes", secondsLeft });
     send({ type: "done" });
-    if (!stopped.signal.aborted) page.close();
-  };
-  ctx.waitUntil(run().catch((error) => console.error("Saving a lesson failed:", error instanceof Error ? error.message : error)));
-  return new Response(stream, { headers: { ...NO_STORE, "content-type": "application/x-ndjson; charset=utf-8", "x-content-type-options": "nosniff" } });
+  });
 }
 
 function note(record: Exchange, event: LessonEvent) {

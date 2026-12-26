@@ -93,6 +93,8 @@ export interface Me {
   planner: boolean;
   /** False when the lesson credits have run out for everyone. */
   open: boolean;
+  /** Whether someone who is signed out can still answer the front page's question today. */
+  tryOpen: boolean;
 }
 
 export interface SessionSummary {
@@ -184,6 +186,8 @@ export const MAX_CLIP_SECONDS = 28;
 /** Dubbing for each person, in all. */
 export const MAX_DUB_SECONDS = 60;
 export const MAX_PRACTICE_SECONDS = 90;
+/** What anyone can answer on the front page. It is the question of the sample lesson, whose drawing is ready. */
+export const TRY: Topic = { id: "", question: "How does a vaccine protect you from a virus you have never met?", area: "Health and medicine" };
 /** The longest live interview. The agent hangs up at the same moment. */
 export const MAX_CALL_SECONDS = 5 * 60;
 /** The interviewer's opening words. The agent speaks them but never sends them as text, so this must match its greeting in the console. */

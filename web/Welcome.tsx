@@ -11,21 +11,45 @@ import { Icon } from "./Icons";
 import { Sketching } from "./Picture";
 import { Link } from "./router";
 import type { Lesson } from "./room";
-import { Conversation } from "./Talk";
+import { Conversation, Dock } from "./Talk";
 import { problemOf } from "./words";
 import poster from "./poster.json";
 
 /** Lessons saved from the app itself. In the other languages, and about AI, the sample's words were written by hand. */
 const REAL: LanguageCode[] = ["en-IN", "hi-IN"];
 type About = "vaccines" | "rag";
+/** One answer a day in each browser. The server keeps the count that protects the credits. */
+const TRIED = "bolo-tried";
+const today = () => new Date().toISOString().slice(0, 10);
+const triedToday = () => {
+  try {
+    return localStorage.getItem(TRIED) === today();
+  } catch {
+    return false;
+  }
+};
 
 export function Welcome({ me, lesson, onIn }: { me: Me; lesson: Lesson; onIn: () => void }) {
   const room = useSyncExternalStore(lesson.subscribe, lesson.read);
   const [code, setCode] = useState<LanguageCode>("en-IN");
   const [about, setAbout] = useState<About>("vaccines");
   const [problem, setProblem] = useState(new URLSearchParams(location.search).get("signin") === "failed" ? "Google sign-in didn't finish. Try again." : "");
-  const playing = room.steps.length > 0;
+  const [tried, setTried] = useState(triedToday);
+  const trying = room.trying !== null;
+  const playing = room.steps.length > 0 || trying;
+  // The question is on the board and nobody has answered it yet.
+  const asking = trying && room.pages.at(-1)?.state === "hidden";
+  const marked = trying && room.steps.some((s) => s.marks);
   useEffect(() => lesson.stop, [lesson]);
+  useEffect(() => {
+    if (!marked) return;
+    setTried(true);
+    try {
+      localStorage.setItem(TRIED, today());
+    } catch {
+      // Private windows may refuse. The server still counts.
+    }
+  }, [marked]);
 
   // The board is empty until the tutor starts to draw.
   const starting = playing && room.phase !== "idle";
@@ -69,7 +93,12 @@ export function Welcome({ me, lesson, onIn }: { me: Me; lesson: Lesson; onIn: ()
           </section>
         )}
         <aside>
-          {playing ? (
+          {asking && !room.steps.length ? (
+            <div className="pitch">
+              <h1>Your turn.</h1>
+              <p>Say what you know, in English and in your own words. A rough answer is fine. The drawing will show you what you left out.</p>
+            </div>
+          ) : playing ? (
             <Conversation room={room} language={code} />
           ) : (
             <div className="pitch">
@@ -77,6 +106,19 @@ export function Welcome({ me, lesson, onIn }: { me: Me; lesson: Lesson; onIn: ()
               <p>A voice tutor for anything you want to understand. It explains out loud in eleven languages and draws as it talks. Then you explain it back, and the drawing shows what you left out.</p>
             </div>
           )}
+          {asking ? (
+            <>
+              <Dock lesson={lesson} room={room} minutes={1} open />
+              <p className="free">
+                Your voice goes to Sarvam AI to be written down and marked. We keep nothing you say. <Link href="/privacy">Privacy</Link>
+              </p>
+              {room.phase === "idle" && (
+                <button className="link" onClick={() => lesson.begin("study")}>
+                  Back
+                </button>
+              )}
+            </>
+          ) : (
           <div className="dock">
             <div className="row">
               <label className="select">
@@ -96,13 +138,13 @@ export function Welcome({ me, lesson, onIn }: { me: Me; lesson: Lesson; onIn: ()
                 </select>
                 <Icon name="down" size={18} />
               </label>
-              {room.phase === "idle" && playing && code === "en-IN" ? (
+              {room.phase === "idle" && playing && !trying && code === "en-IN" ? (
                 <button className="plain" onClick={() => void play("hi-IN", about)}>
                   <Icon name="play" size={18} /> Now hear it in <span lang="hi-IN">हिन्दी</span>
                 </button>
               ) : room.phase === "idle" ? (
                 <button className="plain" onClick={() => void play(code, about)}>
-                  <Icon name="play" size={18} /> {playing ? "Play it again" : "Hear a sample lesson"}
+                  <Icon name="play" size={18} /> {playing && !trying ? "Play it again" : "Hear a sample lesson"}
                 </button>
               ) : (
                 <button className="plain" onClick={lesson.stop}>
@@ -110,17 +152,22 @@ export function Welcome({ me, lesson, onIn }: { me: Me; lesson: Lesson; onIn: ()
                 </button>
               )}
             </div>
-            {starting && !room.steps.some((s) => s.marks) && (
+            {room.phase === "idle" && me.tryOpen && !tried && (
+              <button className="plain" onClick={() => lesson.tryIt(code)}>
+                <Icon name="mic" size={18} /> {playing && !trying && about === "vaccines" ? "Now you answer it" : trying ? "Try it again" : "Answer it yourself, out loud"}
+              </button>
+            )}
+            {starting && !trying && !room.steps.some((s) => s.marks) && (
               <button className="link skip" onClick={() => void play(code, about, 1)}>
                 Skip to the marks
               </button>
             )}
-            {room.phase === "idle" && REAL.includes(code) && (
+            {room.phase === "idle" && !trying && REAL.includes(code) && (
               <button className="link other" onClick={() => void play(code, about === "rag" ? "vaccines" : "rag")}>
                 {about === "rag" ? "Or hear one about vaccines" : "Or hear one about AI: why RAG fails"}
               </button>
             )}
-            <p className="free">{playing ? (isReal ? "A real lesson, saved on 26 December." : "Words written by hand. Real voices and marks.") : me.google ? "The sample needs no sign-in. Sign in for 15 free minutes of your own." : "No sign-up to try it. Your microphone turns on only when you tap."}</p>
+            <p className="free">{trying ? "We kept nothing you said. Sign in for 15 free minutes of your own." : playing ? (isReal ? "A real lesson, saved on 26 December." : "Words written by hand. Real voices and marks.") : me.google ? me.tryOpen && !tried ? "No sign-in for either. Sign in for 15 free minutes of your own." : "The sample needs no sign-in. Sign in for 15 free minutes of your own." : "No sign-up to try it. Your microphone turns on only when you tap."}</p>
             <SignIn me={me} onIn={onIn} />
             {problem && (
               <p className="problem" role="alert">
@@ -128,6 +175,7 @@ export function Welcome({ me, lesson, onIn }: { me: Me; lesson: Lesson; onIn: ()
               </p>
             )}
           </div>
+          )}
         </aside>
       </div>
       <Strip language={languageFor(code)!.name} />

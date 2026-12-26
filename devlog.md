@@ -15,9 +15,9 @@
 - **AI models (product):** `saaras:v4`, `bulbul:v4-flash`, `sarvam-105b-conversations`, `sarvam-prism`, `embeddinggemma-2`, `deepseekv4.1-flash-1214`, `deepseekv4.1-flash-1017`
 - **Track:** Learn a New Skill
 - **Sarvam products used:** Saaras v4, Bulbul v4 Flash, Sarvam 105B, Prism, Embeddings, Document AI, Token Factory, Mayura, Dictate, Voice Agents, Content Studio (Dubbing), Managed Agents
-- **Credits spent:** about Rs 267
+- **Credits spent:** about Rs 269
 - **Started:** 2026-12-25T18:15:43+05:30
-- **Last updated:** 2026-12-26T14:15:00+05:30
+- **Last updated:** 2026-12-26T14:23:00+05:30
 
 ## Log
 
@@ -215,3 +215,13 @@ is added and highlighted (`worker/practice.ts`, `shared/added.ts`, `web/Talk.tsx
   again, up to four times (`public/boot.js`). Tried with the script and the styles each missing twice: both came back.
 - **Credits:** about Rs 7, for the two lessons and tuning the stronger answer.
 - **Tests:** `npm test` ran, 171 passed. Type checks and build passed.
+
+### 2026-12-26 - answer it yourself, no sign-in
+Anyone can now answer the front page's question out loud and see their own marks and gaps, without signing in. The question is the one from the sample lesson, so its drawing is
+ready and nothing has to be looked up or drawn (`worker/index.ts`, `web/Welcome.tsx`).
+
+- **Decision:** nothing that is said is kept, and no account is made. The page says where the voice goes before the microphone can be turned on.
+- **Limits:** 28 seconds of speech, one try a day for each browser, five for each network and thirty for everyone. When today's are gone, the button is not shown, so nobody speaks
+  for nothing. They also stop at three quarters of the app's budget, which leaves the rest to people who signed in.
+- **Measured:** with a computer voice as the learner, on a laptop and a phone screen, the marks came within a second of the answer being sent, and the advice came in English and in Hindi.
+- **Tests:** `npm test` ran, 178 passed. Type checks and build passed.

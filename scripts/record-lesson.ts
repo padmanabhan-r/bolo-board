@@ -5,7 +5,7 @@
 import { execFileSync } from "node:child_process";
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { languageFor, type LanguageCode } from "../shared/languages";
-import type { Board, LessonEvent, Scene, Topic } from "../shared/lesson";
+import { TRY, type Board, type LessonEvent, type Scene, type Topic } from "../shared/lesson";
 import { teach, type Learner } from "../worker/lesson";
 import { mark } from "../worker/practice";
 import { Sarvam } from "../worker/sarvam";
@@ -14,7 +14,7 @@ import { ANSWER_VOICE, WORDS } from "./sample-words";
 const MOST = 10;
 const ROOT = "public/samples/real";
 const ASK: Partial<Record<LanguageCode, string>> = {
-  "en-IN": "How does a vaccine protect you from a virus you have never met?",
+  "en-IN": TRY.question,
   "hi-IN": "Vaccine हमें उस virus से कैसे बचाती है, जो हमें कभी हुआ ही नहीं?",
 };
 const ANSWER = "A vaccine shows your immune system a harmless piece of the virus. Your body learns to recognise it and makes antibodies. So when the real virus comes, you can fight it off quickly.";
