@@ -14,6 +14,8 @@ export interface Practice extends Before {
   learner: Learner;
   clips: Clip[];
   topic: Topic;
+  /** The drawing an earlier answer to this question was checked against. */
+  earlier?: Board;
 }
 
 const LEVELS = 4;
@@ -48,9 +50,9 @@ export function marksFrom(scores: Record<"correct" | "complete" | "clear", numbe
   return { correct, complete, clear, covered, total: Math.round(total * 10) / 10 };
 }
 
-export async function mark({ learner, clips, topic, board, explanation }: Practice, sarvam: Sarvam, send: Send): Promise<void> {
+export async function mark({ learner, clips, topic, board, explanation, earlier }: Practice, sarvam: Sarvam, send: Send): Promise<void> {
   const { language } = learner;
-  const parts = await Promise.all(clips.map((c) => sarvam.transcribe(c.wav, c.seconds, "en-IN", termsFor(board, isAI(topic.area)))));
+  const parts = await Promise.all(clips.map((c) => sarvam.transcribe(c.wav, c.seconds, "en-IN", termsFor(board ?? earlier ?? null, isAI(topic.area)))));
   const said = parts.join(" ").trim();
   if (said.split(/\s+/).length < 5) return send({ type: "error", code: "no_speech" });
   send({ type: "heard", text: said });
@@ -59,7 +61,7 @@ export async function mark({ learner, clips, topic, board, explanation }: Practi
   const about = `Interview question: ${topic.question}\n${reference ? `\nReference answer:\n${reference}\n` : ""}\nWhat the learner said, written down by a machine that may mishear a word:\n${said}`;
 
   const [picture, scores, gap] = await Promise.all([
-    board ?? firstPicture(topic, reference, sarvam, send),
+    board ?? firstPicture(topic, reference, sarvam, send, earlier),
     sarvam.decide({ interview_question: topic.question, reference: reference || "Judge by what an expert in the subject would expect.", learner_answer: said }, SCALES),
     sarvam.writeAll(
       [
@@ -96,7 +98,11 @@ export async function mark({ learner, clips, topic, board, explanation }: Practi
 }
 
 /** In an interview the board stays empty until they have answered. Then it shows what a full answer covers. */
-async function firstPicture(topic: Topic, reference: string, sarvam: Sarvam, send: Send): Promise<Board | null> {
+async function firstPicture(topic: Topic, reference: string, sarvam: Sarvam, send: Send, earlier?: Board): Promise<Board | null> {
+  if (earlier) {
+    send({ type: "board", board: earlier });
+    return earlier;
+  }
   const drawing = drawingFor(topic.id);
   const board: Board | null = drawing
     ? { kind: "sketch", drawing }

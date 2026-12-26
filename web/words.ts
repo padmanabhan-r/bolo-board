@@ -24,10 +24,13 @@ export const problemOf = (error: unknown) => PROBLEMS[(error as { code?: Problem
 /** Short enough for a phone's top bar. The page adds "left" where there is room. */
 export const minutesLeft = (seconds: number) => (seconds <= 0 ? "0 min" : seconds < 60 ? "Under 1 min" : `${Math.floor(seconds / 60)} min`);
 
+/** How many midnights lie between two moments. */
+export const daysBetween = (from: number, to: number) => Math.round((new Date(to).setHours(0, 0, 0, 0) - new Date(from).setHours(0, 0, 0, 0)) / 86_400_000);
+
 /** SQLite times are UTC without saying so. */
 export function whenWas(sqlTime: string, now = new Date()): string {
   const date = new Date(`${sqlTime.replace(" ", "T")}Z`);
-  const days = Math.round((new Date(now).setHours(0, 0, 0, 0) - new Date(date).setHours(0, 0, 0, 0)) / 86_400_000);
+  const days = daysBetween(date.getTime(), now.getTime());
   if (days <= 0) return `Today, ${date.toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" })}`;
   if (days === 1) return "Yesterday";
   return date.toLocaleDateString("en-IN", { day: "numeric", month: "short", ...(date.getFullYear() === now.getFullYear() ? {} : { year: "numeric" }) });

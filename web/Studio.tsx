@@ -39,9 +39,9 @@ export function Studio({ me, lesson, id, mode, language }: { me: Me; lesson: Les
       if (lesson.room.sessionId || lesson.room.mode !== mode || lesson.room.steps.length) lesson.begin(mode);
       if (!lesson.queued) return;
       const timer = setTimeout(() => {
-        const question = lesson.queued;
-        lesson.queued = "";
-        if (question) void lesson.ask(question);
+        const start = lesson.queued;
+        lesson.queued = null;
+        start?.();
       });
       return () => clearTimeout(timer);
     }

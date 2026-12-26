@@ -148,21 +148,29 @@ export class Lesson {
     return this.#run("ask", form, text);
   }
 
-  /** A question tapped on another page. The lesson page asks it once it is open. */
-  queued = "";
+  /** Something tapped on another page. The lesson page starts it once it is open. */
+  queued: (() => void) | null = null;
   queue(text: string) {
+    this.#queue("study", () => void this.ask(text));
+  }
+  /** A question that comes back, because an earlier answer left parts of it out. */
+  queueAgain(id: string) {
+    this.#queue("interview", () => void this.question("again", id));
+  }
+  #queue(mode: Mode, start: () => void) {
     // Browsers only allow sound that starts with a tap, and this is the tap.
     this.#player.unlock();
-    this.begin("study");
-    this.queued = text;
+    this.begin(mode);
+    this.queued = start;
   }
 
   /** The interviewer's next question. */
-  question(source: string) {
+  question(source: string, again = "") {
     this.stop();
     this.#player.unlock();
     const form = new FormData();
     form.append("source", source);
+    if (again) form.append("again", again);
     return this.#run("question", form);
   }
 

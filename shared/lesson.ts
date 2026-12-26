@@ -155,12 +155,24 @@ export interface WeekState {
   week: Week | null;
   /** False until a day has passed since the last one. */
   again: boolean;
+  /** When this week was planned, in milliseconds. Null when that is not known. */
+  since: number | null;
 }
 export interface Progress {
   answers: number;
   average: number | null;
   areas: { area: string; answers: number; average: number }[];
   recent: { question: string; score: number; at: string }[];
+}
+/** A question whose answer left parts of the drawing out. It goes away once a later answer covers them. */
+export interface Comeback {
+  id: string;
+  question: string;
+  parts: string[];
+  dueAt: number;
+}
+export interface ProgressReport extends Progress {
+  comebacks: Comeback[];
 }
 
 export const FREE_SECONDS = 30 * 60;

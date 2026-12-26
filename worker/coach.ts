@@ -1,5 +1,5 @@
 // The interviewer: picks the next question from the learner's resume, their weakest subject or the public set, and asks it.
-import { languageFor } from "../shared/languages";
+import { languageFor, writtenIn, type Language } from "../shared/languages";
 import { isAboutAI, type Progress, type Topic } from "../shared/lesson";
 import { takeSentences } from "../shared/sentences";
 import { byId, everyQuestion, isAI, topicFor, type Known } from "./knowledge";
@@ -63,8 +63,18 @@ export async function askNext(interview: Interview, sarvam: Sarvam, send: Send):
 
   send({ type: "topic", topic, drawing: false });
   // Interviews are held in English, so the question is asked in English whatever language they study in.
-  const speech = new Speech(sarvam, languageFor("en-IN")!, send);
-  const { ready, rest } = takeSentences(topic.question);
+  await say(topic.question, languageFor("en-IN")!, sarvam, send);
+}
+
+/** Asks something again that an earlier answer left parts of out, in the words it was first asked in. */
+export async function askAgain(topic: Topic, { language }: Learner, sarvam: Sarvam, send: Send): Promise<void> {
+  send({ type: "topic", topic, drawing: false });
+  await say(topic.question, writtenIn(topic.question, language), sarvam, send);
+}
+
+async function say(question: string, language: Language, sarvam: Sarvam, send: Send): Promise<void> {
+  const speech = new Speech(sarvam, language, send);
+  const { ready, rest } = takeSentences(question);
   for (const sentence of [...ready, rest.trim()].filter(Boolean)) speech.say(sentence);
   await speech.finished();
 }

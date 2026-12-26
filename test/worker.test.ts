@@ -273,6 +273,62 @@ test("there is nothing to practise before a question", async () => {
   expect((await turn(await join(), { audio: clip(2) }, "/api/practice")).status).toBe(400);
 });
 
+const LATER = 24 * 60 * 60_000;
+/** Asks a question and leaves two of its three parts out. */
+async function leftOut({ turn, settled }: ReturnType<typeof app>, cookie: string) {
+  const { id } = (await events(await turn(cookie, { text: "What is RAG?" })))[0] as { id: string };
+  await settled();
+  await events(await turn(cookie, { audio: clip(3), session: id }, "/api/practice"));
+  await settled();
+  return id;
+}
+
+test("parts an answer left out come back the next day, and go once a later answer covers them", async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  const script: Script = { transcript: "You ask it something and it finds the right pieces.", yes: (q) => q.includes('"Question"') };
+  useSarvam(script);
+  const site = app();
+  const cookie = await site.join();
+  await leftOut(site, cookie);
+  const [first] = (await site.get(cookie, "/api/progress")).comebacks;
+  expect(first).toMatchObject({ question: "What is RAG?", parts: ["Search", "Answer"] });
+  expect(first.dueAt).toBeGreaterThan(Date.now() + LATER / 2);
+  expect(first.dueAt).toBeLessThanOrEqual(Date.now() + LATER);
+
+  const comeBack = async () => {
+    vi.setSystemTime(Date.now() + 8 * LATER);
+    const asked = await events(await site.turn(cookie, { again: first.id }, "/api/question"));
+    await site.settled();
+    expect(asked.find((e) => e.type === "topic")).toMatchObject({ topic: { question: "What is RAG?" }, drawing: false });
+    const marked = await events(await site.turn(cookie, { audio: clip(3), session: (asked[0] as { id: string }).id }, "/api/practice"));
+    await site.settled();
+    // The same drawing is checked again, so its parts keep their names.
+    expect(marked.find((e) => e.type === "board")).toMatchObject({ board: { kind: "sketch", drawing: { title: "RAG: answer from your own data" } } });
+    return (await site.get(cookie, "/api/progress")).comebacks;
+  };
+  script.yes = (q) => q.includes('"Search"');
+  // One part covered. What was covered before is not asked for again, and the rest waits longer.
+  const [second] = await comeBack();
+  expect(second).toMatchObject({ id: first.id, parts: ["Answer"] });
+  expect(second.dueAt).toBeGreaterThan(Date.now() + 2 * LATER);
+  script.yes = (q) => q.includes('"Answer"');
+  expect(await comeBack()).toEqual([]);
+});
+
+test("nobody can be asked someone else's missed parts, and deleting removes them", async () => {
+  const service = useSarvam({ transcript: "You ask it something and it finds the right pieces." });
+  const site = app();
+  const [mine, theirs] = [await site.join(), await site.join()];
+  const session = await leftOut(site, mine);
+  const [{ id }] = (await site.get(mine, "/api/progress")).comebacks;
+  const before = service.calls.length;
+  expect((await site.turn(theirs, { again: id }, "/api/question")).status).toBe(404);
+  expect(service.calls).toHaveLength(before);
+  expect((await site.get(theirs, "/api/progress")).comebacks).toEqual([]);
+  await site.call(`/api/sessions/${session}`, { method: "DELETE", headers: { cookie: mine } });
+  expect((await site.get(mine, "/api/progress")).comebacks).toEqual([]);
+});
+
 const upload = (cookie: string, name: string, kind = "notes") => {
   const body = new FormData();
   body.append("kind", kind);
@@ -308,16 +364,18 @@ test("text files are ready at once, other kinds are refused, and five is the mos
 });
 
 test("deleting an account removes the words, the files and the name, but not the minutes used", async () => {
-  useSarvam();
-  const { env, files, join, call, turn, settled } = app();
+  useSarvam({ transcript: "You ask it something and it finds the right pieces." });
+  const site = app();
+  const { env, files, join, call, turn } = site;
   const cookie = await join();
   await events(await turn(cookie, { audio: clip(2) }));
   await call("/api/files", upload(cookie, "notes.md"));
-  await settled();
+  await leftOut(site, cookie);
+  expect(await env.DB.prepare("SELECT COUNT(*) AS n FROM missed").first()).toEqual({ n: 1 });
   await env.DB.prepare("UPDATE people SET name = 'Asha', email = 'asha@example.com'").run();
   const res = await call("/api/me", { method: "DELETE", headers: { cookie } });
   expect(res.headers.get("set-cookie")).toContain("Max-Age=0");
-  for (const table of ["sessions", "exchanges", "files", "passages"]) expect(await env.DB.prepare(`SELECT COUNT(*) AS n FROM ${table}`).first()).toEqual({ n: 0 });
+  for (const table of ["sessions", "exchanges", "files", "passages", "missed"]) expect(await env.DB.prepare(`SELECT COUNT(*) AS n FROM ${table}`).first()).toEqual({ n: 0 });
   expect(files.kept.size).toBe(0);
   const person = await env.DB.prepare("SELECT name, email, seconds_used FROM people").first<{ seconds_used: number }>();
   expect(person).toMatchObject({ name: "", email: "" });
@@ -543,13 +601,13 @@ test("a week is planned from the goal, once a day, and Sarvam's copy is deleted"
   const service = useSarvam(script);
   const site = app({ PLANNER_AGENT: "agent-1" });
   const cookie = await site.join();
-  expect(await site.get(cookie, "/api/week")).toEqual({ status: "none", week: null, again: true });
+  expect(await site.get(cookie, "/api/week")).toEqual({ status: "none", week: null, again: true, since: null });
   expect(await (await plan(site, cookie)).json()).toMatchObject({ status: "planning" });
   expect(await site.get(cookie, "/api/week")).toMatchObject({ status: "planning", again: false });
   expect(service.calls.find((c) => c.path === "/v1/responses")!.body.message.parts[0].text).toContain("Goal: AI engineer");
   script.week = WEEK;
   const done = await site.get(cookie, "/api/week");
-  expect(done).toMatchObject({ status: "ready", again: false });
+  expect(done).toMatchObject({ status: "ready", again: false, since: Date.now() });
   expect(done.week.days.map((d: any) => d.read?.url ?? null)).toEqual(["https://real.test/index", null, null, null, null, null, null]);
   expect(service.calls.filter((c) => c.path === "/v1/conversations/talk-1")).toHaveLength(1);
   expect(await spentBy(site)).toBeCloseTo(0.79, 2);

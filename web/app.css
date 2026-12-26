@@ -302,6 +302,8 @@ dialog.large .canvas.zoomed > .drawing, dialog.large .canvas.zoomed > .mermaid {
 .clips audio { width: 100%; max-width: 30rem; height: 44px; margin-top: 0.5rem; }
 .clips summary { width: fit-content; padding: 0.4rem 0; font-weight: 600; cursor: pointer; }
 .clips details p { max-width: 65ch; line-height: 1.55; }
+.again { width: 100%; display: grid; gap: 0.5rem; margin: 0.5rem 0; }
+.again .asks { margin: 0; max-width: none; }
 .week { width: 100%; display: grid; justify-items: start; gap: 1rem; margin: 1rem 0; }
 .week > p { max-width: 65ch; }
 .days { width: 100%; display: grid; margin: 0; padding: 0; list-style: none; }

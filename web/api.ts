@@ -1,5 +1,5 @@
 // Talking to our own server.
-import type { Board, CallLine, CallTicket, DubbedClip, ErrorCode, Exchange, LessonEvent, Me, Mode, Progress, SessionSummary, StoredFile, WeekState } from "../shared/lesson";
+import type { Board, CallLine, CallTicket, DubbedClip, ErrorCode, Exchange, LessonEvent, Me, Mode, ProgressReport, SessionSummary, StoredFile, WeekState } from "../shared/lesson";
 
 export class ApiError extends Error {
   constructor(readonly code: ErrorCode | "offline") {
@@ -31,7 +31,7 @@ export const api = {
   sessions: () => get<SessionSummary[]>("/api/sessions"),
   session: (id: string) => get<{ session: { id: string; mode: Mode; language: string; title: string }; exchanges: Exchange[] }>(`/api/sessions/${id}`),
   deleteSession: (id: string) => send("DELETE", `/api/sessions/${id}`),
-  progress: () => get<Progress>("/api/progress"),
+  progress: () => get<ProgressReport>("/api/progress"),
   files: () => get<StoredFile[]>("/api/files"),
   deleteFile: (id: string) => send("DELETE", `/api/files/${id}`),
   speakNote: (audio: Blob, language: string) => {

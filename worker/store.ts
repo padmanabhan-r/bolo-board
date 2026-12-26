@@ -1,5 +1,6 @@
 // Everything we keep, in Cloudflare D1: people and their minutes, sessions, what was said, and uploaded files.
-import { FREE_SECONDS, TRIAL_SECONDS, type Board, type Exchange, type Marks, type Mode, type Progress, type SessionSummary, type StoredFile, type Topic, type Week } from "../shared/lesson";
+import { FREE_SECONDS, TRIAL_SECONDS, type Board, type Comeback, type Exchange, type Marks, type Mode, type Progress, type SessionSummary, type StoredFile, type Topic, type Week } from "../shared/lesson";
+import type { Missed, Part } from "./missed";
 import { likeness, pack, unpack } from "./vectors";
 
 export interface Person {
@@ -53,6 +54,13 @@ export interface Passage {
 
 /** Less than this is too short for a question and its answer. */
 const SHORTEST_TURN = 15;
+const MISSED = "SELECT id, topic, board, explanation, parts, tries, due_at AS dueAt FROM missed WHERE person_id = ?";
+interface MissedRow extends Pick<Missed, "id" | "explanation" | "tries" | "dueAt"> {
+  topic: string;
+  board: string;
+  parts: string;
+}
+const missedFrom = (r: MissedRow | null): Missed | null => r && { ...r, topic: JSON.parse(r.topic) as Topic, board: JSON.parse(r.board) as Board, parts: JSON.parse(r.parts) as Part[] };
 const read = <T>(text: string | null): T | null => (text ? (JSON.parse(text) as T) : null);
 const PERSON = "SELECT id, name, email, picture, language, goal, agreed_at, seconds_used, invited FROM people WHERE id = ?";
 const FILES = "SELECT id, name, kind, status, pages, summary, job_id AS jobId FROM files WHERE person_id = ? ORDER BY created_at DESC, rowid DESC";
@@ -142,6 +150,7 @@ export class Store {
   /** Deletes everything about someone except the one-way code and the minutes used, so an account cannot be refilled. */
   async forget(id: string): Promise<void> {
     await this.db.batch([
+      this.db.prepare("DELETE FROM missed WHERE person_id = ?").bind(id),
       this.db.prepare("DELETE FROM exchanges WHERE session_id IN (SELECT id FROM sessions WHERE person_id = ?)").bind(id),
       this.db.prepare("DELETE FROM sessions WHERE person_id = ?").bind(id),
       this.db.prepare("DELETE FROM passages WHERE person_id = ?").bind(id),
@@ -296,6 +305,7 @@ export class Store {
 
   async deleteSession(personId: string, id: string): Promise<void> {
     await this.db.batch([
+      this.db.prepare("DELETE FROM missed WHERE session_id = ? AND person_id = ?").bind(id, personId),
       this.db.prepare("DELETE FROM exchanges WHERE session_id = (SELECT id FROM sessions WHERE id = ? AND person_id = ?)").bind(id, personId),
       this.db.prepare("DELETE FROM sessions WHERE id = ? AND person_id = ?").bind(id, personId),
     ]);
@@ -315,6 +325,36 @@ export class Store {
       areas: areas.results.map((a) => ({ ...a, area: a.area || "Your own questions", average: round(a.average) })),
       recent: recent.results.map((r) => ({ question: read<Topic>(r.topic)?.question ?? "", score: r.score, at: r.at })),
     };
+  }
+
+  // What answers left out
+
+  async missedOn(personId: string, question: string): Promise<Missed | null> {
+    return missedFrom(await this.db.prepare(`${MISSED} AND question = ?`).bind(personId, question).first<MissedRow>());
+  }
+  /** Null when it does not exist or belongs to someone else. */
+  async missed(personId: string, id: string): Promise<Missed | null> {
+    return missedFrom(await this.db.prepare(`${MISSED} AND id = ?`).bind(personId, id).first<MissedRow>());
+  }
+  async keepMissed(personId: string, sessionId: string, m: Omit<Missed, "id">): Promise<void> {
+    await this.db
+      .prepare(
+        `INSERT INTO missed (id, person_id, session_id, question, topic, board, explanation, parts, tries, due_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)
+         ON CONFLICT (person_id, question) DO UPDATE SET session_id = ?3, topic = ?5, board = ?6, explanation = ?7, parts = ?8, tries = ?9, due_at = ?10`,
+      )
+      .bind(crypto.randomUUID(), personId, sessionId, m.topic.question, write(m.topic), write(m.board), m.explanation, write(m.parts), m.tries, m.dueAt)
+      .run();
+  }
+  async dropMissed(personId: string, question: string): Promise<void> {
+    await this.db.prepare("DELETE FROM missed WHERE person_id = ? AND question = ?").bind(personId, question).run();
+  }
+  /** Soonest first. */
+  async comebacks(personId: string): Promise<Comeback[]> {
+    const { results } = await this.db
+      .prepare("SELECT id, question, parts, due_at AS dueAt FROM missed WHERE person_id = ? ORDER BY due_at, rowid LIMIT 50")
+      .bind(personId)
+      .all<{ id: string; question: string; parts: string; dueAt: number }>();
+    return results.map((r) => ({ ...r, parts: (JSON.parse(r.parts) as Part[]).map((p) => p.label) }));
   }
 
   /** Every question this person has already been asked in an interview. */

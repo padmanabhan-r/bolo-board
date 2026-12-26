@@ -1,15 +1,16 @@
 // The server half of Bolo Board. It holds the Sarvam key, keeps everyone's sessions and files, counts their minutes, and
 // runs the lessons.
 import { languageFor } from "../shared/languages";
-import { MAX_CALL_SECONDS, MAX_CLIP_SECONDS, MAX_DUB_SECONDS, MAX_FILE_BYTES, MAX_PRACTICE_SECONDS, SAMPLE_RATE, type ErrorCode, type Exchange, type LessonEvent, type Me, type Mode, type WeekState } from "../shared/lesson";
+import { MAX_CALL_SECONDS, MAX_CLIP_SECONDS, MAX_DUB_SECONDS, MAX_FILE_BYTES, MAX_PRACTICE_SECONDS, SAMPLE_RATE, type ErrorCode, type Exchange, type LessonEvent, type Me, type Mode, type ProgressReport, type WeekState } from "../shared/lesson";
 import { finishGoogle, noSession, sameSecret, sessionCookie, startGoogle, subjectFor, whoIs, type Google } from "./auth";
 import { Clips } from "./clips";
-import { askNext, type Source } from "./coach";
+import { askAgain, askNext, type Source } from "./coach";
 import { Files } from "./files";
 import { byId, examplesFor, isAI } from "./knowledge";
 import { drawPicture, teach, type Before, type Clip, type Learner, type Send } from "./lesson";
 import { CALLS_AT_ONCE, CALL_HOLD, agentFrom, callAddress, callRupees, linesFrom, review } from "./live";
 import { Planner, WEEK_HOLD } from "./planner";
+import { stillMissed } from "./missed";
 import { mark } from "./practice";
 import { Sarvam, SarvamError, type Message } from "./sarvam";
 import { Store, type Person, type PlanRow } from "./store";
@@ -150,7 +151,7 @@ async function answer(call: Call, pathname: string): Promise<Response> {
     case "GET /api/sessions":
       return json(await store.sessions(person.id));
     case "GET /api/progress":
-      return json(await store.progress(person.id));
+      return json({ ...(await store.progress(person.id)), comebacks: await store.comebacks(person.id) } satisfies ProgressReport);
     case "GET /api/files":
       return json(await files().list(person.id));
     case "POST /api/files":
@@ -355,7 +356,7 @@ async function week({ env, store }: Call, person: Person): Promise<WeekState> {
   }
   return weekState(row, now);
 }
-const weekState = (row: PlanRow | null, now: number): WeekState => ({ status: row?.status ?? "none", week: row?.week ?? null, again: !row || row.status === "failed" || (row.status === "ready" && now - row.madeAt >= DAY) });
+const weekState = (row: PlanRow | null, now: number): WeekState => ({ status: row?.status ?? "none", week: row?.week ?? null, again: !row || row.status === "failed" || (row.status === "ready" && now - row.madeAt >= DAY), since: row?.status === "ready" ? row.madeAt : null });
 
 async function planWeek(call: Call, person: Person): Promise<Response> {
   const { env, store } = call;
@@ -481,6 +482,9 @@ async function lesson({ request, env, ctx, store }: Call, personId: string, kind
   if (wanted && !session) throw new Refusal("not_found");
   const now = before(exchanges);
   if (kind === "practice" && !now.topic) throw new Refusal();
+  const again = kind === "question" ? field("again", 40) : "";
+  const earlier = again ? await store.missed(person.id, again) : kind === "practice" ? await store.missedOn(person.id, now.topic!.question) : null;
+  if (again && !earlier) throw new Refusal("not_found");
 
   const opening = session ? undefined : { id: crypto.randomUUID(), mode: (kind === "turn" ? "study" : "interview") as Mode, language: language.code };
   const sessionId = (session ?? opening)!.id;
@@ -513,7 +517,8 @@ async function lesson({ request, env, ctx, store }: Call, personId: string, kind
     send({ type: "session", id: sessionId });
     try {
       if (kind === "turn") await teach({ ...now, learner, clip: clips[0], text }, sarvam, send);
-      else if (kind === "practice") await mark({ ...now, topic: now.topic!, learner, clips }, sarvam, send);
+      else if (kind === "practice") await mark({ ...now, topic: now.topic!, explanation: now.explanation || (earlier?.explanation ?? ""), learner, clips, earlier: earlier?.board }, sarvam, send);
+      else if (earlier) await askAgain(earlier.topic, learner, sarvam, send);
       else {
         const source = field("source", 10) as Source;
         const [asked, progress] = await Promise.all([store.asked(person.id), store.progress(person.id)]);
@@ -528,6 +533,13 @@ async function lesson({ request, env, ctx, store }: Call, personId: string, kind
     // Practice is filed under the topic it was about, so progress can be shown by subject.
     if (record.marks) record.topic = now.topic;
     if (record.said || record.marks || record.board) await store.addExchange(sessionId, record);
+    const board = record.board ?? now.board;
+    if (record.marks && board?.kind === "sketch") {
+      const left = stillMissed(earlier, board, record.marks.covered, Date.now());
+      await (left ? store.keepMissed(person.id, sessionId, { ...left, topic: now.topic!, board, explanation: now.explanation || (earlier?.explanation ?? "") }) : store.dropMissed(person.id, now.topic!.question)).catch((error) =>
+        console.error("Could not keep what was missed:", error instanceof Error ? error.message : error),
+      );
+    }
     // Nothing was heard if nothing was spent, so a failed start costs the learner no time.
     const heard = sarvam.rupees > 0 ? heardSeconds : 0;
     const secondsLeft = await store.settle(hold, heard + sarvam.spoken, sarvam.rupees);

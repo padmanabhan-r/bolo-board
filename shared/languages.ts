@@ -17,4 +17,10 @@ export const LANGUAGES = [
 export type Language = (typeof LANGUAGES)[number];
 export type LanguageCode = Language["code"];
 
+/** The language something is written in, by its letters. Hindi and Marathi share theirs, so the learner's own language is tried first. */
+export function writtenIn(text: string, own: Language): Language {
+  const fits = ({ script }: Language) => script !== "Latin" && new RegExp(`\\p{Script=${script === "Odia" ? "Oriya" : script}}`, "u").test(text);
+  return fits(own) ? own : (LANGUAGES.find(fits) ?? LANGUAGES[0]);
+}
+
 export const languageFor = (code: unknown): Language | undefined => LANGUAGES.find((l) => l.code === code);

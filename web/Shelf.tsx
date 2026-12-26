@@ -1,7 +1,7 @@
 // Everything a learner comes back to: past sessions, marks by subject, and the files the tutor teaches from.
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { languageFor } from "../shared/languages";
-import { FILE_TYPES, MAX_CLIP_SECONDS, MAX_FILES, type Me, type Progress, type SessionSummary, type StoredFile } from "../shared/lesson";
+import { LANGUAGES, languageFor, writtenIn } from "../shared/languages";
+import { FILE_TYPES, MAX_CLIP_SECONDS, MAX_FILES, type Comeback, type Me, type ProgressReport, type SessionSummary, type StoredFile } from "../shared/lesson";
 import { api } from "./api";
 import { Clips } from "./Clips";
 import { Delete } from "./Delete";
@@ -87,7 +87,7 @@ export function Sessions() {
 }
 
 export function ProgressPage({ me, lesson }: { me: Me; lesson: Lesson }) {
-  const { data, problem, reload } = useLoad<Progress>(api.progress);
+  const { data, problem, reload } = useLoad<ProgressReport>(api.progress);
   const weakest = data?.areas[0];
   return (
     <Shell title="Your progress">
@@ -112,6 +112,7 @@ export function ProgressPage({ me, lesson }: { me: Me; lesson: Lesson }) {
               </>
             )}
           </p>
+          <Comebacks me={me} lesson={lesson} all={data.comebacks} />
           <table className="areas">
             <caption>Average marks by subject, weakest first</caption>
             <thead>
@@ -136,7 +137,7 @@ export function ProgressPage({ me, lesson }: { me: Me; lesson: Lesson }) {
               ))}
             </tbody>
           </table>
-          <WeekPlan me={me} lesson={lesson} marked />
+          <WeekPlan me={me} lesson={lesson} marked comebacks={data.comebacks} />
           <h2>Latest answers</h2>
           <ul className="rows">
             {data.recent.map((r, i) => (
@@ -152,6 +153,49 @@ export function ProgressPage({ me, lesson }: { me: Me; lesson: Lesson }) {
         </>
       )}
     </Shell>
+  );
+}
+
+/** Some, and how many more. */
+const few = (names: string[], most = 3) => names.slice(0, most).join(", ") + (names.length > most ? ` and ${names.length - most} more` : "");
+/** The most shown at once. The rest take their place as these are cleared. */
+const AT_ONCE = 5;
+
+/** Questions whose answers left something out, back on a later day. */
+function Comebacks({ me, lesson, all }: { me: Me; lesson: Lesson; all: Comeback[] }) {
+  if (!all.length) return null;
+  const due = all.filter((c) => c.dueAt <= Date.now());
+  const later = all.length - due.length;
+  return (
+    <section className="again">
+      <h2>Come back to these</h2>
+      {due.length > 0 && (
+        <ul className="asks">
+          {due.slice(0, AT_ONCE).map((c) => (
+            <li key={c.id}>
+              <button
+                disabled={me.secondsLeft <= 0 || !me.open}
+                onClick={() => {
+                  lesson.queueAgain(c.id);
+                  go("/interview");
+                }}
+              >
+                <span>
+                  <span lang={writtenIn(c.question, languageFor(me.language) ?? LANGUAGES[0]).code}>{c.question}</span>
+                  <small>You left out: {few(c.parts)}</small>
+                </span>
+                <Icon name="again" size={20} />
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <p className="note">
+        {due.length > AT_ONCE && `${due.length - AT_ONCE} more after these. `}
+        {due.length > 0 && "Say what you missed and it drops off the list. "}
+        {later > 0 && (due.length ? `${later} more ${later === 1 ? "comes" : "come"} back in the next few days.` : `Nothing today. ${later === 1 ? "One question comes" : `${later} questions come`} back in the next few days, with the parts you left out.`)}
+      </p>
+    </section>
   );
 }
 
@@ -409,7 +453,7 @@ export const Privacy = () => (
       <p>A recording you add is cut to its first minute on your own device, and only that minute is sent. Sarvam AI turns it into speech in your language with one of its own voices, never a copy of the speaker's. Sarvam may hold the clip for a limited time. We keep the new version and its words until you delete them, and we do not keep the original.</p>
       <p>To plan your week, an agent run by Sarvam AI gets what you are preparing for and your marks by subject, never your name, email address or files. It searches the web for them. Once the plan is ready, we delete the conversation at Sarvam and keep the plan.</p>
       <h2>What we keep</h2>
-      <p>If you sign in with Google, your name, email address and picture. The language and goal you chose. The text of what you asked and what the tutor said, the drawings, and your marks. The files you upload, and the searchable passages made from them. It all sits in our Cloudflare account, and only you can open it from the app.</p>
+      <p>If you sign in with Google, your name, email address and picture. The language and goal you chose. The text of what you asked and what the tutor said, the drawings, your marks, and the parts you left out, so they can come back. The files you upload, and the searchable passages made from them. It all sits in our Cloudflare account, and only you can open it from the app.</p>
       <h2>Who else handles it</h2>
       <p>
         Sarvam AI processes your speech, questions and files to run the lesson, and may hold them for a limited time under <a href="https://www.sarvam.ai/privacy-policy">its own policy</a>. Cloudflare hosts the app. To check facts, our server looks up the subject of a question in Wikipedia, as a few words such as "photosynthesis". It never sends your name, voice or files there. Nobody else gets anything. There are no ads and no trackers.

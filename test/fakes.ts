@@ -11,6 +11,7 @@ export function database(): D1Database {
   db.exec(readFileSync("migrations/0003_meaning.sql", "utf8"));
   db.exec(readFileSync("migrations/0004_live.sql", "utf8"));
   db.exec(readFileSync("migrations/0005_clips_and_plans.sql", "utf8"));
+  db.exec(readFileSync("migrations/0006_missed.sql", "utf8"));
   const prepare = (sql: string) => {
     const statement = (values: any[]) => ({
       bind: (...next: any[]) => statement(next),

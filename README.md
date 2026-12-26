@@ -88,7 +88,8 @@ Switch to हिन्दी in the same session and keep going:
    tutor can teach from it: ask what the lecturer compared an index to, and it knows.
 8. **Know what to do tomorrow.** Say what you are preparing for and get a planned week: one focus a day, a page worth reading, and questions you
    tap to start the lesson.
-9. **Come back.** Every session is saved with its drawings and marks. Add your notes, and the tutor teaches from them and tells you
+9. **Come back.** Every session is saved with its drawings and marks. What you left out of an answer returns a day later, then after three days,
+   then a week, until you say it. Add your notes, and the tutor teaches from them and tells you
    which file an answer came from.
 
 ## Drawings that suit the question
@@ -132,7 +133,7 @@ request got stuck; a spare one now starts after 5.5 s. After an English answer, 
 | An 18-second English clip, from adding it to hearing it in Hindi, on 26 December | 72 s |
 | A planned week, from the tap to seven days on the page, on 26 December | 13 s |
 
-The code has 142 automated tests. They use no key and make no paid calls.
+The code has 149 automated tests. They use no key and make no paid calls.
 
 ## The tech, part by part
 

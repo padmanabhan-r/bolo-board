@@ -1,13 +1,14 @@
 // The planned week: seven days of study made for this learner's goal and weakest subjects, each with questions to tap and ask.
 import { useEffect, useState } from "react";
-import type { Me, WeekState } from "../shared/lesson";
+import type { Comeback, Me, WeekState } from "../shared/lesson";
+import { LANGUAGES, languageFor, writtenIn } from "../shared/languages";
 import { api } from "./api";
 import { Icon } from "./Icons";
 import type { Lesson } from "./room";
 import { Link, go } from "./router";
-import { problemOf } from "./words";
+import { daysBetween, problemOf } from "./words";
 
-export function WeekPlan({ me, lesson, marked }: { me: Me; lesson: Lesson; marked: boolean }) {
+export function WeekPlan({ me, lesson, marked, comebacks = [] }: { me: Me; lesson: Lesson; marked: boolean; comebacks?: Comeback[] }) {
   const [state, setState] = useState<WeekState | null>(null);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState("");
@@ -33,7 +34,13 @@ export function WeekPlan({ me, lesson, marked }: { me: Me; lesson: Lesson; marke
     lesson.queue(question);
     go("/");
   };
+  const comeBack = (id: string) => {
+    lesson.queueAgain(id);
+    go("/interview");
+  };
   const week = state?.week;
+  /** What comes back on each day. Anything overdue belongs to today. */
+  const backOn = (day: number) => (state?.since ? comebacks.filter((c) => daysBetween(state.since!, Math.max(c.dueAt, Date.now())) === day) : []);
   if (!me.planner && !week) return null;
   return (
     <section className="week">
@@ -63,6 +70,16 @@ export function WeekPlan({ me, lesson, marked }: { me: Me; lesson: Lesson; marke
                       <li key={question}>
                         <button className="plain ask" disabled={me.secondsLeft <= 0 || !me.open} onClick={() => ask(question)}>
                           <Icon name="chat" size={18} /> {question}
+                        </button>
+                      </li>
+                    ))}
+                    {backOn(i).map((c) => (
+                      <li key={c.id}>
+                        <button className="plain ask" disabled={me.secondsLeft <= 0 || !me.open} onClick={() => comeBack(c.id)}>
+                          <Icon name="again" size={18} />{" "}
+                          <span>
+                            Come back to: <span lang={writtenIn(c.question, languageFor(me.language) ?? LANGUAGES[0]).code}>{c.question}</span>
+                          </span>
                         </button>
                       </li>
                     ))}
