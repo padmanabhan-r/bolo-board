@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="assets/banner.jpg" width="100%" alt="Bolo Board: a Hindi question about RAG, the answer being spoken, and the diagram half inked and half still in pencil">
+<img src="assets/banner.jpg" width="100%" alt="Bolo Board: a lesson on photosynthesis in English, and in front of it one on vaccines in Hindi, each drawn as it is spoken">
 
 # बोलो Board
 
@@ -34,7 +34,7 @@
 You know how RAG works. You have built it. Then somebody across the table says "explain it to me", in English, and the words
 scatter. It happens with photosynthesis before a board exam and with GST in a job interview too.
 
-बोलो means "speak". Bolo Board is where you practise speaking. Ask about anything, the way you'd ask a friend, in Tamil or Hindi
+बोलो means "speak". Bolo Board is where you practise speaking. Ask about anything, the way you'd ask a friend, in English, Hindi
 or any of eleven languages. A tutor answers out loud, and as it talks, the idea gets drawn in front of you, each part
 inked at the moment it is named. The technical words stay in English, because those are the ones your exam or interviewer will use.
 
@@ -49,8 +49,8 @@ Built for the **Sarvam Year-End Hackathon**, in the track **Learn a New Skill**.
 
 Open **[bolo-board.limbofleviticus.workers.dev](https://bolo-board.limbofleviticus.workers.dev)** and press **Hear a sample
 lesson**. No sign-in. Someone asks why RAG fails, and nine seconds after you opened the page the tutor is answering and drawing.
-Stay for the second half: the same person tries it in English, gets marked, and sees what they left out. Change the language beside
-the button and play it again.
+Stay for the second half: the same person tries it themselves, gets marked, and sees what they left out. Then press **Now hear it in
+हिन्दी** for the same lesson in Hindi, or pick any other language beside the button.
 
 ## How it works
 
@@ -59,7 +59,11 @@ the button and play it again.
    inked when the tutor gets to it. The part being explained turns red.
 3. **Dig in.** Tap any part of the drawing to ask about it, or interrupt and ask something else.
 
-![A Tamil question about retrievers. The spoken sentence is highlighted, the parts named so far are inked and the rest are still in pencil](assets/screens/study.jpg)
+![A question about photosynthesis, asked in English. The spoken sentence is highlighted, the parts named so far are inked and the rest are still in pencil](assets/screens/study.jpg)
+
+Switch to हिन्दी in the same session and keep going:
+
+![The next question, about vaccines, asked and answered in Hindi. The technical words stay in English, and a new drawing appears as the tutor speaks](assets/screens/hindi.jpg)
 
 4. **Say it in English.** Up to 90 seconds, out loud. You get marks for being correct, complete and clear.
 5. **See the gap.** What you covered gets a tick. What you never mentioned goes back to a dashed sketch, and the board names it. The tutor explains the biggest gap in your own language,
@@ -71,8 +75,8 @@ the button and play it again.
 <th width="30%">On a phone</th>
 </tr>
 <tr>
-<td valign="top"><img src="assets/screens/marks.jpg" width="100%" alt="An English answer marked 8.1 out of 10. The parts it covered have ticks, and the two it missed, the tokenizer and the answer, are dashed"></td>
-<td valign="top"><img src="assets/screens/phone.jpg" width="100%" alt="The same session on a phone, with the marks under the drawing"></td>
+<td valign="top"><img src="assets/screens/marks.jpg" width="100%" alt="A spoken English answer about vaccines, marked 7.9 out of 10, with the advice in Hindi. The parts it covered have ticks, and the two it missed, the injection and innate immunity, are dashed"></td>
+<td valign="top"><img src="assets/screens/phone.jpg" width="100%" alt="The photosynthesis lesson on a phone, with the drawing above the words being spoken"></td>
 </tr>
 </table>
 

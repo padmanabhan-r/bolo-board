@@ -15,12 +15,13 @@ import poster from "./poster.json";
 
 export function Welcome({ me, lesson, onIn }: { me: Me; lesson: Lesson; onIn: () => void }) {
   const room = useSyncExternalStore(lesson.subscribe, lesson.read);
-  const [code, setCode] = useState<LanguageCode>("hi-IN");
+  const [code, setCode] = useState<LanguageCode>("en-IN");
   const [problem, setProblem] = useState(new URLSearchParams(location.search).get("signin") === "failed" ? "Google sign-in didn't finish. Try again." : "");
   const playing = room.steps.length > 0;
   useEffect(() => lesson.stop, [lesson]);
 
-  const play = async () => {
+  const play = async (code: LanguageCode) => {
+    setCode(code);
     setProblem("");
     try {
       const res = await fetch(`/samples/${code}/lesson.json`);
@@ -78,8 +79,12 @@ export function Welcome({ me, lesson, onIn }: { me: Me; lesson: Lesson; onIn: ()
                 </select>
                 <Icon name="down" size={18} />
               </label>
-              {room.phase === "idle" ? (
-                <button className="plain" onClick={() => void play()}>
+              {room.phase === "idle" && playing && code === "en-IN" ? (
+                <button className="plain" onClick={() => void play("hi-IN")}>
+                  <Icon name="play" size={18} /> Now hear it in <span lang="hi-IN">हिन्दी</span>
+                </button>
+              ) : room.phase === "idle" ? (
+                <button className="plain" onClick={() => void play(code)}>
                   <Icon name="play" size={18} /> {playing ? "Play it again" : "Hear a sample lesson"}
                 </button>
               ) : (

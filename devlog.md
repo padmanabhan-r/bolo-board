@@ -15,9 +15,9 @@
 - **AI models (product):** `saaras:v4`, `bulbul:v4-flash`, `sarvam-105b-conversations`, `sarvam-prism`, `embeddinggemma-2`, `deepseekv4.1-flash-1214`, `deepseekv4.1-flash-1017`
 - **Track:** Learn a New Skill
 - **Sarvam products used:** Saaras v4, Bulbul v4 Flash, Sarvam 105B, Prism, Embeddings, Document AI, Token Factory, Mayura, Dictate, Voice Agents, Content Studio (Dubbing), Managed Agents
-- **Credits spent:** about Rs 215
+- **Credits spent:** about Rs 222
 - **Started:** 2026-12-25T18:15:43+05:30
-- **Last updated:** 2026-12-26T08:30:00+05:30
+- **Last updated:** 2026-12-26T08:35:00+05:30
 
 ## Log
 
@@ -156,3 +156,11 @@ weakest subjects, with questions you tap to start a lesson (`worker/planner.ts`,
 - **Tests:** `npm test` ran, 138 passed. Type checks and build passed.
 - **Fixed:** Someone opening the page during an update could be left with a broken copy for as long as their browser kept it. Browsers now check for a new
   copy on each visit (`public/_headers`).
+
+### 2026-12-26 - the sample starts in English, then Hindi
+The sample lesson on the front page now opens in English, and one tap plays it again in Hindi (`web/Welcome.tsx`). The other nine languages are still in the
+list beside it. The pictures in the README come from one real session that did the same: photosynthesis in English, vaccines in Hindi.
+
+- **Fixed:** The tutor always took its examples from one country. Now it uses examples anyone would recognise, and never assumes a country, a currency or an
+  exam board unless the learner names one (`worker/lesson.ts`).
+- **Tests:** `npm test` ran, 138 passed. Type checks and build passed.
