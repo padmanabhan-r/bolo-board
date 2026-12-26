@@ -50,6 +50,14 @@ export function marksFrom(scores: Record<"correct" | "complete" | "clear", numbe
   return { correct, complete, clear, covered, total: Math.round(total * 10) / 10 };
 }
 
+const STRONGER = `You give a learner their own spoken answer back, made stronger, so they can say it next time.
+- Keep each of their sentences that is right, almost word for word and in their order. Fix only mistakes.
+- Then add two sentences, or three at most: the missing step that explains why it works, and what it leads to. Leave the rest of what they missed out. Put each where it belongs in the story, joined with words such as "because", "so" or "later", as simply as the learner speaks.
+- It must sound like one person explaining, never like a list of parts.
+- If their main idea is wrong, replace it with the right one.
+- The first sentence answers the question. Plain spoken English, at most 90 words in all.
+- No lists, symbols, headings or quotation marks. Reply with the answer only.`;
+
 export async function mark({ learner, clips, topic, board, explanation, earlier }: Practice, sarvam: Sarvam, send: Send): Promise<void> {
   const { language } = learner;
   const parts = await Promise.all(clips.map((c) => sarvam.transcribe(c.wav, c.seconds, "en-IN", termsFor(board ?? earlier ?? null, isAI(topic.area)))));
@@ -69,17 +77,16 @@ export async function mark({ learner, clips, topic, board, explanation, earlier 
     sarvam.decide({ interview_question: topic.question, reference: reference || "Judge by what an expert in the subject would expect.", learner_answer: said }, SCALES),
     covered,
   ]).then(([scores, parts]) => send({ type: "marks", marks: marksFrom({ correct: scores.correct.score ?? 0, complete: scores.complete.score ?? 0, clear: scores.clear.score ?? 0 }, parts) }));
-  const stronger = sarvam
-    .writeAll(
-      [
-        {
-          role: "system",
-          content:
-            "Rewrite the learner's interview answer as the strong version they could say next time. Keep their order and their good phrases, correct what is wrong, and add what is missing from the reference. Plain spoken English. The first sentence answers the question. Five or six short sentences, at most 95 words in all. No lists, symbols, headings or quotation marks. Reply with the answer only.",
-        },
-        { role: "user", content: about },
-      ],
-      400,
+  // Their own words come first and the full answer is only for checking, or the model reads that back instead of theirs.
+  const stronger = Promise.all([picture, covered])
+    .then(([p, parts]) =>
+      sarvam.writeAll(
+        [
+          { role: "system", content: STRONGER },
+          { role: "user", content: `Question: ${topic.question}\n\nThe learner's answer, written down by a machine that may mishear a word:\n${said}\n${missing(p, parts)}${reference ? `\nFor checking facts only. Never copy a sentence from here:\n${reference}\n` : ""}\nNow the learner's answer, made stronger:` },
+        ],
+        400,
+      ),
     )
     .then((text) => send({ type: "stronger", text }))
     .catch(lost("The stronger answer"));
@@ -108,6 +115,12 @@ export async function mark({ learner, clips, topic, board, explanation, earlier 
   for (const sentence of [...ready, rest.trim()].filter(Boolean)) speech.say(sentence);
   await Promise.all([speech.finished(), stronger]);
   if (failure) throw failure.error;
+}
+
+/** The parts of the drawing they did not mention, for the stronger answer. */
+function missing(board: Board | null, covered: string[] | null): string {
+  const shapes = board?.kind === "sketch" && covered ? shapesOf(board.drawing).filter((s) => !covered.includes(s.id)) : [];
+  return shapes.length ? `\nWhat they left out: ${shapes.map((s) => s.label.replaceAll("\n", " ")).join("; ")}\n` : "";
 }
 
 /** What the board is about to show as covered and as missing, for the coach. */

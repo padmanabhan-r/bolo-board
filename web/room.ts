@@ -203,27 +203,34 @@ export class Lesson {
     this.#page(key, { board, state: board ? "ready" : "none", inking: true });
   }
 
-  /** Plays a recorded lesson with the same board and voice as a live one. */
-  async play(scenes: Scene[], clip: (name: string) => Promise<ArrayBuffer | null>) {
+  /** Plays a recorded lesson with the same board and voice as a live one. Scenes before `from` are shown but not played, and `from` starts with the tutor. */
+  async play(scenes: Scene[], clip: (name: string) => Promise<ArrayBuffer | null>, from = 0) {
     this.begin("study");
     this.#player.unlock();
     const turn = this.#turn;
     const gone = () => turn !== this.#turn;
     const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
     // Everything is fetched at once, so there is no wait between sentences.
-    const voices = scenes.map((s) => ({ learner: clip(s.voice), tutor: s.clips.map(clip) }));
+    const voices = scenes.map((s, i) => ({ learner: from && i <= from ? null : clip(s.voice), tutor: i < from ? [] : s.clips.map(clip) }));
     for (const [i, { kind, heard, events }] of scenes.entries()) {
       const { learner, tutor } = voices[i]!;
       this.#step(kind, "");
-      this.#set({ phase: "listening", hearing: kind });
-      this.#player.add({ index: -1, audio: learner });
-      await learner.catch(() => null);
-      await pause(600);
-      if (gone()) return;
+      if (learner) {
+        this.#set({ phase: "listening", hearing: kind });
+        this.#player.add({ index: -1, audio: learner });
+        await learner.catch(() => null);
+        await pause(600);
+        if (gone()) return;
+      }
       this.#last({ heard });
       await this.#player.finished();
       if (gone()) return;
       this.#set({ phase: "thinking", hearing: null });
+      if (i < from) {
+        for (const event of events) if (event.type !== "audio") this.#handle(event);
+        this.#last({ whole: true });
+        continue;
+      }
       await pause(700);
       if (gone()) return;
       for (const event of events) {

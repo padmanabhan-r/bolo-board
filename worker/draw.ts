@@ -32,6 +32,8 @@ What the parts mean:
 What makes it good:
 - Draw how the thing really works inside, with the real names of its parts. An example value says what it is an example of, inside the part it belongs to ("e.g. leave policy, page 4"); never leave one on its own in free space. Never a plain row of boxes that only repeats the steps.
 - Choose the picture that suits the idea: two regions side by side for a comparison; a loop with its exit for a cycle or an agent; a strip and cells for tokens and attention; stages in regions for a system; a decision ladder for a choice; a panel for rules or a worked example.
+- Show the main point, the one in the caption, as a part or an arrow. When something made in one region matters in another, draw the arrow between them.
+- An arrow means that one thing leads to, feeds or acts on the next. Things that happen side by side stand side by side; never chain them because the answer lists them in that order.
 - Use 6 to 14 shapes and at least two or three different kinds. Add the one detail an expert would add, such as the failure path, the exception or the number to watch.
 - Leave at least 40 between shapes that have an arrow between them, 70 if the arrow has a label. Labels on arrows are one to three words. Details are at most five words each.
 - Arrows are written by name; their path is worked out for you. They join anything with a name: shapes, strips and panels, never a region or a text.

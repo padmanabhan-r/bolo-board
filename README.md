@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="assets/banner.jpg" width="100%" alt="Bolo Board: a lesson on photosynthesis in English, and in front of it one on vaccines in Hindi, each drawn as it is spoken">
+<img src="assets/banner.jpg" width="100%" alt="Bolo Board: a lesson on vaccines drawn as it is spoken in Hindi, and in front of it a marked English answer, with the parts it left out dashed on the drawing">
 
 # Bolo Board (बोलो Board)
 
@@ -92,7 +92,7 @@ Three minutes, from the first question to the mock interview, in English and Hin
    then shows a stronger answer in English. One tap puts it into your own language, so you know what you are practising.
 
 6. **Face an interview.** The interviewer asks first: about the job or exam you are preparing for, your weakest subject, or something from your own
-   resume. Feeling brave? Take a live one: five minutes with an interviewer who listens, follows up on what you just said and lets you interrupt.
+   resume. Feeling brave? Take a live one, with an invite code: five minutes with an interviewer who listens, follows up on what you just said and lets you interrupt.
    Feedback and a stronger answer come right after. The front page has a real one to read, no code needed.
 7. **Come back.** Every session is saved with its drawings and marks. What you left out of an answer returns a day later, then after three days,
    then a week, until you say it.
@@ -100,7 +100,7 @@ Three minutes, from the first question to the mock interview, in English and Hin
 **Also in the app**
 
 - **Bring your notes.** Add files, or just talk for 28 seconds. The tutor teaches from them and tells you which file an answer came from.
-- **Bring your lecture.** Add a recording of someone teaching in a language you follow slowly. A minute later you hear it in your own, and the
+- **Bring your lecture**, with an invite code. Add a recording of someone teaching in a language you follow slowly. A minute later you hear it in your own, and the
    tutor can teach from it: ask what the lecturer compared an index to, and it knows.
 - **Know what to do tomorrow.** Say what you are preparing for and get a planned week: one focus a day, a page worth reading, and questions you
    tap to start the lesson.

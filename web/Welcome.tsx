@@ -8,6 +8,7 @@ import { BoardPanel } from "./BoardPanel";
 import { Drawing } from "./Drawing";
 import { CallExample, ClipExample } from "./Examples";
 import { Icon } from "./Icons";
+import { Sketching } from "./Picture";
 import { Link } from "./router";
 import type { Lesson } from "./room";
 import { Conversation } from "./Talk";
@@ -26,8 +27,10 @@ export function Welcome({ me, lesson, onIn }: { me: Me; lesson: Lesson; onIn: ()
   const playing = room.steps.length > 0;
   useEffect(() => lesson.stop, [lesson]);
 
+  // The board is empty until the tutor starts to draw.
+  const starting = playing && room.phase !== "idle";
   const isReal = about === "vaccines" && REAL.includes(code);
-  const play = async (code: LanguageCode, about: About) => {
+  const play = async (code: LanguageCode, about: About, from = 0) => {
     setCode(code);
     setAbout(about);
     setProblem("");
@@ -35,7 +38,7 @@ export function Welcome({ me, lesson, onIn }: { me: Me; lesson: Lesson; onIn: ()
       const res = await fetch(`/samples/${about === "vaccines" && REAL.includes(code) ? "real/" : ""}${code}/lesson.json`);
       if (!res.ok || !res.headers.get("content-type")?.includes("json")) throw new Error("missing");
       const scenes = (await res.json()) as Scene[];
-      await lesson.play(scenes, async (name) => (await fetch(`/samples/${name}.mp3`)).arrayBuffer());
+      await lesson.play(scenes, async (name) => (await fetch(`/samples/${name}.mp3`)).arrayBuffer(), from);
     } catch {
       setProblem("The sample didn't load. Check your connection and try again.");
     }
@@ -49,14 +52,20 @@ export function Welcome({ me, lesson, onIn }: { me: Me; lesson: Lesson; onIn: ()
         ) : (
           <section className="panel board" aria-label="Board">
             <header>
-              <h2>{(poster as unknown as DrawingData).title}</h2>
+              <h2>{starting ? "" : (poster as unknown as DrawingData).title}</h2>
             </header>
-            <div className="canvas">
-              <Drawing drawing={poster as unknown as DrawingData} inking />
-            </div>
-            <footer>
-              <p className="caption">{poster.caption}</p>
-            </footer>
+            {starting ? (
+              <Sketching words="Listening to the question…" />
+            ) : (
+              <>
+                <div className="canvas">
+                  <Drawing drawing={poster as unknown as DrawingData} inking />
+                </div>
+                <footer>
+                  <p className="caption">{poster.caption}</p>
+                </footer>
+              </>
+            )}
           </section>
         )}
         <aside>
@@ -65,7 +74,7 @@ export function Welcome({ me, lesson, onIn }: { me: Me; lesson: Lesson; onIn: ()
           ) : (
             <div className="pitch">
               <h1>Ask in your language. Watch it get drawn. Say it in English.</h1>
-              <p>A voice tutor for anything you want to understand. It explains out loud in eleven languages, draws every answer as it talks, then listens while you practise saying it yourself.</p>
+              <p>A voice tutor for anything you want to understand. It explains out loud in eleven languages and draws as it talks. Then you explain it back, and the drawing shows what you left out.</p>
             </div>
           )}
           <div className="dock">
@@ -101,6 +110,11 @@ export function Welcome({ me, lesson, onIn }: { me: Me; lesson: Lesson; onIn: ()
                 </button>
               )}
             </div>
+            {starting && !room.steps.some((s) => s.marks) && (
+              <button className="link skip" onClick={() => void play(code, about, 1)}>
+                Skip to the marks
+              </button>
+            )}
             {room.phase === "idle" && REAL.includes(code) && (
               <button className="link other" onClick={() => void play(code, about === "rag" ? "vaccines" : "rag")}>
                 {about === "rag" ? "Or hear one about vaccines" : "Or hear one about AI: why RAG fails"}

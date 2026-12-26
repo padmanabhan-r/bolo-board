@@ -1,4 +1,5 @@
 // What was said, in balloons, and the button to talk.
+import { added } from "../shared/added";
 import { useEffect, useRef, useState } from "react";
 import { MAX_CLIP_SECONDS, MAX_PRACTICE_SECONDS, WIKIPEDIA, type Marks } from "../shared/lesson";
 import { Icon } from "./Icons";
@@ -89,7 +90,7 @@ function Exchange({ step, session, language, speaking, busy }: { step: Step; ses
           <summary>
             A stronger answer <Icon name="down" size={18} />
           </summary>
-          <p lang="en-IN">{stronger}</p>
+          <Stronger text={stronger} said={heard} />
           {session && language !== "en-IN" && <Meaning key={language} session={session} answer={stronger} language={language} />}
         </details>
       )}
@@ -98,6 +99,17 @@ function Exchange({ step, session, language, speaking, busy }: { step: Step; ses
           {PROBLEMS[problem]}
         </p>
       )}
+    </>
+  );
+}
+
+/** Their own answer, made stronger. What they did not say yet is highlighted. */
+function Stronger({ text, said }: { text: string; said: string }) {
+  const parts = added(text, said);
+  return (
+    <>
+      <p lang="en-IN">{parts.map((p, i) => (p.isNew ? <mark key={i}>{p.text}</mark> : p.text))}</p>
+      {parts.some((p) => p.isNew) && <p className="key"><mark>Highlighted</mark> is what to add next time.</p>}
     </>
   );
 }

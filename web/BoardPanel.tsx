@@ -40,7 +40,7 @@ export function BoardPanel({ room, onShow, onPick, onBroken }: Props) {
   const caption = marks?.covered && board?.kind === "sketch" ? <Covered shapes={shapesOf(board.drawing)} covered={marks.covered} /> : words && <p className="caption">{words}</p>;
 
   return (
-    <section className={`panel board${following ? " following" : ""}${marks && !live ? " marked" : ""}`} aria-label="Board">
+    <section className={`panel board${following ? " following" : ""}${marks ? " marked" : ""}`} aria-label="Board">
       <header>
         <h1>{state === "hidden" ? "Your interviewer asks" : board ? titleOf(board) : topic.question}</h1>
         <div className="tools">

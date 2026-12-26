@@ -148,7 +148,7 @@ export function Formula({ tex }: { tex: string }) {
 }
 
 /** Stands in for a picture that is on its way: faint pencil lines being laid out. */
-export function Sketching() {
+export function Sketching({ words = "Drawing it for you…" }: { words?: string }) {
   return (
     <div className="sketching" role="status">
       <svg viewBox="0 0 900 460" aria-hidden="true">
@@ -161,7 +161,7 @@ export function Sketching() {
         <rect x="300" y="260" width="290" height="120" rx="14" />
         <path d="M755 150v170H590" />
       </svg>
-      <p>Drawing it for you…</p>
+      <p>{words}</p>
     </div>
   );
 }

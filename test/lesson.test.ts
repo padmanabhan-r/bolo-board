@@ -216,9 +216,11 @@ test("the advice is told what the board shows as missing", async () => {
   const run = listen(spoken);
   await mark(answered, run.client, run.send);
   const asked = run.to("/v2/chat/completions").map((c) => c.body.messages[1].content as string);
-  const coach = asked.find((text) => text.includes("left out"))!;
+  const coach = asked.find((text) => text.includes("shown as missing"))!;
   expect(coach).toContain("shown with a tick: Search\n");
   expect(coach).toContain("shown as missing: Question; Answer\n");
+  const stronger = asked.find((text) => text.startsWith("Question: "))!;
+  expect(stronger.indexOf("The learner's answer")).toBeLessThan(stronger.indexOf("What they left out: Question; Answer\n"));
 });
 
 test("marks arrive even when the advice and the stronger answer fail", async () => {
