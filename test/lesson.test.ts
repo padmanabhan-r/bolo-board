@@ -1,4 +1,5 @@
 import { expect, test } from "vitest";
+import { shapesOf } from "../shared/drawing";
 import { languageFor } from "../shared/languages";
 import type { Board, LessonEvent } from "../shared/lesson";
 import { readSketch } from "../shared/sketch";
@@ -111,6 +112,38 @@ test("a follow-up keeps the board as it is", async () => {
   expect(run.types()).not.toContain("topic");
   expect(run.types()).not.toContain("board");
   expect(run.types()).toContain("audio");
+});
+
+const xylem = { transcript: "How does water get from the roots to the leaves?", kind: "follow_up", place: "off_it", subject: "Science", facts: "Water rises through the xylem." };
+
+test("a follow-up that leaves the drawing behind gets a page of its own", async () => {
+  const run = await lesson(later, xylem);
+  expect(run.of("topic")).toEqual([{ type: "topic", topic: { id: "", question: xylem.transcript, area: "Science" }, drawing: true }]);
+  expect(run.of("board")[0]!.board).toMatchObject({ kind: "sketch" });
+  expect(drawing(run)).toContain("Water rises through the xylem.");
+  expect(drawing(run)).toContain(`Question: ${xylem.transcript}`);
+  // The old parts are no longer beside the tutor, so it does not lean on their names.
+  expect(run.to("/v2/chat/completions").find((c) => c.body.stream && c.body.messages[0].content.includes("You are the tutor"))!.body.messages[0].content).not.toContain("On the board now");
+  // Deciding this takes no trip of its own, so the voice starts as soon as before.
+  expect(run.to("/v2/systemone")).toHaveLength((await lesson(later, { ...xylem, place: "on_it" })).to("/v2/systemone").length);
+});
+
+test("a follow-up that keeps its written notes is drawn from what the tutor says", async () => {
+  const run = await lesson({ ...later, topic: { id: "00-q02", question: "What is RAG?", area: "Must Know" } }, { ...xylem, answer: "Training pulls matching pairs together." });
+  expect(run.of("topic")[0]!.topic.area).toBe("Must Know");
+  expect(drawing(run)).toContain("Training pulls matching pairs together.");
+  expect(run.types().indexOf("say")).toBeLessThan(run.types().indexOf("board"));
+});
+
+test("a question about a part on the board keeps the drawing, however it is asked", async () => {
+  const label = shapesOf((board as Extract<Board, { kind: "sketch" }>).drawing)[1]!.label;
+  const tapped = await lesson({ ...later, clip: undefined, text: `Tell me more about "${label}" in this diagram.` }, { kind: "follow_up", place: "off_it" });
+  const asked = await lesson(later, { kind: "new_question", place: "on_it" });
+  for (const run of [tapped, asked]) {
+    expect(run.types()).not.toContain("topic");
+    expect(run.types()).not.toContain("board");
+    expect(run.types()).toContain("audio");
+  }
 });
 
 test("asking for another picture draws the same topic again", async () => {

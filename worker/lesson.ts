@@ -41,6 +41,8 @@ export interface Turn extends Before {
 const ANSWER_TOKENS = 1100;
 /** A match this close is the same question, whatever subject it seems to belong to. */
 const SAME_QUESTION = 0.9;
+/** How sure Prism must be about where a question belongs. In a trial, questions off the drawing scored 0.95 and up, and unclear ones 0.65 and down. */
+const SURE = 0.8;
 
 function instructions({ language, goal, background }: Learner, notes: Pick<Known, "question" | "answer">[], passages: Passage[], onBoard: string): string {
   const { name, script } = language;
@@ -73,6 +75,19 @@ If you cannot tell what they meant, ask them to say it again, in one sentence.${
 export const describe = (board: Board | null) =>
   !board ? "" : board.kind === "sketch" ? `${board.drawing.title}. Parts: ${board.drawing.items.filter(isShape).map((s) => s.label.replaceAll("\n", " ")).join(", ")}` : titleOf(board);
 
+/** Everything written on the board, stages, arrows and small print included, so that a follow-up can be checked against it. */
+function written(board: Board | null): string {
+  if (!board) return "nothing yet";
+  if (board.kind !== "sketch") return `${board.title}. ${board.caption}${board.kind === "mermaid" ? `\n${board.code.slice(0, 1500)}` : ""}`;
+  const { title, caption, items } = board.drawing;
+  const words = items.flatMap((i): string[] =>
+    isShape(i) ? [[i.label, ...(i.lines ?? [])].join(", ")] : i.kind === "panel" ? [[i.label, ...i.rows].join(", ")] : i.kind === "strip" ? [i.cells.join(", ")] : i.kind === "text" ? [i.text] : i.kind === "region" || i.kind === "arrow" ? (i.label ? [i.label] : []) : [],
+  );
+  return `${title}. ${caption}\nIt shows: ${words.join("; ").replaceAll("\n", " ")}`;
+}
+/** A tap on the drawing asks about a part by its name, so that part is there for certain. */
+const names = (board: Board | null, text: string) => board?.kind === "sketch" && board.drawing.items.filter(isShape).some((s) => text.includes(`"${s.label.replaceAll("\n", " ")}"`));
+
 const QUESTIONS = {
   kind: {
     type: "choice",
@@ -83,6 +98,14 @@ const QUESTIONS = {
       redraw: "Asks for another diagram, chart or picture of the topic on the board",
       practice: "Wants to try saying the answer themselves",
       chat: "A greeting, thanks, an unclear sound, or small talk with nothing to explain",
+    },
+  },
+  place: {
+    type: "choice",
+    instructions: "Where is the answer to the learner's question, compared with what `drawing` shows?",
+    criteria: {
+      on_it: "On the drawing: the question is about something it names, why a step in it happens or fails, or it asks for an example, a simpler version or more detail",
+      off_it: "Not on the drawing: the question is about another process or other things that it does not name, so a teacher would draw a new picture",
     },
   },
   subject: {
@@ -122,12 +145,16 @@ export async function teach(turn: Turn, sarvam: Sarvam, send: Send): Promise<voi
   if (!text) return send({ type: "error", code: "no_speech" });
   send({ type: "heard", text });
 
-  const state = { on_the_board: board ? titleOf(board) : "nothing yet", learner_said: text };
-  const [embedding, { kind, picture, subject: about }] = await Promise.all([sarvam.embed(text), sarvam.decide(state, QUESTIONS)]);
-  const wants = kind.choice ?? "new_question";
+  const state = { on_the_board: board ? titleOf(board) : "nothing yet", drawing: written(board), learner_said: text };
+  const [embedding, { kind, picture, subject: about, place }] = await Promise.all([sarvam.embed(text), sarvam.decide(state, QUESTIONS)]);
+  const placed = names(board, text) ? "on_it" : (place.confidence ?? 1) >= SURE ? place.choice : undefined;
+  // A question about a part of the drawing keeps the drawing, even when it sounds like a new one.
+  const wants = kind.choice === "new_question" && board && turn.topic && placed === "on_it" ? "follow_up" : (kind.choice ?? "new_question");
   if (wants === "practice" && turn.topic) return send({ type: "practice" });
   const redraw = wants === "redraw" && turn.topic !== null;
   const isNew = wants === "new_question" || (wants !== "chat" && !turn.topic);
+  // "How does the water get up there?" can follow a drawing that has no roots or stem. That needs a page of its own.
+  const movedOn = wants === "follow_up" && turn.topic !== null && board !== null && placed === "off_it";
 
   const area = about.choice ?? AI;
   // The set is only about AI, and "What is recursion?" would otherwise find an answer about AI that improves itself.
@@ -153,27 +180,29 @@ export async function teach(turn: Turn, sarvam: Sarvam, send: Send): Promise<voi
   if (!isNew && current) notes = [current, ...notes.filter((n) => n.id !== current.id)].slice(0, 2);
   if (passages.length) send({ type: "sources", names: [...new Set(passages.map((p) => p.file))] });
 
-  const topic: Topic | null = isNew ? (notes[0] ? topicFor(notes[0]) : { id: "", question: text, area }) : turn.topic;
-  let onBoard = isNew ? null : board;
+  const topic: Topic | null = isNew ? (notes[0] ? topicFor(notes[0]) : { id: "", question: text, area }) : movedOn ? { id: "", question: text, area: turn.topic!.area || area } : turn.topic;
+  let onBoard = isNew || movedOn ? null : board;
   if (isNew) {
     send({ type: "topic", topic: topic!, drawing: true });
     if (ready) {
       onBoard = { kind: "sketch", drawing: ready };
       send({ type: "board", board: onBoard });
     }
-  } else if (redraw) send({ type: "topic", topic: topic!, drawing: true });
+  } else if (redraw || movedOn) send({ type: "topic", topic: topic!, drawing: true });
 
   // Our own sketch suits almost everything, so another kind is used only when it is clearly the better one.
   const kindOfPicture = (picture.confidence ?? 1) >= 0.6 ? (picture.choice ?? "system") : "system";
-  const mustDraw = redraw || (isNew && !ready);
+  const mustDraw = redraw || movedOn || (isNew && !ready);
   const subject = { question: isNew ? text : `${turn.topic!.question}\nThe learner now asks: ${text}`, examples: isAI(topic?.area ?? area) ? examplesFor(embedding) : [] };
-  const drawFrom = (facts: string) => drawPicture(kindOfPicture, { ...subject, notes: facts }, sarvam).then((b) => send({ type: "board", board: b }));
+  const toDraw = movedOn ? `${text}\n(Asked during a lesson on "${turn.topic!.question}". Draw only what answers the new question.)` : subject.question;
+  const drawFrom = (facts: string) => drawPicture(kindOfPicture, { ...subject, question: toDraw, notes: facts }, sarvam).then((b) => send({ type: "board", board: b }));
   // With written notes the drawing can start at once. Otherwise it waits to hear what the tutor says.
   // Outside the written set, short facts are written first, so the voice and the drawing say the same true things.
   const facts = !notes.length && wants !== "chat" && !passages.length ? await factsFor(subject.question, sarvam) : { text: "", from: [] };
   if (facts.from.length) send({ type: "sources", names: facts.from });
   const teachFrom = facts.text ? [{ question: subject.question, answer: facts.text }] : notes;
-  const early = mustDraw && teachFrom[0] ? drawFrom(teachFrom[0].answer.slice(0, 2400)) : null;
+  // The notes a moved-on follow-up keeps are about the earlier question, so they are not what to draw.
+  const early = mustDraw && teachFrom[0] && !(movedOn && !facts.text) ? drawFrom(teachFrom[0].answer.slice(0, 2400)) : null;
 
   const messages: Message[] = [{ role: "system", content: instructions(learner, teachFrom, passages, describe(onBoard)) }, ...history, { role: "user", content: text }];
   const { said, finished } = await speakAnswer(messages, sarvam, learner.language, send);

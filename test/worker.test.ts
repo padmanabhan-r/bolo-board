@@ -227,6 +227,26 @@ test("the tutor remembers what was said earlier in the session", async () => {
   expect(messages.map((m: { role: string }) => m.role)).toEqual(["system", "user", "assistant", "user"]);
 });
 
+test("after a follow-up that moved on, practice is marked against the new question and its drawing", async () => {
+  const script: Script = {};
+  const service = useSarvam(script);
+  const { join, turn, get, settled } = app();
+  const cookie = await join();
+  const { id } = (await events(await turn(cookie, { text: "How does photosynthesis work?" })))[0] as { id: string };
+  await settled();
+  Object.assign(script, { kind: "follow_up", place: "off_it", answer: "Water climbs through the xylem. Leaves pull it up.", drawings: ["title Water in a tree\nbox xylem 40 200 140 60 data | Xylem\nbox leaf 300 200 140 60 data | Leaf\nbox root 560 200 140 60 data | Root\narrow xylem -> leaf"] });
+  await events(await turn(cookie, { text: "How does water reach the leaves?", session: id }));
+  await settled();
+  Object.assign(script, { transcript: "Water climbs up through the xylem to the leaf.", yes: (q: string) => q.includes("Xylem") });
+  const marked = await events(await turn(cookie, { audio: clip(3), session: id }, "/api/practice"));
+  await settled();
+  expect(marked.find((e) => e.type === "marks")).toMatchObject({ marks: { covered: ["xylem"] } });
+  const asked = service.to("/v2/systemone").find((c) => c.body.state.interview_question)!.body.state;
+  expect(asked).toMatchObject({ interview_question: "How does water reach the leaves?", reference: "Water climbs through the xylem. Leaves pull it up." });
+  const { exchanges } = await get(cookie, `/api/sessions/${id}`);
+  expect(exchanges.map((e: any) => e.topic?.question)).toEqual(["How does photosynthesis work?", "How does water reach the leaves?", "How does water reach the leaves?"]);
+});
+
 test("an interview question, the answer in two pieces, and the marks", async () => {
   const service = useSarvam({ transcript: "It searches the index and then writes the answer.", scores: { correct: 3, complete: 3, clear: 3 } });
   const { join, call, turn, get, settled } = app();

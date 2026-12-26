@@ -55,6 +55,8 @@ export interface Script {
   note?: string;
   kind?: string;
   picture?: string;
+  /** Whether the question is about what the board shows: on_it or off_it. */
+  place?: string;
   subject?: string;
   answer?: string;
   /** What the fact writer says, or null when it fails. */
@@ -127,7 +129,7 @@ export function sarvam(script: Script = {}) {
         return Response.json({ job_id: "job-1" });
       case "/v2/systemone": {
         const answers = Object.entries<any>(body.questions).map(([id, q]) => {
-          if (q.type === "choice") return [id, { choice: id === "picture" ? (script.picture ?? "system") : id === "subject" ? (script.subject ?? "AI and machine learning") : (script.kind ?? "new_question") }];
+          if (q.type === "choice") return [id, { choice: id === "place" ? script.place : id === "picture" ? (script.picture ?? "system") : id === "subject" ? (script.subject ?? "AI and machine learning") : (script.kind ?? "new_question") }];
           if (q.type === "score") return [id, { score: script.scores?.[id as "clear"] ?? 2 }];
           return [id, { noul: script.yes?.(q.instructions) ? 0.9 : 0.1 }];
         });

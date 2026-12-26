@@ -57,7 +57,8 @@ Stay for the second half: the same person tries it themselves, gets marked, and 
 1. **Ask.** Tap once and talk. The microphone turns itself off when you stop.
 2. **Listen and watch.** The answer starts within a few seconds. A light pencil sketch appears while it speaks, and each part is
    inked when the tutor gets to it. The part being explained turns red.
-3. **Dig in.** Tap any part of the drawing to ask about it, or interrupt and ask something else.
+3. **Dig in.** Tap any part of the drawing to ask about it, or interrupt and ask something else. Ask about a part and the drawing stays. Wander
+   off to something it doesn't show, and you get a new page.
 
 ![A question about photosynthesis, asked in English. The spoken sentence is highlighted, the parts named so far are inked and the rest are still in pencil](assets/screens/study.jpg)
 
@@ -131,14 +132,14 @@ request got stuck; a spare one now starts after 5.5 s. After an English answer, 
 | An 18-second English clip, from adding it to hearing it in Hindi, on 26 December | 72 s |
 | A planned week, from the tap to seven days on the page, on 26 December | 13 s |
 
-The code has 138 automated tests. They use no key and make no paid calls.
+The code has 142 automated tests. They use no key and make no paid calls.
 
 ## The tech, part by part
 
 | Part | Built with | What it does |
 |---|---|---|
 | Hearing | Sarvam `saaras:v4`, code-mixed, with key terms | Writes down mixed speech, keeping English terms in English ([`worker/sarvam.ts`](worker/sarvam.ts), [`worker/terms.ts`](worker/terms.ts)) |
-| Understanding | Sarvam Prism, `sarvam-prism` | Decides whether you asked something new, want another picture or are ready to practise ([`worker/lesson.ts`](worker/lesson.ts)) |
+| Understanding | Sarvam Prism, `sarvam-prism` | Decides whether you asked something new, have moved past the drawing, want another picture or are ready to practise ([`worker/lesson.ts`](worker/lesson.ts)) |
 | Finding the facts | Sarvam `embeddinggemma-2` | Matches a question in any language to 566 written answers and to your own files ([`worker/knowledge.ts`](worker/knowledge.ts)) |
 | Teaching | Sarvam `sarvam-105b-conversations` | Writes the spoken answer, sentence by sentence |
 | Speaking | Sarvam `bulbul:v4-flash` | One voice for each of the eleven languages |
