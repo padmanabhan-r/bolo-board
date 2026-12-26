@@ -258,8 +258,6 @@ dialog.large .canvas.zoomed > .drawing, dialog.large .canvas.zoomed > .mermaid {
 .welcome { display: grid; }
 .welcome .studio { height: calc(100dvh - 68px - 1.5rem); }
 .welcome a:is(.go, .plain) { width: 100%; }
-/* The second sample is offered once the first has played. */
-.welcome .studio:not(.started) .dock .second { display: none; }
 .free { text-align: center; font-weight: 600; }
 .pitch { flex: 1; display: grid; align-content: center; gap: 1rem; min-height: 0; }
 .pitch h1 { font-size: clamp(2rem, 2.9vw, 2.75rem); font-weight: 800; line-height: 1.08; letter-spacing: -0.02em; }
@@ -380,8 +378,7 @@ legend small { color: var(--ink-soft); white-space: nowrap; }
   .canvas > .drawing, .canvas > .mermaid { min-width: 46rem; height: auto; min-height: 100%; }
   /* Once the marks are in, every part that was left out is in view. The big view has the detail. */
   .marked .canvas > .drawing { min-width: 0; height: 100%; min-height: 0; }
-  /* The way in stays on the first screen. Answering is offered again once the sample has played. */
-  .welcome .studio:not(.started) .dock .other, .welcome .started .dock .second ~ .free { display: none; }
+  .welcome .dock .other ~ .free { display: none; }
   .caption { font-size: 0.9375rem; padding: 0.3rem 0.65rem; }
   .talk { gap: 0.75rem; }
   .balloon { font-size: 1.0625rem; padding: 0.7rem 1rem; border-radius: 20px; }
@@ -390,10 +387,7 @@ legend small { color: var(--ink-soft); white-space: nowrap; }
   .asked { padding: 0; gap: 0.8rem; }
   .asked p { font-size: 1.4rem; }
   dialog.large { width: 100vw; height: 100dvh; max-width: 100vw; border: 0; border-radius: 0; padding: 0.75rem; }
-  .welcome .studio:not(.started) { height: auto; grid-template-rows: none; }
   .welcome .studio.started { height: calc(100dvh - var(--bar)); }
-  .welcome .studio:not(.started) .drawing { min-width: 0; min-height: 0; max-height: 19dvh; }
-  .welcome .studio:not(.started) .board footer { display: none; }
   /* While a sample plays, the conversation gets the room. */
   .welcome .sounding .dock > :not(.row, .skip) { display: none; }
   .welcome .dock .go { padding-inline: 1rem; font-size: 1.0625rem; }
@@ -442,6 +436,75 @@ legend small { color: var(--ink-soft); white-space: nowrap; }
 .call .stronger { width: 100%; }
 .call .score { font-variant-numeric: tabular-nums; }
 
+/* The front page opens on an answer, and what it left out. */
+.front { min-height: calc(100dvh - 68px); display: grid; grid-template-rows: 1fr auto; }
+.scene { display: grid; grid-template-columns: minmax(0, 0.72fr) minmax(0, 1fr); gap: clamp(1.5rem, 3.3vw, 3rem); align-items: center; width: 100%; max-width: 100rem; margin: 0 auto; padding: 0.75rem 2rem 1.75rem; }
+.say { display: grid; gap: 1.4rem; }
+.say h1 { font-size: clamp(2.6rem, 5.1vw, 5.6rem); font-weight: 800; line-height: 0.98; letter-spacing: -0.025em; max-width: 6.6em; }
+.say > p { font-size: 1.3125rem; line-height: 1.45; max-width: 34ch; font-weight: 500; }
+.act { display: grid; justify-items: start; gap: 0.7rem; }
+.act .go { min-height: 68px; padding-inline: 2rem; font-size: 1.375rem; }
+.welcome .act a:is(.go, .plain) { width: auto; }
+.act .free { text-align: left; }
+.ways { display: flex; flex-wrap: wrap; gap: 0 1.6rem; }
+.ways .link { display: inline-flex; align-items: center; gap: 0.5rem; min-height: 44px; }
+.moment { margin: 0; display: grid; }
+.moment .sheet { background: #fff; border: 3px solid var(--ink); border-radius: 8px; padding: 4.6rem 1.4rem 3.4rem; }
+.moment .drawing { display: block; width: 100%; height: auto; }
+.moment .balloon { justify-self: end; z-index: 1; max-width: 88%; margin: 0 1.5rem -3.4rem 0; background: var(--leaf); font-size: clamp(1.125rem, 1.53vw, 1.5rem); line-height: 1.42; font-weight: 500; padding: 1rem 1.5rem; }
+.moment .balloon::after { display: none; }
+.mouth { position: absolute; left: -1.5rem; top: -1.1rem; width: 3rem; height: 3rem; display: grid; place-items: center; border-radius: 50%; border: var(--line); background: #fff; }
+.unsaid { opacity: 0; }
+.said { transition: opacity 0.5s; }
+.hit { font-weight: 750; text-decoration: underline; text-decoration-thickness: 3px; text-underline-offset: 0.2em; }
+.moment figcaption { justify-self: start; z-index: 1; margin: -2.2rem 0 0 1.6rem; background: var(--marigold); border: var(--line); border-radius: 6px; padding: 0.7rem 1.2rem; font-size: 1.25rem; font-weight: 500; opacity: 0; translate: 0 10px; }
+.moment figcaption strong { font: 800 1.5rem/1.2 var(--title); }
+.moment.marked figcaption { opacity: 1; translate: 0 0; transition: opacity 0.4s 0.5s, translate 0.6s 0.5s var(--ease); }
+.moment .part .body { transition: fill 0.5s, stroke 0.5s; }
+.moment .part.covered .body { fill: var(--leaf); stroke-width: 3.5; }
+.moment .part.missed .body { stroke-width: 2.5; stroke-dasharray: 9 8; }
+.moment .tick circle { r: 15px; }
+.moment .tick path { scale: 1.35; }
+.tongues { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.25rem; padding: 0.5rem 1.25rem; background: var(--marigold); border-block: 3px solid var(--ink); }
+.tongues button { min-height: 44px; padding: 0.1rem 0.85rem; border: 2.5px solid transparent; border-radius: 999px; background: none; font-weight: 650; font-size: 1.125rem; }
+.tongues button[aria-pressed="true"] { background: #fff; border-color: var(--ink); }
+@media (hover: hover) { .tongues button:not([aria-pressed="true"]):hover { background: var(--marigold-pale); } }
+@media (min-width: 761px) and (max-width: 960px) {
+  .scene { grid-template-columns: minmax(0, 1fr); align-content: center; gap: 2.5rem; padding-inline: 2.5rem; }
+  .say h1 { font-size: 4.2rem; max-width: none; }
+  .tongues { justify-content: center; }
+}
+@media (min-width: 961px) and (max-height: 800px) {
+  .say { gap: 1rem; }
+  .say h1 { font-size: clamp(2.4rem, 4.4vw, 4.4rem); }
+  .moment .sheet { padding: 3.6rem 1.2rem 2.4rem; }
+  .moment .balloon { margin-bottom: -2.8rem; font-size: 1.125rem; }
+  .moment { max-width: calc((100dvh - 13rem) * 1.5); justify-self: center; }
+}
+@media (max-width: 760px) {
+  .front { min-height: calc(100dvh - var(--bar)); }
+  .scene { grid-template-columns: minmax(0, 1fr); gap: 0.8rem; padding: 0.25rem 1rem 0.9rem; align-content: start; }
+  .say { display: contents; }
+  .say h1 { font-size: clamp(1.6rem, 8.8vw, 3.4rem); order: 0; max-width: none; }
+  .say > p { display: none; }
+  .moment { order: 1; }
+  .act { order: 2; justify-items: center; gap: 0.3rem; }
+  .act .go, .welcome .act a:is(.go, .plain) { width: 100%; min-height: 60px; font-size: 1.1875rem; }
+  .ways { justify-content: center; gap: 0 1rem; }
+  .ways .link { gap: 0.3rem; }
+  .moment .balloon { max-width: 97%; margin: 0 0.3rem -1.1rem 0; font-size: 1rem; line-height: 1.35; padding: 0.6rem 0.95rem 0.6rem 1.7rem; border-radius: 18px; }
+  .mouth { width: 2.1rem; height: 2.1rem; left: -0.5rem; top: -1rem; }
+  .mouth .icon { width: 18px; height: 18px; }
+  .moment .sheet { padding: 1.5rem 0.6rem 1.7rem; }
+  .moment figcaption { margin: -1.5rem 0 0 0.6rem; padding: 0.4rem 0.8rem; }
+  .moment figcaption strong { font-size: 1.1875rem; }
+  .moment figcaption span { display: none; }
+  .tongues { padding: 0.5rem 0.5rem; justify-content: flex-start; }
+}
 @media (max-width: 760px) and (max-height: 740px) {
-  .welcome .studio:not(.started) .pitch p { display: none; }
+  .scene { gap: 0.55rem; }
+  .say h1 { font-size: clamp(1.6rem, 8.4vw, 2rem); }
+  .moment .balloon { font-size: 0.9375rem; padding-block: 0.45rem; }
+  .moment .drawing { max-height: 33dvh; }
+  .moment .sheet { padding: 1.3rem 0.5rem 1.2rem; }
 }

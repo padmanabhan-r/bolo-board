@@ -135,6 +135,11 @@ function App() {
             </span>
           </>
         )}
+        {!me.signedIn && me.google && (
+          <a className="plain small" href="/api/auth/google">
+            Sign in
+          </a>
+        )}
         {me.signedIn && <Account me={me} inside={inside} path={path} />}
       </header>
       {page}

@@ -74,7 +74,7 @@ English.**
 
 ## 4. Try it
 
-1. Press **Hear a sample lesson**. It plays without a key or a sign-in. **Ask your own question** teaches one question a day, and **Or answer this one, and get marked** marks your own answer. Neither needs a sign-in, only the Sarvam key.
+1. Press **Hear a sample lesson**. It plays without a key or a sign-in. **Ask your own question** teaches one question a day, and **Answer it yourself** marks your own answer. Neither needs a sign-in, only the Sarvam key.
 2. Type your invite code and press **Start learning**.
 3. Pick your language, tick the box about your voice, and continue.
 4. Press **Tap and ask**, allow the microphone, and ask: "RAG kya hota hai?" The answer starts within a few seconds and the

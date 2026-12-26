@@ -1,0 +1,21 @@
+.cover { height: 100dvh; min-height: 0; overflow: hidden; position: relative; }
+.cover .brand { position: absolute; left: 3rem; top: 1.7rem; }
+.cover .scene { max-width: none; padding: 0 3rem 1rem; }
+.cover .tongues { padding: 0.8rem 3rem; border-bottom: 0; font-weight: 650; }
+.cover .moment { margin-top: 1.6rem; }
+.cover .tick circle { r: 15px; }
+.wide .brand { font-size: 2.6rem; }
+.wide .scene { grid-template-columns: 0.85fr 1fr; gap: 3.5rem; }
+.wide .say h1 { font-size: 6.6rem; max-width: 6.4em; }
+.wide .say > p { font-size: 1.75rem; }
+.wide .moment { max-width: 60rem; justify-self: end; }
+.wide .moment .sheet { padding: 4.6rem 1.4rem 2.6rem; }
+.wide .moment .balloon { font-size: 1.3rem; margin-bottom: -3.4rem; }
+.wide .tongues { font-size: 1.35rem; }
+.small .brand { font-size: 2.1rem; }
+.small .scene { grid-template-columns: 0.8fr 1fr; gap: 1.6rem; }
+.small .say h1 { font-size: 4rem; }
+.small .moment { max-width: none; }
+.small .moment .sheet { padding: 3rem 1rem 2.2rem; }
+.small .moment .balloon { font-size: 1.1rem; margin-bottom: -2.6rem; }
+.small .tongues { font-size: 1.05rem; }

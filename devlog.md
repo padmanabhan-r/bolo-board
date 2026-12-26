@@ -15,9 +15,9 @@
 - **AI models (product):** `saaras:v4`, `bulbul:v4-flash`, `sarvam-105b-conversations`, `sarvam-prism`, `embeddinggemma-2`, `deepseekv4.1-flash-1214`, `deepseekv4.1-flash-1017`
 - **Track:** Learn a New Skill
 - **Sarvam products used:** Saaras v4, Bulbul v4 Flash, Sarvam 105B, Prism, Embeddings, Document AI, Token Factory, Mayura, Dictate, Voice Agents, Content Studio (Dubbing), Managed Agents
-- **Credits spent:** about Rs 276
+- **Credits spent:** about Rs 278
 - **Started:** 2026-12-25T18:15:43+05:30
-- **Last updated:** 2026-12-26T16:50:00+05:30
+- **Last updated:** 2026-12-26T17:02:00+05:30
 
 ## Log
 
@@ -237,3 +237,15 @@ A visitor can now ask one question of their own before signing in, out loud or t
 - **Measured:** two questions on a local copy, one spoken in English on a laptop screen and one tapped in Hindi on a phone screen. In Hindi the first words appeared after 3.2 seconds.
 - **Credits:** about Rs 4 for the two questions, estimated.
 - **Tests:** `npm test` ran, 181 passed. Type checks and build passed.
+
+### 2026-12-26 - a front page that shows the gap
+The page now opens on what Bolo Board is for. An answer about vaccines appears word by word, the parts it names light up on the drawing, and then the five it left out turn to
+dashes: "You said 2 of 7 parts" (`web/Moment.tsx`, `web/gaps.ts`, `web/Welcome.tsx`).
+
+- **Decision:** one red button, for a question of your own. The sample lesson and "Answer it yourself" sit under it, and signing in moves to the top corner.
+- **Languages:** all eleven run along the bottom of the first screen, and tapping one sets the language for the question and the sample.
+- **Kept true:** the words, the ticks and the parts are the sample lesson's own. A test compares them with the saved lesson, so the page can't drift from it (`test/gaps.test.ts`).
+- **Less motion:** a visitor who asks their device for less motion sees the finished picture straight away.
+- **Also:** a new cover picture for this repository and for shared links (`assets/src/cover.tsx`), drawn by the app's own code.
+- **Checked:** laptop, tablet and phone screens down to 375 by 667, with nothing running off the side.
+- **Tests:** `npm test` ran, 182 passed. Type checks and build passed.

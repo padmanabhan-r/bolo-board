@@ -70,7 +70,6 @@ async function record(code: LanguageCode) {
   practised.events.sort((a, b) => Number(b.type === "marks") - Number(a.type === "marks") || Number(a.type === "stronger") - Number(b.type === "stronger"));
   writeFileSync(`${ROOT}/${code}/lesson.json`, JSON.stringify([asked, practised]));
   // The first page opens on the English lesson's drawing.
-  if (code === "en-IN" && board?.kind === "sketch") writeFileSync("web/poster.json", JSON.stringify(board.drawing));
   spent += sarvam.rupees;
   console.log(code, `Rs ${sarvam.rupees.toFixed(2)}\nASKED ${asked.heard}\nSAID ${explanation}\nBOARD ${board?.kind === "sketch" ? board.drawing.items.flatMap((i) => ("label" in i && i.label ? [i.label] : [])).join(" | ") : board?.kind}`);
   for (const e of practised.events) if (e.type === "marks" || e.type === "say" || e.type === "stronger") console.log(e.type.toUpperCase(), e.type === "marks" ? JSON.stringify(e.marks) : e.text);

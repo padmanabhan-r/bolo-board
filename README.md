@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="assets/banner.jpg" width="100%" alt="Bolo Board: a lesson on vaccines drawn as it is spoken in Hindi, and in front of it a marked English answer, with the parts it left out dashed on the drawing">
+<img src="assets/banner.webp" width="100%" alt="Say it out loud. See what you left out. An answer about vaccines appears word by word. The two parts it covered turn green on the drawing, the five it left out turn to dashes, and a label says: you said 2 of 7 parts">
 
 # Bolo Board (बोलो Board)
 
@@ -50,6 +50,16 @@ Built for the **Sarvam Year-End Hackathon**, in the track **Learn a New Skill**.
 *The moment it is built for. This answer covered two parts of seven. The rest went back to a dashed sketch, the tutor names the
 gap, and the answer comes back in the learner's own words with what was missing highlighted.*
 
+**Can you trust the ticks?** We checked, with recorded answers:
+
+| Test | Result |
+|---|---|
+| Three English answers checked against three drawings, with 20 parts covered in all | 19 found, and nothing counted that was not said |
+| The same good English answer, marked five times | 8.2, 8.2, 8.3, 8.2 and 8.2 out of 10 |
+| The same wrong answer, marked five times | 3.0 out of 10, every time |
+
+Speeds and the rest are in [Real runs](#real-runs).
+
 ## Try it in 8 seconds
 
 Open **[boloboard.padmanabhan.xyz](https://boloboard.padmanabhan.xyz)** and press **Hear a sample lesson**. No sign-in. Eight
@@ -58,10 +68,10 @@ seconds after opening the page, the tutor is explaining how a vaccine protects y
 It is a real lesson, saved on 26 December: the tutor's words, the drawing, the marks and the advice are what the app gave. The question and the answer
 were read by a computer voice. Short of time? **Skip to the marks**, where the answer gets checked against the drawing. Then press **Now hear it in हिन्दी**.
 
-**Then ask your own, still without signing in.** Press **Ask your own question** and say anything you have been meaning to understand, in any of the eleven languages. You
-hear it explained and watch it drawn. One question a day for each browser, fifteen a day for everyone.
+**Then ask your own, still without signing in.** Press **Ask your own question** and say anything you have been meaning to understand, in any of the eleven languages. Pick
+yours from the strip along the bottom. You hear it explained and watch it drawn. One question a day for each browser, fifteen a day for everyone.
 
-**Want to be marked?** When the sample ends, press **Now you answer it** and say what you know about vaccines, in English. Up to half a minute, rough is fine. You get your
+**Want to be marked?** Press **Answer it yourself** and say what you know about vaccines, in English. Up to half a minute, rough is fine. You get your
 own marks, your own gaps on the drawing, and advice in the language you picked. One try a day for each browser, thirty a day for everyone.
 
 We keep nothing you say in either. To carry on, with your own notes and your own practice, continue with Google. You get 15 minutes free.
@@ -144,16 +154,13 @@ request got stuck; a spare one now starts after 5.5 s. After an English answer, 
 |---|---|
 | "RAG" inside a Tamil sentence, with no hints | Written down as "Array" 5 times out of 5 |
 | The same clip, with our list of interview terms | Written down as "RAG" 5 times out of 5 |
-| Three English answers checked against three drawings, with 20 parts covered in all | 19 found, and nothing counted that was not said |
-| The same good English answer, marked five times | 8.2, 8.2, 8.3, 8.2 and 8.2 out of 10 |
-| The same wrong answer, marked five times | 3.0 out of 10, every time |
 | An English answer, from pressing done to seeing the marks, on 26 December, on a local copy | 0.7 s |
 | A one-page resume, from upload to ready | 4.9 s |
 | A live interview, from pressing Start to connected, two calls | 0.6 s and 0.9 s |
 | An 18-second English clip, from adding it to hearing it in Hindi, on 26 December | 72 s |
 | A planned week, from the tap to seven days on the page, on 26 December | 13 s |
 
-The code has 178 automated tests. They use no key and make no paid calls.
+The code has 182 automated tests. They use no key and make no paid calls.
 
 ## Why each Sarvam product is here
 
