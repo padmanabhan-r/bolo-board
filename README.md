@@ -50,7 +50,7 @@ Built for the **Sarvam Year-End Hackathon**, in the track **Learn a New Skill**.
 *The moment it is built for. This answer covered two parts of seven. The rest went back to a dashed sketch, the tutor names the
 gap, and the answer comes back in the learner's own words with what was missing highlighted.*
 
-**Can you trust the ticks?** We checked, with recorded answers:
+**Can you trust the ticks?** A small test with recorded answers. The first row uses the same answers the checking was tuned on:
 
 | Test | Result |
 |---|---|
