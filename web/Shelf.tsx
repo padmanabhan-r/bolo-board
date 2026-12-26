@@ -446,7 +446,7 @@ export const Privacy = () => (
       <h1>What happens to your words</h1>
       <p>You are trusting बोलो Board with your voice, your resume and your wrong answers. Here is all of it.</p>
       <h2>Your voice</h2>
-      <p>The microphone is on only while the button says it is listening. A spoken note is kept as text, never as a recording. The recording goes to our server and straight on to Sarvam AI, an Indian company, which turns it into text. We do not store the recording. If you answer the question on the front page without signing in, we do not keep your words or your marks either.</p>
+      <p>The microphone is on only while the button says it is listening. A spoken note is kept as text, never as a recording. The recording goes to our server and straight on to Sarvam AI, an Indian company, which turns it into text. We do not store the recording. If you try the app without signing in, by answering the question on the front page or asking one of your own, we do not keep your words, the lesson or your marks either.</p>
       <h2>Live interviews are different</h2>
       <p>A live interview is a call with a voice agent run by Sarvam AI. Sarvam records every one of these calls and we cannot switch that off, or delete a recording for you from here. We have set Sarvam to keep the recording and its transcript for one day. The agent is told what you are preparing for, a short summary of your resume and your weakest subject, never your name or email address. You are asked before each call. We keep the written conversation and the feedback, which you can delete.</p>
       <h2>Lecture clips and your planned week</h2>

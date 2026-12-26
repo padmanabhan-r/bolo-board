@@ -42,7 +42,7 @@ export function BoardPanel({ room, onShow, onPick, onBroken }: Props) {
   return (
     <section className={`panel board${following ? " following" : ""}${marks ? " marked" : ""}`} aria-label="Board">
       <header>
-        <h1>{state === "hidden" ? (room.trying ? "Can you explain this?" : "Your interviewer asks") : board ? titleOf(board) : topic.question}</h1>
+        <h1>{state === "hidden" ? (room.free ? "Can you explain this?" : "Your interviewer asks") : board ? titleOf(board) : topic.question}</h1>
         <div className="tools">
           {pages.length > 1 && (
             <>
@@ -68,7 +68,7 @@ export function BoardPanel({ room, onShow, onPick, onBroken }: Props) {
       {state === "hidden" && (
         <blockquote className="asked">
           <p>{topic.question}</p>
-          <footer>Answer out loud in English, up to {room.trying ? "half a minute" : "90 seconds"}. The board draws what a full answer covers once you finish.</footer>
+          <footer>Answer out loud in English, up to {room.free ? "half a minute" : "90 seconds"}. The board draws what a full answer covers once you finish.</footer>
         </blockquote>
       )}
       {state === "waiting" && <Sketching />}

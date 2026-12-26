@@ -66,7 +66,7 @@ export const api = {
 };
 
 /** Sends one part of a lesson and hands over each event as it arrives. */
-export async function streamLesson(path: "/api/turn" | "/api/practice" | "/api/question" | "/api/try", form: FormData, signal: AbortSignal, onEvent: (event: LessonEvent) => void): Promise<void> {
+export async function streamLesson(path: "/api/turn" | "/api/practice" | "/api/question" | "/api/try" | "/api/ask", form: FormData, signal: AbortSignal, onEvent: (event: LessonEvent) => void): Promise<void> {
   const res = await call(path, { method: "POST", body: form, signal });
   const reader = res.body!.pipeThrough(new TextDecoderStream()).getReader();
   let waiting = "";

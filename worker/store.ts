@@ -81,12 +81,14 @@ interface ExchangeRow extends Pick<Exchange, "kind" | "heard" | "said" | "strong
 const TRIALS_A_DAY = 20;
 const TRIALS_EACH = 3;
 const TRIAL_SHARE = 0.75;
-/** Answers to the front page's question, each day. A network can be a whole office, so it gets a few. */
-const TRIES_A_DAY = 30;
-const TRIES_EACH = 5;
-/** Tries are counted beside trials, under their own name. */
-const TRY = "try:";
-const TRIED = `(SELECT COALESCE(SUM(count), 0) FROM trials WHERE day = ?1 AND visitor LIKE '${TRY}%') < ${TRIES_A_DAY}`;
+/** What someone signed out can do each day: answer the front page's question, or ask one of their own. A network can be a whole office, so it gets a few. */
+export const FREE = {
+  answer: { mark: "try:", day: 30, each: 5, rupees: 2 },
+  question: { mark: "ask:", day: 15, each: 3, rupees: 4 },
+};
+export type Free = keyof typeof FREE;
+/** Each kind is counted beside trials, under its own mark. The codes themselves never hold a colon. */
+const left = ({ mark, day }: (typeof FREE)[Free]) => `(SELECT COALESCE(SUM(count), 0) FROM trials WHERE day = ?1 AND visitor LIKE '${mark}%') < ${day}`;
 
 const personFrom = ({ agreed_at, seconds_used, invited, ...rest }: PersonRow): Person => ({ ...rest, invited: Boolean(invited), agreed: Boolean(agreed_at), secondsLeft: Math.max(0, FREE_SECONDS - seconds_used) });
 const exchangeFrom = (r: ExchangeRow): Exchange => ({ ...r, topic: read<Topic>(r.topic), board: read<Board>(r.board), marks: read<Marks>(r.marks), sources: read<string[]>(r.sources) ?? [] });
@@ -117,7 +119,7 @@ export class Store {
       this.db
         .prepare(
           `INSERT INTO trials (day, visitor, count) SELECT ?1, ?2, 1
-           WHERE (SELECT COALESCE(SUM(count), 0) FROM trials WHERE day = ?1 AND visitor NOT LIKE '${TRY}%') < ?3 AND (SELECT rupees FROM spending WHERE id = 1) < ?4 * ?5
+           WHERE (SELECT COALESCE(SUM(count), 0) FROM trials WHERE day = ?1 AND visitor NOT LIKE '%:%') < ?3 AND (SELECT rupees FROM spending WHERE id = 1) < ?4 * ?5
            ON CONFLICT (day, visitor) DO UPDATE SET count = count + 1 WHERE count < ?6 RETURNING count`,
         )
         .bind(day, visitor, TRIALS_A_DAY, this.budget, TRIAL_SHARE, TRIALS_EACH),
@@ -128,29 +130,31 @@ export class Store {
     return id;
   }
 
-  /** Counts one answer from someone who is signed out, and sets its money aside. False when there are none left today. */
-  async takeTry(visitor: string, rupees: number): Promise<boolean> {
+  /** Counts one free answer or question, and sets its money aside. False when there are none left today. */
+  async takeFree(kind: Free, visitor: string): Promise<boolean> {
+    const free = FREE[kind];
     const day = new Date().toISOString().slice(0, 10);
     const [, , money] = await this.db.batch([
       this.db.prepare("DELETE FROM trials WHERE day < ?").bind(day),
       this.db
         .prepare(
-          `INSERT INTO trials (day, visitor, count) SELECT ?1, ?2, 1 WHERE ${TRIED} AND (SELECT rupees FROM spending WHERE id = 1) + ?3 <= ?4
-           ON CONFLICT (day, visitor) DO UPDATE SET count = count + 1 WHERE count < ${TRIES_EACH}`,
+          `INSERT INTO trials (day, visitor, count) SELECT ?1, ?2, 1 WHERE ${left(free)} AND (SELECT rupees FROM spending WHERE id = 1) + ?3 <= ?4
+           ON CONFLICT (day, visitor) DO UPDATE SET count = count + 1 WHERE count < ${free.each}`,
         )
-        .bind(day, TRY + visitor, rupees, this.budget * TRIAL_SHARE),
-      this.db.prepare("UPDATE spending SET rupees = rupees + ?1 WHERE id = 1 AND changes() = 1 RETURNING rupees").bind(rupees),
+        .bind(day, free.mark + visitor, free.rupees, this.budget * TRIAL_SHARE),
+      this.db.prepare("UPDATE spending SET rupees = rupees + ?1 WHERE id = 1 AND changes() = 1 RETURNING rupees").bind(free.rupees),
     ]);
     return money!.results.length > 0;
   }
 
-  /** Whether `takeTry` would say yes, so the page never asks for an answer it cannot mark. */
-  async canTry(visitor: string, rupees: number): Promise<boolean> {
+  /** Whether `takeFree` would say yes, so the page never offers what it cannot give. */
+  async canFree(kind: Free, visitor: string): Promise<boolean> {
+    const free = FREE[kind];
     const day = new Date().toISOString().slice(0, 10);
     return Boolean(
       await this.db
-        .prepare(`SELECT 1 AS yes WHERE ${TRIED} AND (SELECT rupees FROM spending WHERE id = 1) + ?3 <= ?4 AND COALESCE((SELECT count FROM trials WHERE day = ?1 AND visitor = ?2), 0) < ${TRIES_EACH}`)
-        .bind(day, TRY + visitor, rupees, this.budget * TRIAL_SHARE)
+        .prepare(`SELECT 1 AS yes WHERE ${left(free)} AND (SELECT rupees FROM spending WHERE id = 1) + ?3 <= ?4 AND COALESCE((SELECT count FROM trials WHERE day = ?1 AND visitor = ?2), 0) < ${free.each}`)
+        .bind(day, free.mark + visitor, free.rupees, this.budget * TRIAL_SHARE)
         .first(),
     );
   }

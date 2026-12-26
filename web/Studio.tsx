@@ -114,7 +114,8 @@ export function Studio({ me, lesson, id, mode, language }: { me: Me; lesson: Les
   );
 }
 
-function StudyStart({ lesson, name, goal, busy }: { lesson: Lesson; name: string; goal: string; busy: boolean }) {
+/** Where a lesson begins. A visitor gets the same screen, without the files. */
+export function StudyStart({ lesson, name = "", goal = "", busy, visitor = false }: { lesson: Lesson; name?: string; goal?: string; busy: boolean; visitor?: boolean }) {
   return (
     <section className="panel board start">
       <h1>{name ? `${name.split(" ")[0]}, what` : "What"} should we work out today?</h1>
@@ -128,9 +129,11 @@ function StudyStart({ lesson, name, goal, busy }: { lesson: Lesson; name: string
           </li>
         ))}
       </ul>
-      <p className="hint">
-        Learning from your own notes? <Link href="/files">Add them</Link> and the tutor teaches from them.
-      </p>
+      {!visitor && (
+        <p className="hint">
+          Learning from your own notes? <Link href="/files">Add them</Link> and the tutor teaches from them.
+        </p>
+      )}
     </section>
   );
 }

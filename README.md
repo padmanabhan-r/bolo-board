@@ -58,11 +58,13 @@ seconds after opening the page, the tutor is explaining how a vaccine protects y
 It is a real lesson, saved on 26 December: the tutor's words, the drawing, the marks and the advice are what the app gave. The question and the answer
 were read by a computer voice. Short of time? **Skip to the marks**, where the answer gets checked against the drawing. Then press **Now hear it in हिन्दी**.
 
-**Then try it yourself, still without signing in.** Press **Answer it yourself, out loud** and say what you know about vaccines, in English. Up to half a minute, rough
-is fine. You get your own marks, your own gaps on the drawing, and advice in the language you picked. One try a day for each browser, thirty a day for everyone.
-We keep nothing you say.
+**Then ask your own, still without signing in.** Press **Ask your own question** and say anything you have been meaning to understand, in any of the eleven languages. You
+hear it explained and watch it drawn. One question a day for each browser, fifteen a day for everyone.
 
-To ask your own question, continue with Google. You get 15 minutes free.
+**Want to be marked?** When the sample ends, press **Now you answer it** and say what you know about vaccines, in English. Up to half a minute, rough is fine. You get your
+own marks, your own gaps on the drawing, and advice in the language you picked. One try a day for each browser, thirty a day for everyone.
+
+We keep nothing you say in either. To carry on, with your own notes and your own practice, continue with Google. You get 15 minutes free.
 
 ## Watch it
 

@@ -21,9 +21,16 @@ function app(settings: Partial<Env> = {}, script: Script = {}) {
     body.append("audio", new Blob([wav(seconds)], { type: "audio/wav" }));
     return call("/api/try", { method: "POST", body, headers: { origin, "cf-connecting-ip": ip } });
   };
+  const ask = (what: { text?: string; seconds?: number }, ip = "1.1.1.1", origin = ORIGIN) => {
+    const body = new FormData();
+    body.append("language", "hi-IN");
+    if (what.text !== undefined) body.append("text", what.text);
+    if (what.seconds) body.append("audio", new Blob([wav(what.seconds)], { type: "audio/wav" }));
+    return call("/api/ask", { method: "POST", body, headers: { origin, "cf-connecting-ip": ip } });
+  };
   const count = async (sql: string) => ((await env.DB.prepare(sql).first()) as { n: number }).n;
-  const me = async (ip = "1.1.1.1") => (await (await call("/api/me", { headers: { "cf-connecting-ip": ip } })).json()) as { tryOpen: boolean };
-  return { service, answer, count, me, settled: () => Promise.all(waiting) };
+  const me = async (ip = "1.1.1.1") => (await (await call("/api/me", { headers: { "cf-connecting-ip": ip } })).json()) as { tryOpen: boolean; askOpen: boolean };
+  return { service, answer, ask, count, me, settled: () => Promise.all(waiting) };
 }
 const events = async (res: Response) => (await res.text()).trim().split("\n").map((line) => JSON.parse(line) as LessonEvent);
 
@@ -88,4 +95,41 @@ test("when marking fails, the money set aside comes back", async () => {
   expect((await events(await site.answer())).map((e) => e.type)).toEqual(["error", "done"]);
   await site.settled();
   expect(await site.count("SELECT rupees AS n FROM spending")).toBe(0);
+});
+
+test("someone signed out can ask one of their own, spoken or typed, and none of it is kept", async () => {
+  const site = app({}, { transcript: "What is RAG?" });
+  for (const what of [{ seconds: 4 }, { text: "What is RAG?" }]) {
+    const all = await events(await site.ask(what));
+    expect(all.find((e) => e.type === "heard")).toEqual({ type: "heard", text: "What is RAG?" });
+    expect(all.map((e) => e.type)).toEqual(expect.arrayContaining(["topic", "board", "say", "audio"]));
+    expect(all.at(-1)).toEqual({ type: "done" });
+    expect(all.some((e) => e.type === "session" || e.type === "minutes")).toBe(false);
+  }
+  await site.settled();
+  for (const table of ["people", "sessions", "exchanges", "missed"]) expect(await site.count(`SELECT COUNT(*) AS n FROM ${table}`)).toBe(0);
+  const spent = await site.count("SELECT rupees AS n FROM spending");
+  expect(spent).toBeGreaterThan(0);
+  expect(spent).toBeLessThan(4);
+});
+
+test("free questions have their own limits, apart from free answers", async () => {
+  const site = app();
+  for (let i = 0; i < 3; i++) await events(await site.ask({ text: "What is RAG?" }));
+  expect(await site.me()).toMatchObject({ askOpen: false, tryOpen: true });
+  const before = site.service.calls.length;
+  expect((await site.ask({ text: "What is RAG?" })).status).toBe(429);
+  expect(site.service.calls).toHaveLength(before);
+  for (let i = 0; i < 12; i++) await events(await site.ask({ text: "What is RAG?" }, `10.0.0.${i}`));
+  expect((await site.ask({ text: "What is RAG?" }, "10.0.1.1")).status).toBe(429);
+  expect(await site.me("10.0.1.1")).toMatchObject({ askOpen: false, tryOpen: true });
+});
+
+test("a free question that is empty, too long or from another site is refused before it is counted", async () => {
+  const site = app();
+  expect((await site.ask({ text: "  " })).status).toBe(400);
+  expect((await site.ask({ seconds: 40 })).status).toBe(413);
+  expect((await site.ask({ text: "What is RAG?" }, "1.1.1.1", "https://evil.test")).status).toBe(400);
+  expect(await site.count("SELECT COUNT(*) AS n FROM trials")).toBe(0);
+  expect(site.service.calls).toHaveLength(0);
 });

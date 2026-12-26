@@ -48,11 +48,11 @@ export interface Room {
   sentence: number | null;
   /** The learner asked to practise by voice. */
   invited: boolean;
-  /** Someone signed out is answering the front page's question. This is the language they get advice in. */
-  trying: string | null;
+  /** Someone signed out is answering the front page's question, or asking one of their own. */
+  free: { kind: "answer" | "question"; language: string } | null;
 }
 
-const fresh = (mode: Mode): Room => ({ phase: "idle", hearing: null, ready: false, mode, sessionId: null, steps: [], pages: [], shown: 0, live: null, sentence: null, invited: false, trying: null });
+const fresh = (mode: Mode): Room => ({ phase: "idle", hearing: null, ready: false, mode, sessionId: null, steps: [], pages: [], shown: 0, live: null, sentence: null, invited: false, free: null });
 /** A second of quiet ends a question. An answer has room for thinking. */
 const QUIET = { ask: 1.3, practice: 2.8 };
 let keys = 0;
@@ -121,7 +121,13 @@ export class Lesson {
   /** Puts the front page's question on the board. The microphone waits for its own tap. */
   tryIt(language: string) {
     this.begin("interview");
-    this.#set({ trying: language, pages: [{ key: ++keys, topic: TRY, board: null, state: "hidden", marks: null, inking: true, following: false }] });
+    this.#set({ free: { kind: "answer", language }, pages: [{ key: ++keys, topic: TRY, board: null, state: "hidden", marks: null, inking: true, following: false }] });
+  }
+
+  /** A clean board for one question from someone signed out. */
+  askFree(language: string) {
+    this.begin("study");
+    this.#set({ free: { kind: "question", language } });
   }
 
   /** One tap on the talk button: start, finish, or interrupt. */
@@ -133,7 +139,7 @@ export class Lesson {
     this.#set({ phase: "listening", hearing: kind, invited: false, ready: false });
     api.wake();
     try {
-      const mic = await listen({ quiet: QUIET[kind], longest: kind === "ask" || this.room.trying ? MAX_CLIP_SECONDS : MAX_PRACTICE_SECONDS, onLevel: (level, seconds) => this.#hearing(level, seconds) });
+      const mic = await listen({ quiet: QUIET[kind], longest: kind === "ask" || this.room.free ? MAX_CLIP_SECONDS : MAX_PRACTICE_SECONDS, onLevel: (level, seconds) => this.#hearing(level, seconds) });
       if (turn !== this.#turn) return mic.cancel();
       this.#mic = mic;
       const clips = await mic.done;
@@ -256,13 +262,13 @@ export class Lesson {
 
   async #run(kind: Exchange["kind"], form: FormData, text = "") {
     const turn = this.#turn;
-    form.append("language", this.room.trying ?? this.language);
+    form.append("language", this.room.free?.language ?? this.language);
     if (this.room.sessionId) form.append("session", this.room.sessionId);
     this.#step(kind, text);
     this.#set({ phase: "thinking", hearing: null, invited: false });
     this.#request = new AbortController();
     try {
-      await streamLesson(this.room.trying ? "/api/try" : kind === "ask" ? "/api/turn" : kind === "practice" ? "/api/practice" : "/api/question", form, this.#request.signal, (event) => {
+      await streamLesson(this.room.free ? (this.room.free.kind === "answer" ? "/api/try" : "/api/ask") : kind === "ask" ? "/api/turn" : kind === "practice" ? "/api/practice" : "/api/question", form, this.#request.signal, (event) => {
         if (turn === this.#turn) this.#handle(event);
       });
       if (turn !== this.#turn) return;

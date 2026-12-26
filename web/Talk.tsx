@@ -258,7 +258,7 @@ export function Dock({ lesson, room, minutes, open }: { lesson: Lesson; room: Ro
             <span>{main.label}</span>
             {listening && room.ready && (
               <span className="time">
-                <span ref={time}>0:00</span> / {clock(hearing === "practice" && !room.trying ? MAX_PRACTICE_SECONDS : MAX_CLIP_SECONDS)}
+                <span ref={time}>0:00</span> / {clock(hearing === "practice" && !room.free ? MAX_PRACTICE_SECONDS : MAX_CLIP_SECONDS)}
               </span>
             )}
           </button>

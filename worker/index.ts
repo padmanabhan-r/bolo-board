@@ -14,7 +14,7 @@ import { Planner, WEEK_HOLD } from "./planner";
 import { stillMissed } from "./missed";
 import { mark } from "./practice";
 import { Sarvam, SarvamError, type Message } from "./sarvam";
-import { Store, type Person, type PlanRow } from "./store";
+import { FREE, Store, type Free, type Person, type PlanRow } from "./store";
 
 export interface Env {
   DB: D1Database;
@@ -125,7 +125,9 @@ async function answer(call: Call, pathname: string): Promise<Response> {
     case "POST /api/trial":
       return trial(call);
     case "POST /api/try":
-      return tryOnce(call);
+      return free(call, "answer");
+    case "POST /api/ask":
+      return free(call, "question");
     case "POST /api/sign-out":
       return json({ ok: true }, 200, { "set-cookie": noSession(origin) });
   }
@@ -206,9 +208,10 @@ async function me(call: Call): Promise<Me> {
   const { request, env, store } = call;
   const id = await whoIs(request, env.SESSION_SECRET);
   const [person, open] = await Promise.all([id ? store.person(id) : null, store.open()]);
-  const tryOpen = !person && (await store.canTry(await visitorOf(call), TRY_HOLD));
+  const visitor = person ? "" : await visitorOf(call);
+  const [tryOpen, askOpen] = await Promise.all((["answer", "question"] as const).map(async (kind) => !person && (await store.canFree(kind, visitor)))) as [boolean, boolean];
   const { name = "", email = "", picture = "", language = "", goal = "", agreed = false, secondsLeft = 0 } = person ?? {};
-  return { signedIn: Boolean(person), name, email, picture, language, goal, agreed, secondsLeft, google: googleFrom(call) !== null, invite: Boolean(env.INVITE_CODE), invited: Boolean(person?.invited), planner: Boolean(env.PLANNER_AGENT), live: !agentFrom(env) ? null : person?.invited ? "ready" : "invite", open, tryOpen };
+  return { signedIn: Boolean(person), name, email, picture, language, goal, agreed, secondsLeft, google: googleFrom(call) !== null, invite: Boolean(env.INVITE_CODE), invited: Boolean(person?.invited), planner: Boolean(env.PLANNER_AGENT), live: !agentFrom(env) ? null : person?.invited ? "ready" : "invite", open, tryOpen, askOpen };
 }
 
 async function invite(call: Call): Promise<Response> {
@@ -233,8 +236,6 @@ async function invite(call: Call): Promise<Response> {
 /** A one-way code for today's network address. It cannot be turned back into the address, or matched with another day. */
 const visitorOf = ({ request, env }: Call) => subjectFor(env.SESSION_SECRET, `visitor:${new Date().toISOString().slice(0, 10)}:${request.headers.get("cf-connecting-ip") ?? "local"}`);
 
-/** Set aside for one answer on the front page. More than one has ever cost. */
-const TRY_HOLD = 2;
 const saved = sample as unknown as Scene[];
 /** The sample lesson's drawing and words, which answers on the front page are marked against. */
 const SAMPLE = {
@@ -242,26 +243,33 @@ const SAMPLE = {
   explanation: saved[0]!.events.flatMap((e) => (e.type === "say" ? [e.text] : [])).join(" "),
 };
 
-/** Marks one spoken answer to the front page's question for anyone. Nothing that was said is kept. */
-async function tryOnce(call: Call): Promise<Response> {
+/** The voice stops here in a free lesson, and the rest arrives as text. */
+const FREE_VOICE_SECONDS = 90;
+
+/** For anyone, without an account: marks one spoken answer to the front page's question, or teaches one question of their own. Nothing that was said is kept. */
+async function free(call: Call, kind: Free): Promise<Response> {
   const { request, env, ctx, store } = call;
   if (Number(request.headers.get("content-length") ?? 0) > MAX_BODY) throw new Refusal("too_long");
   const form = await request.formData().catch(() => null);
   const language = languageFor(form?.get("language"));
   const audio = form?.getAll("audio") ?? [];
-  if (!language || audio.length !== 1) throw new Refusal();
-  const clip = await readClip(audio[0]!);
-  if (!(await store.takeTry(await visitorOf(call), TRY_HOLD))) throw new Refusal("no_trials");
+  const typed = form?.get("text");
+  const text = kind === "question" && typeof typed === "string" ? typed.trim().slice(0, 400) : "";
+  if (!language || audio.length > 1 || (!audio.length && !text)) throw new Refusal();
+  const clip = audio.length ? await readClip(audio[0]!) : undefined;
+  if (!(await store.takeFree(kind, await visitorOf(call)))) throw new Refusal("no_trials");
   const stopped = new AbortController();
   const sarvam = new Sarvam(env.SARVAM_API_KEY, undefined, stopped.signal);
+  sarvam.voiceLeft = FREE_VOICE_SECONDS;
   const learner: Learner = { language, goal: "", background: "", search: async () => [] };
   return streamed(ctx, stopped, async (send) => {
     try {
-      await mark({ topic: TRY, board: null, earlier: SAMPLE.board, explanation: SAMPLE.explanation, history: [], learner, clips: [clip] }, sarvam, send);
+      if (kind === "question") await teach({ ...before([]), learner, clip, text }, sarvam, send);
+      else await mark({ topic: TRY, board: null, earlier: SAMPLE.board, explanation: SAMPLE.explanation, history: [], learner, clips: [clip!] }, sarvam, send);
     } catch (error) {
       failed(error, stopped.signal, send);
     } finally {
-      await store.refund(TRY_HOLD - sarvam.rupees);
+      await store.refund(FREE[kind].rupees - sarvam.rupees);
     }
     send({ type: "done" });
   });

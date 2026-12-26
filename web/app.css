@@ -257,7 +257,9 @@ dialog.large .canvas.zoomed > .drawing, dialog.large .canvas.zoomed > .mermaid {
 /* Signed out */
 .welcome { display: grid; }
 .welcome .studio { height: calc(100dvh - 68px - 1.5rem); }
-.welcome a.go { width: 100%; }
+.welcome a:is(.go, .plain) { width: 100%; }
+/* The second sample is offered once the first has played. */
+.welcome .studio:not(.started) .dock .second { display: none; }
 .free { text-align: center; font-weight: 600; }
 .pitch { flex: 1; display: grid; align-content: center; gap: 1rem; min-height: 0; }
 .pitch h1 { font-size: clamp(2rem, 2.9vw, 2.75rem); font-weight: 800; line-height: 1.08; letter-spacing: -0.02em; }
@@ -378,8 +380,8 @@ legend small { color: var(--ink-soft); white-space: nowrap; }
   .canvas > .drawing, .canvas > .mermaid { min-width: 46rem; height: auto; min-height: 100%; }
   /* Once the marks are in, every part that was left out is in view. The big view has the detail. */
   .marked .canvas > .drawing { min-width: 0; height: 100%; min-height: 0; }
-  /* The way in stays on the first screen. The second sample is offered once the first has played. */
-  .welcome .studio:not(.started) .dock .other, .welcome .started .dock .other ~ .free { display: none; }
+  /* The way in stays on the first screen. Answering is offered again once the sample has played. */
+  .welcome .studio:not(.started) .dock .other, .welcome .started .dock .second ~ .free { display: none; }
   .caption { font-size: 0.9375rem; padding: 0.3rem 0.65rem; }
   .talk { gap: 0.75rem; }
   .balloon { font-size: 1.0625rem; padding: 0.7rem 1rem; border-radius: 20px; }
@@ -439,3 +441,7 @@ legend small { color: var(--ink-soft); white-space: nowrap; }
 .call header + .talk { height: min(46vh, 26rem); flex: none; }
 .call .stronger { width: 100%; }
 .call .score { font-variant-numeric: tabular-nums; }
+
+@media (max-width: 760px) and (max-height: 740px) {
+  .welcome .studio:not(.started) .pitch p { display: none; }
+}

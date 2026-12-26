@@ -15,9 +15,9 @@
 - **AI models (product):** `saaras:v4`, `bulbul:v4-flash`, `sarvam-105b-conversations`, `sarvam-prism`, `embeddinggemma-2`, `deepseekv4.1-flash-1214`, `deepseekv4.1-flash-1017`
 - **Track:** Learn a New Skill
 - **Sarvam products used:** Saaras v4, Bulbul v4 Flash, Sarvam 105B, Prism, Embeddings, Document AI, Token Factory, Mayura, Dictate, Voice Agents, Content Studio (Dubbing), Managed Agents
-- **Credits spent:** about Rs 269
+- **Credits spent:** about Rs 276
 - **Started:** 2026-12-25T18:15:43+05:30
-- **Last updated:** 2026-12-26T14:23:00+05:30
+- **Last updated:** 2026-12-26T16:50:00+05:30
 
 ## Log
 
@@ -225,3 +225,15 @@ ready and nothing has to be looked up or drawn (`worker/index.ts`, `web/Welcome.
   for nothing. They also stop at three quarters of the app's budget, which leaves the rest to people who signed in.
 - **Measured:** with a computer voice as the learner, on a laptop and a phone screen. Timed once on the live site, the marks came 1.1 seconds after the answer was sent. The advice came in English and in Hindi.
 - **Tests:** `npm test` ran, 178 passed. Type checks and build passed.
+
+### 2026-12-26 - ask your own question, no sign-in
+A visitor can now ask one question of their own before signing in, out loud or typed, in any of the eleven languages. They hear the whole answer and watch it drawn
+(`worker/index.ts`, `web/Welcome.tsx`). Signing in is for what comes next: saying it back, uploading notes and keeping a history.
+
+- **Decision:** the free question uses the same lesson as everyone else's, without an account, files or history. Nothing that is said or drawn is kept.
+- **Limits:** one question a day for each browser, three for each network and fifteen for everyone, counted apart from the free answers (`worker/store.ts`). The voice stops after 90
+  seconds. Both stop at three quarters of the app's budget.
+- **The front page:** asking is now the main button. It fits on the first screen, with the Google button, on a laptop and on phones down to 375 by 667.
+- **Measured:** two questions on a local copy, one spoken in English on a laptop screen and one tapped in Hindi on a phone screen. In Hindi the first words appeared after 3.2 seconds.
+- **Credits:** about Rs 4 for the two questions, estimated.
+- **Tests:** `npm test` ran, 181 passed. Type checks and build passed.

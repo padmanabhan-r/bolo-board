@@ -95,6 +95,8 @@ export interface Me {
   open: boolean;
   /** Whether someone who is signed out can still answer the front page's question today. */
   tryOpen: boolean;
+  /** Whether they can still ask one question of their own today. */
+  askOpen: boolean;
 }
 
 export interface SessionSummary {
