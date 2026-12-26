@@ -111,7 +111,9 @@ Every test should pass. They need no key and make no paid calls.
 
 1. In [Google Cloud, Clients](https://console.cloud.google.com/auth/clients), create a client of type **Web application**.
 2. Add the redirect addresses `http://localhost:5173/api/auth/callback` and `https://<your address>/api/auth/callback`.
-3. Put the client's ID and secret in `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`. The Google button then appears on the page.
+3. Put the client's ID and secret in `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`. The Google button then replaces the invite code and the signed-out try on the first page, and each email address
+   gets 15 minutes. An invite code then only unlocks live interviews and dubbing.
+4. Under **Audience**, press **Publish app**, so anyone can sign in. A name and an email address need no review by Google.
 
 ## Live interviews (optional)
 

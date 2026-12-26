@@ -175,7 +175,7 @@ export interface ProgressReport extends Progress {
   comebacks: Comeback[];
 }
 
-export const FREE_SECONDS = 30 * 60;
+export const FREE_SECONDS = 15 * 60;
 /** What anyone can try without signing in. */
 export const TRIAL_SECONDS = 5 * 60;
 /** Sarvam transcribes at most 30 seconds at a time, so longer answers are sent in pieces. */

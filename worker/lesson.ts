@@ -252,10 +252,14 @@ export async function drawPicture(kind: string, subject: Subject, sarvam: Sarvam
   }
 }
 
+/** How fast the tutor talks, near enough. */
+const LETTERS_A_SECOND = 14;
+
 /** Speaks sentences side by side but hands them over in order. */
 export class Speech {
   #count = 0;
   #inOrder: Promise<void> = Promise.resolve();
+  #letters = 0;
 
   constructor(
     readonly sarvam: Sarvam,
@@ -266,7 +270,10 @@ export class Speech {
   say(text: string) {
     const index = this.#count++;
     this.send({ type: "say", index, text });
-    const clip = this.sarvam.speak(text, this.language.code).catch((error) => {
+    // Guessed from the letters, since every sentence is asked for before the first has come back.
+    const late = this.#letters / LETTERS_A_SECOND >= this.sarvam.voiceLeft;
+    this.#letters += text.length;
+    const clip = late ? Promise.resolve(null) : this.sarvam.speak(text, this.language.code).catch((error) => {
       console.error("Speech failed:", error instanceof Error ? error.message : error);
       return null;
     });

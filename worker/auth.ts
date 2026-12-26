@@ -22,7 +22,7 @@ export async function sameSecret(secret: string, a: string, b: string): Promise<
   return same(await hmac(secret, a), await hmac(secret, b));
 }
 
-/** A one-way code for an account, so its real number is never stored. */
+/** A one-way code for whoever this is, so minutes stay with an email address after the address itself is deleted. */
 export const subjectFor = (secret: string, account: string) => hmac(secret, `subject:${account}`);
 
 async function seal(secret: string, value: string, seconds: number): Promise<string> {
@@ -73,8 +73,8 @@ export async function startGoogle({ clientId, origin, secret }: Google): Promise
   return new Response(null, { status: 302, headers });
 }
 
-/** Swaps Google's code for the person's account number and details. Null when anything does not add up. */
-export async function finishGoogle(request: Request, google: Google): Promise<{ account: string; name: string; email: string; picture: string } | null> {
+/** Swaps Google's code for the person's details. Null when anything does not add up, or Google has not checked the email address. */
+export async function finishGoogle(request: Request, google: Google): Promise<{ name: string; email: string; picture: string } | null> {
   const query = new URL(request.url).searchParams;
   const [state, verifier] = ((await unseal(google.secret, cookies(request)["bolo_state"])) ?? "").split("~");
   const code = query.get("code");
@@ -99,7 +99,7 @@ export async function finishGoogle(request: Request, google: Google): Promise<{ 
   if (!payload) return null;
   const claims = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(payload.replaceAll("-", "+").replaceAll("_", "/")), (c) => c.charCodeAt(0)))) as Record<string, unknown>;
   const issued = claims["iss"] === "https://accounts.google.com" || claims["iss"] === "accounts.google.com";
-  if (!issued || claims["aud"] !== google.clientId || typeof claims["sub"] !== "string" || Number(claims["exp"]) < Date.now() / 1000) return null;
+  if (!issued || claims["aud"] !== google.clientId || typeof claims["email"] !== "string" || claims["email_verified"] !== true || Number(claims["exp"]) < Date.now() / 1000) return null;
   const text = (name: string) => (typeof claims[name] === "string" ? claims[name] : "");
-  return { account: claims["sub"], name: text("name"), email: text("email"), picture: text("picture") };
+  return { name: text("name"), email: claims["email"].toLowerCase(), picture: text("picture") };
 }

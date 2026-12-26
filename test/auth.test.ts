@@ -3,7 +3,7 @@ import { finishGoogle, startGoogle, subjectFor, type Google } from "../worker/au
 
 const google: Google = { clientId: "client", clientSecret: "hidden", origin: "https://bolo.test", secret: "s" };
 const token = (claims: object) => `x.${Buffer.from(JSON.stringify(claims)).toString("base64url")}.y`;
-const good = { iss: "https://accounts.google.com", aud: "client", sub: "123", exp: Date.now() / 1000 + 60, name: "ஆஷா குமார்", email: "asha@example.com" };
+const good = { iss: "https://accounts.google.com", aud: "client", sub: "123", exp: Date.now() / 1000 + 60, name: "ஆஷா குமார்", email: "Asha@example.com", email_verified: true };
 
 async function signIn(claims: object, change: (state: string) => string = (s) => s) {
   const start = await startGoogle(google);
@@ -24,7 +24,7 @@ test("Google is asked for a name, an email address and nothing more", async () =
   expect(sent.searchParams.get("redirect_uri")).toBe("https://bolo.test/api/auth/callback");
   expect(sent.toString()).not.toContain("hidden");
   expect(bodies[0]!.get("code_verifier")).toBeTruthy();
-  expect(person).toEqual({ account: "123", name: "ஆஷா குமார்", email: "asha@example.com", picture: "" });
+  expect(person).toEqual({ name: "ஆஷா குமார்", email: "asha@example.com", picture: "" });
 });
 
 test.each([
@@ -32,12 +32,14 @@ test.each([
   ["a token made for another app", { ...good, aud: "someone-else" }, undefined],
   ["a token from someone other than Google", { ...good, iss: "https://evil.test" }, undefined],
   ["an old token", { ...good, exp: 1 }, undefined],
+  ["an email address Google has not checked", { ...good, email_verified: false }, undefined],
+  ["an account without an email address", { ...good, email: undefined }, undefined],
 ])("%s is refused", async (_name, claims, change) => {
   expect((await signIn(claims, change)).person).toBeNull();
 });
 
-test("the stored code does not reveal the account number", async () => {
-  const code = await subjectFor("s", "google:123");
-  expect(code).not.toContain("123");
-  expect(code).toBe(await subjectFor("s", "google:123"));
+test("the stored code does not reveal the email address", async () => {
+  const code = await subjectFor("s", "email:asha@example.com");
+  expect(code).not.toContain("asha");
+  expect(code).toBe(await subjectFor("s", "email:asha@example.com"));
 });

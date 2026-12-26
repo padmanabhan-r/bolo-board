@@ -46,6 +46,8 @@ export class Sarvam {
   rupees = 0;
   /** Seconds of speech made so far. */
   spoken = 0;
+  /** Seconds of speech this person may still hear. After that the words arrive without a voice. */
+  voiceLeft = Infinity;
 
   constructor(
     readonly key: string,

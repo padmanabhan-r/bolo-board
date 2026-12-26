@@ -4,7 +4,7 @@
 
 # बोलो Board
 
-[![Open the app](https://img.shields.io/badge/Open_the_app-1AB2C2?style=for-the-badge&logo=cloudflare&logoColor=white)](https://bolo-board.limbofleviticus.workers.dev)
+[![Open the app](https://img.shields.io/badge/Open_the_app-1AB2C2?style=for-the-badge&logo=cloudflare&logoColor=white)](https://boloboard.padmanabhan.xyz)
 [![Set up and run](https://img.shields.io/badge/Set_up_and_run-1B1F4B?style=for-the-badge&logo=gnubash&logoColor=white)](SETUP.md)
 [![Devlog](https://img.shields.io/badge/Devlog-D9331F?style=for-the-badge&logo=readme&logoColor=white)](devlog.md)
 
@@ -47,7 +47,7 @@ Built for the **Sarvam Year-End Hackathon**, in the track **Learn a New Skill**.
 
 ## Try it in 9 seconds
 
-Open **[bolo-board.limbofleviticus.workers.dev](https://bolo-board.limbofleviticus.workers.dev)** and press **Hear a sample
+Open **[boloboard.padmanabhan.xyz](https://boloboard.padmanabhan.xyz)** and press **Hear a sample
 lesson**. No sign-in. Someone asks why RAG fails, and nine seconds after you opened the page the tutor is answering and drawing.
 Stay for the second half: the same person tries it themselves, gets marked, and sees what they left out. Then press **Now hear it in
 हिन्दी** for the same lesson in Hindi, or pick any other language beside the button.
@@ -133,7 +133,7 @@ request got stuck; a spare one now starts after 5.5 s. After an English answer, 
 | An 18-second English clip, from adding it to hearing it in Hindi, on 26 December | 72 s |
 | A planned week, from the tap to seven days on the page, on 26 December | 13 s |
 
-The code has 152 automated tests. They use no key and make no paid calls.
+The code has 157 automated tests. They use no key and make no paid calls.
 
 ## The tech, part by part
 
@@ -173,7 +173,7 @@ npm run build && npm run server  # and in a second terminal: npm run dev
 |---|---|
 | `SARVAM_API_KEY` | Every call to Sarvam |
 | `SESSION_SECRET` | Signing the sign-in cookie |
-| `INVITE_CODE` | Letting people in without Google |
+| `INVITE_CODE` | Unlocking live interviews and dubbing. Without Google sign-in, it also lets people in |
 | `SARVAM_VOICE_AGENTS_API_KEY`, `VOICE_AGENT` | Live interviews (optional) |
 | `PLANNER_AGENT` | The planned week (optional) |
 | `SITE_ORIGIN` | The address you open while developing. Leave it out online |
@@ -191,7 +191,7 @@ can delete any session, any file or the whole account from the app.
 
 Study, English practice, interviews, lecture clips, planned weeks, saved sessions, progress and uploads all work on the live site.
 
-- Anyone can try it for 5 minutes without signing in. With an account or a code, each person has 30 free minutes, counted from what is really heard and spoken.
+- Each person has 15 free minutes in all, counted from what is really heard and spoken. They belong to an email address, so a new browser or a deleted account does not start them again.
 - A question can be up to 28 seconds long, and an answer up to 90.
 - A live interview is in English, lasts up to five minutes and needs an invite code. Four can run at once.
 - Dubbing needs an invite code. Each person has one minute of it, sound only, and it works best with one clear voice.

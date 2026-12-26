@@ -116,7 +116,7 @@ async function answer(call: Call, pathname: string): Promise<Response> {
       const google = googleFrom(call);
       const found = google && (await finishGoogle(request, google));
       if (!found) return Response.redirect(`${origin}/?signin=failed`, 302);
-      const id = await store.signIn(await subjectFor(env.SESSION_SECRET, `google:${found.account}`), found);
+      const id = await store.signIn(await subjectFor(env.SESSION_SECRET, `email:${found.email}`), found);
       return new Response(null, { status: 302, headers: { location: `${origin}/`, "set-cookie": await sessionCookie(env.SESSION_SECRET, id, origin) } });
     }
     case "POST /api/invite":
@@ -207,7 +207,8 @@ async function me(call: Call): Promise<Me> {
   return { signedIn: Boolean(person), name, email, picture, language, goal, agreed, secondsLeft, google: googleFrom(call) !== null, invite: Boolean(env.INVITE_CODE), invited: Boolean(person?.invited), planner: Boolean(env.PLANNER_AGENT), live: !agentFrom(env) ? null : person?.invited ? "ready" : "invite", open };
 }
 
-async function invite({ request, env, store, origin }: Call): Promise<Response> {
+async function invite(call: Call): Promise<Response> {
+  const { request, env, store, origin } = call;
   if (!env.INVITE_CODE) throw new Refusal();
   const { code } = await body(request);
   const minute = Math.floor(Date.now() / 60_000);
@@ -216,13 +217,19 @@ async function invite({ request, env, store, origin }: Call): Promise<Response> 
     await store.wrongCode(minute);
     throw new Refusal("wrong_code");
   }
-  const id = await store.signIn(await subjectFor(env.SESSION_SECRET, `invite:${crypto.randomUUID()}`));
+  // With sign-in on, a code opens the extras on the account someone already has. It never makes a new one with fresh minutes.
+  const mine = await whoIs(request, env.SESSION_SECRET);
+  const person = mine ? await store.person(mine) : null;
+  if (googleFrom(call) && !person) throw new Refusal("not_signed_in");
+  const id = person?.id ?? (await store.signIn(await subjectFor(env.SESSION_SECRET, `invite:${crypto.randomUUID()}`)));
   await store.setInvited(id);
   return json({ ok: true }, 200, { "set-cookie": await sessionCookie(env.SESSION_SECRET, id, origin) });
 }
 
-/** A few minutes for anyone, so the app can be tried before signing in. */
-async function trial({ request, env, store, origin }: Call): Promise<Response> {
+/** A few minutes for anyone, on a copy of the app that has no sign-in. */
+async function trial(call: Call): Promise<Response> {
+  const { request, env, store, origin } = call;
+  if (googleFrom(call)) throw new Refusal("not_signed_in");
   const day = new Date().toISOString().slice(0, 10);
   const visitor = await subjectFor(env.SESSION_SECRET, `visitor:${day}:${request.headers.get("cf-connecting-ip") ?? "local"}`);
   const id = await store.startTrial(visitor, await subjectFor(env.SESSION_SECRET, `trial:${crypto.randomUUID()}`));
@@ -493,6 +500,7 @@ async function lesson({ request, env, ctx, store }: Call, personId: string, kind
 
   const stopped = new AbortController();
   const sarvam = new Sarvam(env.SARVAM_API_KEY, undefined, stopped.signal);
+  sarvam.voiceLeft = person.secondsLeft - heardSeconds;
   const learner: Learner = {
     language,
     goal: person.goal,

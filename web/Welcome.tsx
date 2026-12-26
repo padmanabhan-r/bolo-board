@@ -94,7 +94,7 @@ export function Welcome({ me, lesson, onIn }: { me: Me; lesson: Lesson; onIn: ()
                 </button>
               )}
             </div>
-            <p className="free">No sign-up to try it. Your microphone turns on only when you tap.</p>
+            <p className="free">{me.google ? "The sample needs no sign-in. Sign in for 15 free minutes of your own." : "No sign-up to try it. Your microphone turns on only when you tap."}</p>
             <SignIn me={me} onIn={onIn} />
             {problem && (
               <p className="problem" role="alert">
@@ -123,49 +123,66 @@ export function Welcome({ me, lesson, onIn }: { me: Me; lesson: Lesson; onIn: ()
 
 function SignIn({ me, onIn }: { me: Me; onIn: () => void }) {
   const [asking, setAsking] = useState(false);
-  const [code, setCode] = useState("");
   const [problem, setProblem] = useState("");
   const [busy, setBusy] = useState(false);
-  const enter = async (way: () => Promise<unknown>) => {
+  if (me.google)
+    return (
+      <a className="go" href="/api/auth/google">
+        <Google /> Continue with Google
+      </a>
+    );
+  const tryIt = async () => {
     setBusy(true);
     setProblem("");
-    try {
-      await way();
-      onIn();
-    } catch (error) {
-      setProblem(problemOf(error));
-    }
+    await api.trial().then(onIn, (error: unknown) => setProblem(problemOf(error)));
     setBusy(false);
   };
   return (
     <>
-      <button className="go" disabled={busy} onClick={() => void enter(api.trial)}>
-        <Icon name="mic" size={18} /> {busy && !asking ? "Opening…" : "Try it now, free for 5 minutes"}
+      <button className="go" disabled={busy} onClick={() => void tryIt()}>
+        <Icon name="mic" size={18} /> {busy ? "Opening…" : "Try it now, free for 5 minutes"}
       </button>
-      {me.google && (
-        <a className="plain" href="/api/auth/google">
-          <Google /> Continue with Google
-        </a>
-      )}
       {me.invite &&
         (asking ? (
-          <form
-            className="typed"
-            onSubmit={(e) => {
-              e.preventDefault();
-              void enter(() => api.invite(code));
-            }}
-          >
-            <input value={code} onChange={(e) => setCode(e.target.value)} placeholder="Invite code" aria-label="Invite code" autoComplete="off" autoCapitalize="none" spellCheck={false} />
-            <button className="plain short" disabled={busy || !code.trim()}>
-              {busy ? "Checking…" : "Start learning"}
-            </button>
-          </form>
+          <InviteCode label="Start learning" onIn={onIn} />
         ) : (
           <button className="link" onClick={() => setAsking(true)}>
             I have an invite code
           </button>
         ))}
+      {problem && (
+        <p className="problem" role="alert">
+          {problem}
+        </p>
+      )}
+    </>
+  );
+}
+
+export function InviteCode({ label, onIn }: { label: string; onIn: () => void }) {
+  const [code, setCode] = useState("");
+  const [problem, setProblem] = useState("");
+  const [busy, setBusy] = useState(false);
+  const enter = async () => {
+    setBusy(true);
+    setProblem("");
+    await api.invite(code).then(onIn, (error: unknown) => setProblem(problemOf(error)));
+    setBusy(false);
+  };
+  return (
+    <>
+      <form
+        className="typed"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void enter();
+        }}
+      >
+        <input value={code} onChange={(e) => setCode(e.target.value)} placeholder="Invite code" aria-label="Invite code" autoComplete="off" autoCapitalize="none" spellCheck={false} />
+        <button className="plain short" disabled={busy || !code.trim()}>
+          {busy ? "Checking…" : label}
+        </button>
+      </form>
       {problem && (
         <p className="problem" role="alert">
           {problem}

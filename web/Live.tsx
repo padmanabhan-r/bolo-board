@@ -8,6 +8,7 @@ import { Icon } from "./Icons";
 import type { Lesson, Step } from "./room";
 import { Link, go } from "./router";
 import { Meaning } from "./Talk";
+import { InviteCode } from "./Welcome";
 import { PROBLEMS, problemOf } from "./words";
 
 const clock = (seconds: number) => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
@@ -141,6 +142,7 @@ export function Live({ me, lesson, onMinutes }: { me: Me; lesson: Lesson; onMinu
         <section className="panel message">
           <h1>{me.live !== "ready" ? "Live interviews need an invite code." : me.open ? "You need at least a minute left for a live interview." : PROBLEMS.busy}</h1>
           {trouble}
+          {me.live !== "ready" && me.invite && <InviteCode label="Unlock" onIn={() => location.reload()} />}
           <Link className="plain" href="/interview">
             Practise one question instead
           </Link>

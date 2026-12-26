@@ -5,7 +5,7 @@
 - **What it does:** A voice tutor that explains any subject in the learner's own language and draws it as it talks. AI engineering is its best-prepared subject.
 - **Problem:** People who understand a topic still struggle to explain it in English under interview pressure.
 - **Status:** working end to end
-- **Live app:** https://bolo-board.limbofleviticus.workers.dev
+- **Live app:** https://boloboard.padmanabhan.xyz
 - **Demo:** not recorded
 - **Repo:** https://github.com/padmanabhan-r/bolo-board
 - **Stack:** TypeScript 7, React 19, Vite 8, Mermaid 13, Vega-Lite 6, KaTeX
@@ -180,3 +180,7 @@ Wander off to something the drawing doesn't show, and the tutor now turns to a n
 - **Tests:** `npm test` ran, 151 passed. Type checks and build passed.
 - **Fixed:** "How does an LLM like Sarvam 105B work?" was explained correctly beside a drawing about something else, because only the closest written question
   was checked for a drawing. The nearest three are now checked together and the best fit is shown, with no extra wait (`worker/lesson.ts`). 152 tests passed.
+- **New address:** https://boloboard.padmanabhan.xyz. The old one still opens.
+- **Sign-in and minutes:** each person now has 15 free minutes in all, tied to a verified email address. A new browser, a second code or a deleted account
+  does not start them again. The voice stops at the limit and the rest of that answer arrives as text. Google sign-in replaces the signed-out try once its keys
+  are set, and an invite code then only unlocks live interviews and dubbing (`worker/auth.ts`, `worker/index.ts`, `worker/lesson.ts`). 157 tests passed.

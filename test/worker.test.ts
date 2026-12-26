@@ -63,7 +63,7 @@ test("another site cannot use someone's session", async () => {
   expect((await call("/api/me", { method: "DELETE", headers: { cookie, origin: "https://evil.test" } })).status).toBe(400);
 });
 
-test("the invite code lets someone in with 30 minutes", async () => {
+test("the invite code lets someone in with 15 minutes", async () => {
   const { call, enter } = app();
   expect((await enter("wrong")).res.status).toBe(403);
   const { cookie } = await enter(" NEEM-kite-1234 ");
@@ -133,6 +133,48 @@ test("lessons stop when the minutes are used up", async () => {
   const cookie = await join();
   await env.DB.prepare("UPDATE people SET seconds_used = ?").bind(FREE_SECONDS - 5).run();
   expect((await turn(cookie, { audio: clip(1) })).status).toBe(402);
+});
+
+const GOOGLE = { GOOGLE_CLIENT_ID: "client", GOOGLE_CLIENT_SECRET: "hidden" };
+/** Goes to Google and back, as this email address. */
+async function throughGoogle({ call }: ReturnType<typeof app>, email: string) {
+  const out = await call("/api/auth/google");
+  const state = new URL(out.headers.get("location")!).searchParams.get("state");
+  const claims = { iss: "https://accounts.google.com", aud: "client", sub: crypto.randomUUID(), exp: Date.now() / 1000 + 60, email, email_verified: true };
+  vi.stubGlobal("fetch", async () => Response.json({ id_token: `x.${btoa(JSON.stringify(claims))}.y` }));
+  const back = await call(`/api/auth/callback?code=abc&state=${state}`, { headers: { cookie: out.headers.get("set-cookie")!.split(";")[0]! } });
+  return back.headers.get("set-cookie")!.split(";")[0]!;
+}
+
+test("an email address has 15 minutes in all, even after its account is deleted", async () => {
+  const site = app(GOOGLE);
+  const cookie = await throughGoogle(site, "asha@example.com");
+  expect(await site.get(cookie, "/api/me")).toMatchObject({ signedIn: true, secondsLeft: 900 });
+  await site.env.DB.prepare("UPDATE people SET seconds_used = 890").run();
+  await site.call("/api/me", { method: "DELETE", headers: { cookie } });
+  expect(await site.get(await throughGoogle(site, "Asha@Example.com"), "/api/me")).toMatchObject({ signedIn: true, secondsLeft: 10 });
+  expect(await site.get(await throughGoogle(site, "ravi@example.com"), "/api/me")).toMatchObject({ secondsLeft: 900 });
+});
+
+test("with sign-in on, a code unlocks extras but never gives new minutes", async () => {
+  const site = app(GOOGLE);
+  expect((await site.enter()).res.status).toBe(401);
+  expect((await tryIt(site.call, "1.1.1.1")).status).toBe(401);
+  const cookie = await throughGoogle(site, "asha@example.com");
+  await site.env.DB.prepare("UPDATE people SET seconds_used = 600").run();
+  const res = await site.call("/api/invite", { method: "POST", headers: { cookie }, body: JSON.stringify({ code: "neem-kite-1234" }) });
+  expect(await site.get(res.headers.get("set-cookie")!.split(";")[0]!, "/api/me")).toMatchObject({ invited: true, secondsLeft: 300 });
+});
+
+test("the voice stops when the minutes do, and the words still arrive", async () => {
+  const service = useSarvam();
+  const { env, join, turn } = app();
+  const cookie = await join();
+  await env.DB.prepare("UPDATE people SET seconds_used = ?").bind(FREE_SECONDS - 16).run();
+  const all = await events(await turn(cookie, { audio: clip(16) }));
+  expect(all.filter((e) => e.type === "say").length).toBeGreaterThan(1);
+  expect(service.to("/text-to-speech")).toHaveLength(0);
+  expect(all).toContainEqual({ type: "minutes", secondsLeft: 0 });
 });
 
 test("two tabs cannot spend the same last minutes", async () => {

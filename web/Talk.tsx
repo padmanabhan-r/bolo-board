@@ -188,7 +188,7 @@ export function Dock({ lesson, room, minutes, open }: { lesson: Lesson; room: Ro
     return () => void (lesson.onLevel = () => {});
   }, [lesson]);
 
-  if (minutes <= 0) return <p className="closed">Your 30 free minutes are used up. Everything you made is still here: open past sessions, drawings and marks any time.</p>;
+  if (minutes <= 0) return <p className="closed">Your 15 free minutes are used up. Everything you made is still here: open past sessions, drawings and marks any time.</p>;
   if (!open) return <p className="closed">Lessons are paused because today's shared credit ran out. Your past sessions still open, and new lessons return soon.</p>;
 
   const { phase, hearing, mode } = room;
