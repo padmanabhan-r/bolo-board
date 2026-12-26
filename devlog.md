@@ -15,9 +15,9 @@
 - **AI models (product):** `saaras:v4`, `bulbul:v4-flash`, `sarvam-105b-conversations`, `sarvam-prism`, `embeddinggemma-2`, `deepseekv4.1-flash-1214`, `deepseekv4.1-flash-1017`
 - **Track:** Learn a New Skill
 - **Sarvam products used:** Saaras v4, Bulbul v4 Flash, Sarvam 105B, Prism, Embeddings, Document AI, Token Factory, Mayura, Dictate, Voice Agents, Content Studio (Dubbing), Managed Agents
-- **Credits spent:** about Rs 245
+- **Credits spent:** about Rs 260
 - **Started:** 2026-12-25T18:15:43+05:30
-- **Last updated:** 2026-12-26T13:14:00+05:30
+- **Last updated:** 2026-12-26T13:58:00+05:30
 
 ## Log
 
@@ -135,7 +135,6 @@ Feedback, a stronger answer and the whole conversation are saved with the learne
 
 ## Known limitations
 
-- Entry is by invite code until Google sign-in is switched on.
 - The board follows the voice on sketches, not yet on diagrams and charts.
 - In a live interview, a misheard word can be repeated in the feedback.
 - The eleven voices have not yet been checked by a fluent speaker of each language.
@@ -190,3 +189,17 @@ Wander off to something the drawing doesn't show, and the tutor now turns to a n
 - **Google sign-in is on.** Starting a lesson now takes a Google account, and each verified email address has 15 minutes. The sample lessons and saved examples
   still open without one. Checked on both addresses: the button reaches Google's sign-in page, and a lesson without an account is refused.
 - **Name and privacy:** the front page now spells the name in English too, and the privacy page says what a Google name, email and picture are used for.
+
+### 2026-12-26 - 015afa9
+The advice after an answer now agrees with the drawing. Before, the tutor could say a part was left out while the board ticked it, because the two were worked out at the
+same time. The parts are checked first now, and the advice is written from what was missed (`worker/practice.ts`).
+
+- **Real lessons on the front page:** the English and Hindi samples are saved lessons, not scripts. The tutor's words, the drawing, the marks and the advice are what the app gave
+  (`scripts/record-lesson.ts`, `public/samples/real/`). The other nine languages, and the lesson on RAG, keep their hand-written words and say so while they play.
+- **When a call fails or gets stuck:** each call to Sarvam now has a time limit. Marks appear even if the advice cannot be written, a lesson goes on if the search for notes
+  fails, and a finished interview is saved even when its feedback is lost (`worker/sarvam.ts`, `worker/lesson.ts`, `worker/live.ts`).
+- **Tidier drawings:** parts that all stood on one side of a panel now sit in its middle (`shared/sketch.ts`). On a phone, the whole drawing comes into view once the advice has been spoken.
+- **Measured:** the tutor in the sample is speaking 7.0 seconds after a laptop opens the live page, and 7.4 on a phone. On a local copy, marks came 0.7 seconds after an answer ended, and the
+  part the advice named was the one left dashed.
+- **Credits:** about Rs 15, for recording the lessons and one full check.
+- **Tests:** `npm test` ran, 168 passed. Type checks and build passed.

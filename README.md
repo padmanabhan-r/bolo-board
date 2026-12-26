@@ -2,7 +2,7 @@
 
 <img src="assets/banner.jpg" width="100%" alt="Bolo Board: a lesson on photosynthesis in English, and in front of it one on vaccines in Hindi, each drawn as it is spoken">
 
-# बोलो Board
+# Bolo Board (बोलो Board)
 
 [![Watch the demo, 3 min](https://img.shields.io/badge/Watch_the_demo-3_min-c8281c?style=for-the-badge&logo=youtube&logoColor=white)](https://youtu.be/b7BV6TqvSoY)
 [![Open the app](https://img.shields.io/badge/Open_the_app-1AB2C2?style=for-the-badge&logo=cloudflare&logoColor=white)](https://boloboard.padmanabhan.xyz)
@@ -32,26 +32,33 @@
 
 </div>
 
-You know how RAG works. You have built it. Then somebody across the table says "explain it to me", in English, and the words
-scatter. It happens with photosynthesis before a board exam and with GST in a job interview too.
+**A voice tutor that draws.** Ask about anything in English, Hindi or any of eleven languages. It answers out loud and draws the idea
+as it talks. Then you say it back in English, and the drawing shows you what you left out.
 
-बोलो means "speak". Bolo Board is where you practise speaking. Ask about anything, the way you'd ask a friend, in English, Hindi
-or any of eleven languages. A tutor answers out loud, and as it talks, the idea gets drawn in front of you, each part
-inked at the moment it is named. The technical words stay in English, because those are the ones your exam or interviewer will use.
+You know how a vaccine works. You have read it twice. Then somebody across the table says "explain it to me", in English, and the
+words scatter. It happens before a board exam, and it happens in a job interview with something you built yourself.
 
-When it finally makes sense, press one button and say it back in English. You hear what you missed in your own language, see it
-turn back into a dashed sketch on the drawing, and read a stronger version of the answer you just gave.
+बोलो means "speak", and this is where you practise. The technical words stay in English, because those are the ones your exam or
+interviewer will use. Everything else is in the language you think in.
 
 It started as a private tool I made for my own interviews. This is the version anyone can use.
 
 Built for the **Sarvam Year-End Hackathon**, in the track **Learn a New Skill**.
 
-## Try it in 9 seconds
+![An answer about vaccines, just marked 7.8 out of 10. The three parts it covered have ticks, the ones it left out are dashed, and memory cells are lit up while the tutor explains them](assets/screens/marks.jpg)
 
-Open **[boloboard.padmanabhan.xyz](https://boloboard.padmanabhan.xyz)** and press **Hear a sample
-lesson**. No sign-in. Someone asks why RAG fails, and nine seconds after you opened the page the tutor is answering and drawing.
-Stay for the second half: the same person tries it themselves, gets marked, and sees what they left out. Then press **Now hear it in
-हिन्दी** for the same lesson in Hindi, or pick any other language beside the button.
+*The moment it is built for. This answer covered three parts of eight. The rest went back to a dashed sketch, and the tutor is
+talking about the one that matters most.*
+
+## Try it in 8 seconds
+
+Open **[boloboard.padmanabhan.xyz](https://boloboard.padmanabhan.xyz)** and press **Hear a sample lesson**. No sign-in. Eight
+seconds after opening the page, the tutor is explaining how a vaccine protects you from a virus you have never met, and drawing it.
+
+It is a real lesson, saved on 26 December: the tutor's words, the drawing, the marks and the advice are what the app gave. The question and the answer
+were read by a computer voice. Stay for the second half, where the answer gets marked. Then press **Now hear it in हिन्दी**.
+
+To ask your own question, continue with Google. You get 15 minutes free.
 
 ## Watch it
 
@@ -67,37 +74,36 @@ Three minutes, from the first question to the mock interview, in English and Hin
 3. **Dig in.** Tap any part of the drawing to ask about it, or interrupt and ask something else. Ask about a part and the drawing stays. Wander
    off to something it doesn't show, and you get a new page.
 
-![A question about photosynthesis, asked in English. The spoken sentence is highlighted, the parts named so far are inked and the rest are still in pencil](assets/screens/study.jpg)
+![The vaccine lesson in English. The sentence being spoken is highlighted, the part it names is red, and the last parts are still in pencil](assets/screens/study.jpg)
 
-Switch to हिन्दी in the same session and keep going:
-
-![The next question, about vaccines, asked and answered in Hindi. The technical words stay in English, and a new drawing appears as the tutor speaks](assets/screens/hindi.jpg)
+<table>
+<tr>
+<th width="70%">The same question in Hindi</th>
+<th width="30%">On a phone</th>
+</tr>
+<tr>
+<td valign="top"><img src="assets/screens/hindi.jpg" width="100%" alt="The same question asked and answered in Hindi. The technical words stay in English, and the tutor draws it a different way"></td>
+<td valign="top"><img src="assets/screens/phone.jpg" width="100%" alt="The English lesson on a phone, with the drawing above the words being spoken"></td>
+</tr>
+</table>
 
 4. **Say it in English.** Up to 90 seconds, out loud. You get marks for being correct, complete and clear.
 5. **See the gap.** What you covered gets a tick. What you never mentioned goes back to a dashed sketch, and the board names it. The tutor explains the biggest gap in your own language,
    then shows a stronger answer in English. One tap puts it into your own language, so you know what you are practising.
 
-<table>
-<tr>
-<th width="70%">Marks, the gap, and what to add</th>
-<th width="30%">On a phone</th>
-</tr>
-<tr>
-<td valign="top"><img src="assets/screens/marks.jpg" width="100%" alt="A spoken English answer about vaccines, marked 7.9 out of 10, with the advice in Hindi. The parts it covered have ticks, and the two it missed, the injection and innate immunity, are dashed"></td>
-<td valign="top"><img src="assets/screens/phone.jpg" width="100%" alt="The photosynthesis lesson on a phone, with the drawing above the words being spoken"></td>
-</tr>
-</table>
-
 6. **Face an interview.** The interviewer asks first: about the job or exam you are preparing for, your weakest subject, or something from your own
    resume. Feeling brave? Take a live one: five minutes with an interviewer who listens, follows up on what you just said and lets you interrupt.
    Feedback and a stronger answer come right after. The front page has a real one to read, no code needed.
-7. **Bring your lecture.** Add a recording of someone teaching in a language you follow slowly. A minute later you hear it in your own, and the
+7. **Come back.** Every session is saved with its drawings and marks. What you left out of an answer returns a day later, then after three days,
+   then a week, until you say it.
+
+**Also in the app**
+
+- **Bring your notes.** Add files, or just talk for 28 seconds. The tutor teaches from them and tells you which file an answer came from.
+- **Bring your lecture.** Add a recording of someone teaching in a language you follow slowly. A minute later you hear it in your own, and the
    tutor can teach from it: ask what the lecturer compared an index to, and it knows.
-8. **Know what to do tomorrow.** Say what you are preparing for and get a planned week: one focus a day, a page worth reading, and questions you
+- **Know what to do tomorrow.** Say what you are preparing for and get a planned week: one focus a day, a page worth reading, and questions you
    tap to start the lesson.
-9. **Come back.** Every session is saved with its drawings and marks. What you left out of an answer returns a day later, then after three days,
-   then a week, until you say it. Add your notes, and the tutor teaches from them and tells you
-   which file an answer came from.
 
 ## Drawings that suit the question
 
@@ -116,8 +122,8 @@ looked up in Wikipedia, explained and sketched live, with the pages named under 
 
 ## Real runs
 
-Measured on the live site on 25 December 2026, with recorded questions played into a real browser's microphone. Times are from the
-moment the question was sent.
+Measured on the live site on 25 December 2026, unless a row says otherwise, with recorded questions played into a real browser's
+microphone. Times are from the moment the question was sent.
 
 | Lesson | Question heard | Voice starts | Drawing appears |
 |---|---|---|---|
@@ -135,12 +141,30 @@ request got stuck; a spare one now starts after 5.5 s. After an English answer, 
 | Three English answers checked against three drawings, with 20 parts covered in all | 19 found, and nothing counted that was not said |
 | The same good English answer, marked five times | 8.2, 8.2, 8.3, 8.2 and 8.2 out of 10 |
 | The same wrong answer, marked five times | 3.0 out of 10, every time |
+| An English answer, from pressing done to seeing the marks, on 26 December, on a local copy | 0.7 s |
 | A one-page resume, from upload to ready | 4.9 s |
 | A live interview, from pressing Start to connected, two calls | 0.6 s and 0.9 s |
 | An 18-second English clip, from adding it to hearing it in Hindi, on 26 December | 72 s |
 | A planned week, from the tap to seven days on the page, on 26 December | 13 s |
 
-The code has 157 automated tests. They use no key and make no paid calls.
+The code has 168 automated tests. They use no key and make no paid calls.
+
+## Why each Sarvam product is here
+
+| Product | What you notice | Without it |
+|---|---|---|
+| Saaras v4 | You mix languages in one sentence and "RAG" is still written "RAG" | It hears "Array", and teaches the wrong thing |
+| Sarvam 105B | An explanation in your language, with the technical words left in English | There is no teacher |
+| Bulbul v4 Flash | A voice within a few seconds, in all eleven languages | You are reading, not listening |
+| Prism | The drawing stays for a follow-up and changes for a new idea. Marks hold steady when the same answer is marked again | Every question wipes the board, and nothing marks your answer |
+| Embeddings | A question in Hindi finds an answer written in English, or a line in your own notes | It falls back to Wikipedia, and never opens your files |
+| Token Factory | A new drawing for any subject, in about five seconds | Only the 148 drawings made in advance |
+| Document AI | A photo of a page becomes something to be taught from | You type your notes in |
+| Dictate | You talk, and a tidy note appears | You type your notes in |
+| Mayura | The stronger answer in everyday speech, so you know what you are practising | You learn a paragraph by heart without following it |
+| Voice Agents | An interviewer you can interrupt, who follows up on what you just said | Questions one at a time |
+| Content Studio | A lecture you half followed, spoken again in your language | You go back to the original |
+| Managed Agents | A week planned for your own goal, with links its own searches found | You decide where to start |
 
 ## The tech, part by part
 
@@ -201,7 +225,7 @@ Study, English practice, interviews, lecture clips, planned weeks, saved session
 - Each person has 15 free minutes in all, counted from what is really heard and spoken. They belong to an email address, so a new browser or a deleted account does not start them again.
 - A question can be up to 28 seconds long, and an answer up to 90.
 - A live interview is in English, lasts up to five minutes and needs an invite code. Four can run at once.
-- Dubbing needs an invite code. Each person has one minute of it, sound only, and it works best with one clear voice.
+- Dubbing needs an invite code. Each person has one minute of it, and everyone together has four. Sound only, and it works best with one clear voice.
 - A week can be planned once a day.
 - Files can be up to 8 MB and 20 pages, five at a time.
 - Labels on the drawings are always in English.
@@ -209,7 +233,7 @@ Study, English practice, interviews, lecture clips, planned weeks, saved session
 
 ## Next steps
 
-- **More subjects:** the same board for system design, data structures and machine learning basics.
+- **More drawn in advance:** system design, data structures and machine learning basics, prepared as thoroughly as AI engineering is today.
 - **Fluent ears:** a native speaker listening to each of the eleven voices and correcting the tone.
 - **A week that keeps up:** a plan that ticks off what you have practised and moves the hard parts forward.
 
@@ -221,7 +245,7 @@ Study, English practice, interviews, lecture clips, planned weeks, saved session
 | [`worker/`](worker) | The server: lessons, marking, files, accounts |
 | [`shared/`](shared) | Used by both: the sketch language, languages and lesson events |
 | [`data/`](data) | 566 questions with answers, and 148 drawings. Sources are in [`NOTICE`](NOTICE) |
-| [`public/samples/`](public/samples) | The sample lessons, one for each language |
+| [`public/samples/`](public/samples) | The sample lessons. English and Hindi are real ones, saved. The rest have hand-written words |
 | [`scripts/`](scripts) | How the data, the samples and the study planner are made |
 | [`test/`](test) | The tests: `npm test` |
 
