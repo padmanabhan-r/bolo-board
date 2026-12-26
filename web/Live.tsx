@@ -10,6 +10,7 @@ import { Link, go } from "./router";
 import { Meaning } from "./Talk";
 import { InviteCode } from "./Welcome";
 import { PROBLEMS, problemOf } from "./words";
+import { resampler } from "./resample";
 
 const clock = (seconds: number) => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
 
@@ -87,7 +88,8 @@ export function Live({ me, lesson, onMinutes }: { me: Me; lesson: Lesson; onMinu
       const ticket = await api.startCall();
       const audio = new BrowserAudioInterface(16000);
       // The SDK builds its microphone script on the fly, which our security rules refuse. This is the same script as a file.
-      Object.assign(audio, { loadWorklet: (context: AudioContext) => context.audioWorklet.addModule("/call-worklet.js") });
+      // It also converts each tenth of a second of the voice by itself, which clicks at every join. Ours runs on across them.
+      Object.assign(audio, { loadWorklet: (context: AudioContext) => context.audioWorklet.addModule("/call-worklet.js"), resampleForOutput: resampler() });
       const agent = new ConversationAgent({
         // Our server adds the key and the agent's address.
         apiKey: "",

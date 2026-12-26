@@ -17,7 +17,7 @@
 - **Sarvam products used:** Saaras v4, Bulbul v4 Flash, Sarvam 105B, Prism, Embeddings, Document AI, Token Factory, Mayura, Dictate, Voice Agents, Content Studio (Dubbing), Managed Agents
 - **Credits spent:** about Rs 245
 - **Started:** 2026-12-25T18:15:43+05:30
-- **Last updated:** 2026-12-26T10:45:00+05:30
+- **Last updated:** 2026-12-26T12:00:00+05:30
 
 ## Log
 
@@ -184,3 +184,6 @@ Wander off to something the drawing doesn't show, and the tutor now turns to a n
 - **Sign-in and minutes:** each person now has 15 free minutes in all, tied to a verified email address. A new browser, a second code or a deleted account
   does not start them again. The voice stops at the limit and the rest of that answer arrives as text. Google sign-in replaces the signed-out try once its keys
   are set, and an invite code then only unlocks live interviews and dubbing (`worker/auth.ts`, `worker/index.ts`, `worker/lesson.ts`). 157 tests passed.
+- **Fixed:** the live interviewer's voice crackled. It arrives in tenths of a second, and each piece was converted to the speaker's rate by itself, which left a
+  click at every join. The conversion now runs on from one piece to the next (`web/resample.ts`). On a recorded call, clicks went from about 11 a second to 0.2,
+  the same as a clean voice. 160 tests passed.
