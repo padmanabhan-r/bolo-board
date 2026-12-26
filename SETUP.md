@@ -134,6 +134,20 @@ These use Sarvam Voice Agents, which cost Rs 3.50 for each started minute. Sarva
 8. Restart the server and enter your invite code. **A live interview** is now first on the Interview page. Online, store both values with
    `npx wrangler secret put` as well.
 
+## The planned week (optional)
+
+This uses Sarvam Managed Agents with your usual Sarvam key. One plan costs about Rs 1.
+
+1. Make the agent: `SARVAM_API_KEY=<your key> node scripts/make-planner.mjs`. On Windows PowerShell, run `$env:SARVAM_API_KEY="<your key>"` first.
+   It prints one line, the agent's id.
+2. Put that id in `PLANNER_AGENT` in `.dev.vars` and restart the server. **Plan my week** is now on the Progress page.
+3. Online: `npx wrangler secret put PLANNER_AGENT`.
+
+To change how it plans, edit the instructions in the script and run it again with `PLANNER_AGENT` set as well.
+
+Lecture clips need no setup. They cost Rs 40 a minute, so they are open only to people with your invite code: one minute each, and four minutes for everyone
+together (`worker/clips.ts`).
+
 ## If something goes wrong
 
 | What you see | What to do |
@@ -144,6 +158,7 @@ These use Sarvam Voice Agents, which cost Rs 3.50 for each started minute. Sarva
 | The page says something went wrong, and the server prints `Sarvam answered 402` | The Sarvam account is out of credits |
 | The invite code is refused though it is right | Open the page at the exact address in `SITE_ORIGIN` |
 | "A live interview" is missing from the Interview page | One of the two voice agent values is empty, or the server was not restarted |
+| "Plan my week" is missing from the Progress page | `PLANNER_AGENT` is empty, or the server was not restarted |
 | The microphone never starts | Use `localhost`, not an IP address. Browsers allow the microphone only there or over https |
 | `npm run server` says the `dist` folder is missing | Run `npm run build` first |
 | Port 8787 or 5173 is already in use | Stop the other program using it, then try again |

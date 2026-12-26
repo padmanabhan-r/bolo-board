@@ -16,7 +16,7 @@
 
 <table align="center">
 <tr>
-<td align="center" valign="top" width="220"><img src="assets/logos/sarvam.svg" width="56" height="56" alt="Sarvam AI"><br><b>Sarvam AI</b><br><sub>The teacher. It listens, explains, speaks, draws, marks and reads your notes.</sub></td>
+<td align="center" valign="top" width="220"><img src="assets/logos/sarvam.svg" width="56" height="56" alt="Sarvam AI"><br><b>Sarvam AI</b><br><sub>The teacher. It listens, explains, speaks, draws, marks and plans your week.</sub></td>
 <td align="center" valign="top" width="220"><img src="assets/logos/cloudflare.svg" width="56" height="56" alt="Cloudflare"><br><b>Cloudflare</b><br><sub>The classroom. It runs the lessons in Mumbai and keeps your sessions and files.</sub></td>
 <td align="center" valign="top" width="220"><img src="assets/logos/react.svg" width="56" height="56" alt="React"><br><b>React</b><br><sub>The board. It inks each drawing and lights up the part being explained.</sub></td>
 </tr>
@@ -79,7 +79,11 @@ the button and play it again.
 6. **Face an interview.** The interviewer asks first: about the job or exam you are preparing for, your weakest subject, or something from your own
    resume. Feeling brave? Take a live one: five minutes with an interviewer who listens, follows up on what you just said and lets you interrupt.
    Feedback and a stronger answer come right after.
-7. **Come back.** Every session is saved with its drawings and marks. Add your notes, and the tutor teaches from them and tells you
+7. **Bring your lecture.** Add a recording of someone teaching in a language you follow slowly. A minute later you hear it in your own, and the
+   tutor can teach from it: ask what the lecturer compared an index to, and it knows.
+8. **Know what to do tomorrow.** Say what you are preparing for and get a planned week: one focus a day, a page worth reading, and questions you
+   tap to start the lesson.
+9. **Come back.** Every session is saved with its drawings and marks. Add your notes, and the tutor teaches from them and tells you
    which file an answer came from.
 
 ## Drawings that suit the question
@@ -120,8 +124,10 @@ request got stuck; a spare one now starts after 5.5 s. After an English answer, 
 | The same wrong answer, marked five times | 3.0 out of 10, every time |
 | A one-page resume, from upload to ready | 4.9 s |
 | A live interview, from pressing Start to connected, two calls | 0.6 s and 0.9 s |
+| An 18-second English clip, from adding it to hearing it in Hindi, on 26 December | 72 s |
+| A planned week, from the tap to seven days on the page, on 26 December | 13 s |
 
-The code has 129 automated tests. They use no key and make no paid calls.
+The code has 138 automated tests. They use no key and make no paid calls.
 
 ## The tech, part by part
 
@@ -140,6 +146,8 @@ The code has 129 automated tests. They use no key and make no paid calls.
 | Spoken notes | Sarvam Dictate, `dictate-v1` | Turns up to 28 seconds of talking into a tidy note the tutor can search ([`worker/files.ts`](worker/files.ts)) |
 | Reading the stronger answer | Sarvam `mayura:v1` | Puts it into everyday speech in your language, keeping technical terms in English ([`worker/index.ts`](worker/index.ts)) |
 | Live interviews | Sarvam Voice Agents | Holds a real conversation in English, with follow-up questions and interruptions. 105B then writes the feedback ([`worker/live.ts`](worker/live.ts), [`web/Live.tsx`](web/Live.tsx)) |
+| Lecture clips | Sarvam Content Studio, Dubbing API | Speaks up to a minute of a recording again in your language, in one of Sarvam's own voices. The words join your notes ([`worker/clips.ts`](worker/clips.ts), [`web/Clips.tsx`](web/Clips.tsx)) |
+| Your week | Sarvam Managed Agents, running `deepseekv4.1-flash-1017` | Searches the web for what your goal asks of you and writes seven days. A link is shown only if its own searches found it ([`worker/planner.ts`](worker/planner.ts), [`web/Week.tsx`](web/Week.tsx)) |
 | Diagrams, charts, formulas | Mermaid 13, Vega-Lite 6, KaTeX | Drawn in the board's own colours ([`web/Picture.tsx`](web/Picture.tsx)) |
 | Server | Cloudflare Workers | Runs beside Sarvam in Mumbai and keeps the key away from the browser ([`worker/index.ts`](worker/index.ts)) |
 | Storage | Cloudflare D1 and R2 | Sessions, marks, minutes and files ([`worker/store.ts`](worker/store.ts)) |
@@ -161,6 +169,7 @@ npm run build && npm run server  # and in a second terminal: npm run dev
 | `SESSION_SECRET` | Signing the sign-in cookie |
 | `INVITE_CODE` | Letting people in without Google |
 | `SARVAM_VOICE_AGENTS_API_KEY`, `VOICE_AGENT` | Live interviews (optional) |
+| `PLANNER_AGENT` | The planned week (optional) |
 | `SITE_ORIGIN` | The address you open while developing. Leave it out online |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Google sign-in (optional) |
 | `BUDGET_RUPEES` | The most the app may spend on Sarvam. It lives in `wrangler.jsonc` |
@@ -168,16 +177,19 @@ npm run build && npm run server  # and in a second terminal: npm run dev
 ## Your voice and your files
 
 Recordings are sent to Sarvam to be written down, and we do not keep them. Live interviews are the exception: Sarvam records those
-calls and is set to keep them for one day, so the app asks you before each one. Uploaded files are used only for your own lessons. You
+calls and is set to keep them for one day, so the app asks you before each one. A lecture clip is
+sent to be dubbed, and we keep only the new version. The planner sees your goal and marks, never your name or files. Uploaded files are used only for your own lessons. You
 can delete any session, any file or the whole account from the app.
 
 ## Status and limits
 
-Study, English practice, interviews, saved sessions, progress and uploads all work on the live site.
+Study, English practice, interviews, lecture clips, planned weeks, saved sessions, progress and uploads all work on the live site.
 
 - Anyone can try it for 5 minutes without signing in. With an account or a code, each person has 30 free minutes, counted from what is really heard and spoken.
 - A question can be up to 28 seconds long, and an answer up to 90.
 - A live interview is in English, lasts up to five minutes and needs an invite code. Four can run at once.
+- Dubbing needs an invite code. Each person has one minute of it, sound only, and it works best with one clear voice.
+- A week can be planned once a day.
 - Files can be up to 8 MB and 20 pages, five at a time.
 - Labels on the drawings are always in English.
 - The board follows the voice on sketches, not yet on diagrams and charts.
@@ -186,7 +198,7 @@ Study, English practice, interviews, saved sessions, progress and uploads all wo
 
 - **More subjects:** the same board for system design, data structures and machine learning basics.
 - **Fluent ears:** a native speaker listening to each of the eleven voices and correcting the tone.
-- **A weekly plan:** practice that returns to the subjects where your marks were lowest.
+- **A week that keeps up:** a plan that ticks off what you have practised and moves the hard parts forward.
 
 ## Repository
 
@@ -197,7 +209,7 @@ Study, English practice, interviews, saved sessions, progress and uploads all wo
 | [`shared/`](shared) | Used by both: the sketch language, languages and lesson events |
 | [`data/`](data) | 566 questions with answers, and 148 drawings. Sources are in [`NOTICE`](NOTICE) |
 | [`public/samples/`](public/samples) | The sample lessons, one for each language |
-| [`scripts/`](scripts) | How the data and samples are made |
+| [`scripts/`](scripts) | How the data, the samples and the study planner are made |
 | [`test/`](test) | The tests: `npm test` |
 
 ## Licence

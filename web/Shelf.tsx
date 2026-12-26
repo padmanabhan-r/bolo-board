@@ -3,10 +3,14 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { languageFor } from "../shared/languages";
 import { FILE_TYPES, MAX_CLIP_SECONDS, MAX_FILES, type Me, type Progress, type SessionSummary, type StoredFile } from "../shared/lesson";
 import { api } from "./api";
+import { Clips } from "./Clips";
+import { Delete } from "./Delete";
 import { Icon } from "./Icons";
+import type { Lesson } from "./room";
 import { Link, go } from "./router";
 import { SetUp } from "./SetUp";
 import { MicError, listen, prepare, type Listening } from "./recorder";
+import { WeekPlan } from "./Week";
 import { PROBLEMS, problemOf, whenWas } from "./words";
 
 function useLoad<T>(load: () => Promise<T>) {
@@ -48,36 +52,6 @@ const Trouble = ({ text, retry }: { text: string; retry: () => void }) => (
   </p>
 );
 
-/** A delete button that asks once more in place, so a slip costs nothing. */
-function Delete({ what, onDelete }: { what: string; onDelete: () => Promise<unknown> }) {
-  const [sure, setSure] = useState(false);
-  const [busy, setBusy] = useState(false);
-  if (!sure)
-    return (
-      <button className="round quiet" onClick={() => setSure(true)} aria-label={`Delete ${what}`}>
-        <Icon name="trash" size={20} />
-      </button>
-    );
-  return (
-    <span className="sure">
-      <button
-        className="plain small danger"
-        autoFocus
-        disabled={busy}
-        onClick={() => {
-          setBusy(true);
-          void onDelete().finally(() => setBusy(false));
-        }}
-      >
-        Delete
-      </button>
-      <button className="link" onClick={() => setSure(false)}>
-        Keep
-      </button>
-    </span>
-  );
-}
-
 export function Sessions() {
   const { data, setData, problem, setProblem, reload } = useLoad(api.sessions);
   return (
@@ -112,7 +86,7 @@ export function Sessions() {
   );
 }
 
-export function ProgressPage() {
+export function ProgressPage({ me, lesson }: { me: Me; lesson: Lesson }) {
   const { data, problem, reload } = useLoad<Progress>(api.progress);
   const weakest = data?.areas[0];
   return (
@@ -127,6 +101,7 @@ export function ProgressPage() {
           </Link>
         </div>
       )}
+      {data?.answers === 0 && <WeekPlan me={me} lesson={lesson} marked={false} />}
       {data && data.answers > 0 && (
         <>
           <p className="lead">
@@ -161,6 +136,7 @@ export function ProgressPage() {
               ))}
             </tbody>
           </table>
+          <WeekPlan me={me} lesson={lesson} marked />
           <h2>Latest answers</h2>
           <ul className="rows">
             {data.recent.map((r, i) => (
@@ -356,6 +332,7 @@ export function Files({ me, onMinutes }: { me: Me; onMinutes: (secondsLeft: numb
               <small>PDF, Word, photo or text. Up to 8 MB and 20 pages each, {MAX_FILES} files in all.</small>
             </button>
           )}
+          <Clips me={me} onReady={() => void api.files().then(setData, () => {})} />
         </>
       )}
     </Shell>
@@ -428,6 +405,9 @@ export const Privacy = () => (
       <p>The microphone is on only while the button says it is listening. A spoken note is kept as text, never as a recording. The recording goes to our server and straight on to Sarvam AI, an Indian company, which turns it into text. We do not store the recording.</p>
       <h2>Live interviews are different</h2>
       <p>A live interview is a call with a voice agent run by Sarvam AI. Sarvam records every one of these calls and we cannot switch that off, or delete a recording for you from here. We have set Sarvam to keep the recording and its transcript for one day. The agent is told what you are preparing for, a short summary of your resume and your weakest subject, never your name or email address. You are asked before each call. We keep the written conversation and the feedback, which you can delete.</p>
+      <h2>Lecture clips and your planned week</h2>
+      <p>A recording you add is cut to its first minute on your own device, and only that minute is sent. Sarvam AI turns it into speech in your language with one of its own voices, never a copy of the speaker's. Sarvam may hold the clip for a limited time. We keep the new version and its words until you delete them, and we do not keep the original.</p>
+      <p>To plan your week, an agent run by Sarvam AI gets what you are preparing for and your marks by subject, never your name, email address or files. It searches the web for them. Once the plan is ready, we delete the conversation at Sarvam and keep the plan.</p>
       <h2>What we keep</h2>
       <p>If you sign in with Google, your name, email address and picture. The language and goal you chose. The text of what you asked and what the tutor said, the drawings, and your marks. The files you upload, and the searchable passages made from them. It all sits in our Cloudflare account, and only you can open it from the app.</p>
       <h2>Who else handles it</h2>

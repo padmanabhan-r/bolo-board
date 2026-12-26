@@ -148,6 +148,15 @@ export class Lesson {
     return this.#run("ask", form, text);
   }
 
+  /** A question tapped on another page. The lesson page asks it once it is open. */
+  queued = "";
+  queue(text: string) {
+    // Browsers only allow sound that starts with a tap, and this is the tap.
+    this.#player.unlock();
+    this.begin("study");
+    this.queued = text;
+  }
+
   /** The interviewer's next question. */
   question(source: string) {
     this.stop();

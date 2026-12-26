@@ -16,6 +16,8 @@ const PRICE = {
   dictatePerSecond: 0.5 / 60,
   translatePerCharacter: 2 / 1000,
 };
+/** Dubbing, for each second and language. */
+export const DUB_PER_SECOND = 40 / 60;
 /** Bulbul's MP3s are 128 kbit/s, so their length follows from their size. */
 const MP3_BYTES_PER_SECOND = 16_000;
 
@@ -137,6 +139,48 @@ export class Sarvam {
         .map((b) => (b.text ?? "").replace(/<\/(?:td|th)>/g, " ").replace(/<\/tr>/g, "\n").replace(/<[^>]+>/g, ""))
         .join("\n"),
     );
+  }
+
+  /** Content Studio's dubbing takes four steps: make a job, upload the sound, start it, then ask how it is going. */
+  async makeDub(name: string, to: LanguageCode): Promise<{ id: string; address: string }> {
+    // Dubbing spells Odia's code its own way.
+    const target = to === "od-IN" ? "or-IN" : to;
+    const { data } = await this.#send<{ data: { job_id: string; upload_url: string } }>("/dubbing/jobs", {
+      src_lang: "auto",
+      target_langs: [target],
+      export_options: ["audio", "srt"],
+      voice_cloning: false,
+      num_speakers: 1,
+      voice_id: "ishita",
+      job_name: name,
+    });
+    return { id: data.job_id, address: data.upload_url };
+  }
+  async uploadDub(address: string, wav: Uint8Array<ArrayBuffer>): Promise<void> {
+    // The address is signed, so the key stays here.
+    const res = await this.request(address, { method: "PUT", headers: { "content-type": "audio/wav", "x-ms-blob-type": "BlockBlob" }, body: wav });
+    if (!res.ok) throw new SarvamError(res.status, await res.text());
+  }
+  async startDub(jobId: string): Promise<void> {
+    await this.#send(`/dubbing/jobs/${jobId}/start`, {});
+  }
+  /** Where the dubbed sound and its subtitles are, `null` while they are being made, or "failed". */
+  async dubbed(jobId: string): Promise<{ audio: string; words: string } | "failed" | null> {
+    const { data: job } = await this.#get<{ data: { status: string } }>(`/dubbing/jobs/${jobId}/live-status`);
+    if (job.status === "failed" || job.status === "deleted") return "failed";
+    if (job.status !== "completed" && job.status !== "partial_failure") return null;
+    type Made = { export_type: string; status: string; download_url?: string | null };
+    const { data } = await this.#get<{ data: { exports: Made[] | null } }>(`/dubbing/jobs/${jobId}/export-status?limit=20`);
+    const made = data.exports ?? [];
+    if (made.some((e) => e.status === "failed")) return "failed";
+    const at = (type: string) => made.find((e) => e.export_type === type && e.status === "completed")?.download_url;
+    const [audio, words] = [at("audio"), at("srt")];
+    return audio && words ? { audio, words } : null;
+  }
+  async fetchDub(address: string): Promise<Response> {
+    const res = await this.request(address);
+    if (!res.ok) throw new SarvamError(res.status, await res.text());
+    return res;
   }
 
   /** Sarvam Prism: answers fixed questions about `state`, with a probability for every option. */

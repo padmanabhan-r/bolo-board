@@ -465,3 +465,87 @@ test("the fifth caller at once waits, and pays nothing", async () => {
   expect((await calls(site, fifth).book()).status).toBe(503);
   expect(await site.get(fifth, "/api/me")).toMatchObject({ secondsLeft: FREE_SECONDS });
 });
+
+const addClip = (site: ReturnType<typeof app>, cookie: string, seconds = 20) => site.turn(cookie, { audio: clip(seconds), name: "Lecture 4" }, "/api/clips");
+const spentBy = async (site: ReturnType<typeof app>) => (await site.env.DB.prepare("SELECT rupees FROM spending").first<{ rupees: number }>())!.rupees;
+
+test("a lecture clip comes back in the learner's language, plays in parts, and joins their notes", async () => {
+  const service = useSarvam();
+  const site = app();
+  const cookie = await site.join();
+  const [made] = (await (await addClip(site, cookie)).json()) as any[];
+  expect(made).toMatchObject({ name: "Lecture 4", language: "ta-IN", seconds: 20, status: "ready", words: "ஒரு குறியீடு பக்கத்தைக் காட்டும்." });
+  const job = service.calls.find((c) => c.path === "/dubbing/jobs")!.body;
+  expect(job).toMatchObject({ target_langs: ["ta-IN"], voice_cloning: false });
+  expect(await spentBy(site)).toBeCloseTo((20 * 40) / 60, 1);
+  expect(await site.get(cookie, "/api/files")).toMatchObject([{ name: "Lecture 4 (Tamil).txt", kind: "notes", status: "ready" }]);
+  const part = await site.call(`/api/clips/${made.id}`, { headers: { cookie, range: "bytes=4-8" } });
+  expect([part.status, part.headers.get("content-range"), await part.text()]).toEqual([206, "bytes 4-8/9", "sound"]);
+  const stranger = await site.join();
+  expect((await site.call(`/api/clips/${made.id}`, { headers: { cookie: stranger } })).status).toBe(404);
+});
+
+test("each person gets a minute of dubbing, and deleting a clip does not give it back", async () => {
+  useSarvam();
+  const site = app({ BUDGET_RUPEES: "1000" });
+  const cookie = await site.join();
+  const [made] = (await (await addClip(site, cookie, 40)).json()) as any[];
+  await site.call(`/api/clips/${made.id}`, { method: "DELETE", headers: { cookie } });
+  expect(await site.get(cookie, "/api/clips")).toEqual([]);
+  expect([...site.files.kept.keys()].filter((k) => k.includes("/clips/"))).toEqual([]);
+  expect((await addClip(site, cookie, 40)).status).toBe(409);
+  expect((await addClip(site, cookie, 20)).status).toBe(200);
+  // Everyone together: four minutes, even when an account is deleted.
+  await site.call("/api/me", { method: "DELETE", headers: { cookie } });
+  for (let i = 0; i < 3; i++) expect((await addClip(site, await site.join(), 60)).status).toBe(200);
+  expect((await addClip(site, await site.join(), 10)).status).toBe(409);
+});
+
+test("dubbing needs an invite, and a clip that never started costs nothing", async () => {
+  const service = useSarvam({ fail: { "/upload": 500 } });
+  const site = app();
+  const trial = (await tryIt(site.call, "1.1.1.1")).headers.get("set-cookie")!.split(";")[0]!;
+  await site.call("/api/me", { method: "PUT", headers: { cookie: trial }, body: JSON.stringify({ language: "ta-IN", goal: "", agreed: true }) });
+  expect((await addClip(site, trial)).status).toBe(400);
+  expect(service.calls).toHaveLength(0);
+  const cookie = await site.join();
+  expect((await addClip(site, cookie)).status).toBe(500);
+  expect(await spentBy(site)).toBe(0);
+  expect(await site.get(cookie, "/api/clips")).toEqual([]);
+});
+
+const WEEK = { summary: "Start with indexes.", days: Array.from({ length: 7 }, (_, i) => ({ focus: `Topic ${i + 1}`, why: "It comes up.", ask: ["What is it?", "When does it fail?"], read: { title: "Indexes", url: i ? "https://made-up.test" : "https://real.test/index" } })) };
+const plan = (site: ReturnType<typeof app>, cookie: string) => site.call("/api/week", { method: "POST", headers: { cookie } });
+
+test("a week is planned from the goal, once a day, and Sarvam's copy is deleted", async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  const script: Script = { week: null };
+  const service = useSarvam(script);
+  const site = app({ PLANNER_AGENT: "agent-1" });
+  const cookie = await site.join();
+  expect(await site.get(cookie, "/api/week")).toEqual({ status: "none", week: null, again: true });
+  expect(await (await plan(site, cookie)).json()).toMatchObject({ status: "planning" });
+  expect(await site.get(cookie, "/api/week")).toMatchObject({ status: "planning", again: false });
+  expect(service.calls.find((c) => c.path === "/v1/responses")!.body.message.parts[0].text).toContain("Goal: AI engineer");
+  script.week = WEEK;
+  const done = await site.get(cookie, "/api/week");
+  expect(done).toMatchObject({ status: "ready", again: false });
+  expect(done.week.days.map((d: any) => d.read?.url ?? null)).toEqual(["https://real.test/index", null, null, null, null, null, null]);
+  expect(service.calls.filter((c) => c.path === "/v1/conversations/talk-1")).toHaveLength(1);
+  expect(await spentBy(site)).toBeCloseTo(0.79, 2);
+  expect((await plan(site, cookie)).status).toBe(503);
+  vi.setSystemTime(Date.now() + 25 * 60 * 60_000);
+  expect((await plan(site, cookie)).status).toBe(200);
+});
+
+test("a plan that cannot start gives its money back, and nothing is planned without a goal or marks", async () => {
+  useSarvam({ fail: { "/v1/responses": 500 } });
+  const site = app({ PLANNER_AGENT: "agent-1" });
+  const cookie = await site.join();
+  expect((await plan(site, cookie)).status).toBe(500);
+  expect(await spentBy(site)).toBe(0);
+  expect(await site.get(cookie, "/api/week")).toMatchObject({ status: "failed", again: true });
+  await site.call("/api/me", { method: "PUT", headers: { cookie }, body: JSON.stringify({ language: "ta-IN", goal: "", agreed: true }) });
+  expect((await plan(site, cookie)).status).toBe(400);
+  expect((await plan(app(), await app().join())).status).toBe(401);
+});

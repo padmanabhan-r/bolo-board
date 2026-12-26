@@ -11,13 +11,13 @@
 - **Stack:** TypeScript 7, React 19, Vite 8, Mermaid 13, Vega-Lite 6, KaTeX
 - **Hosting:** Cloudflare Workers (placed in Mumbai), D1, R2
 - **Auth:** invite code; Google sign-in is built and waits for its client
-- **External services:** Sarvam AI (speech to text, text to speech, chat, decisions, embeddings, document reading, voice agents, Token Factory)
-- **AI models (product):** `saaras:v4`, `bulbul:v4-flash`, `sarvam-105b-conversations`, `sarvam-prism`, `embeddinggemma-2`, `deepseekv4.1-flash-1214`
+- **External services:** Sarvam AI (speech to text, text to speech, chat, decisions, embeddings, document reading, voice agents, dubbing, managed agents, Token Factory)
+- **AI models (product):** `saaras:v4`, `bulbul:v4-flash`, `sarvam-105b-conversations`, `sarvam-prism`, `embeddinggemma-2`, `deepseekv4.1-flash-1214`, `deepseekv4.1-flash-1017`
 - **Track:** Learn a New Skill
-- **Sarvam products used:** Saaras v4, Bulbul v4 Flash, Sarvam 105B, Prism, Embeddings, Document AI, Token Factory, Mayura, Dictate, Voice Agents
-- **Credits spent:** about Rs 180
+- **Sarvam products used:** Saaras v4, Bulbul v4 Flash, Sarvam 105B, Prism, Embeddings, Document AI, Token Factory, Mayura, Dictate, Voice Agents, Content Studio (Dubbing), Managed Agents
+- **Credits spent:** about Rs 215
 - **Started:** 2026-12-25T18:15:43+05:30
-- **Last updated:** 2026-12-25T23:45:00+05:30
+- **Last updated:** 2026-12-26T08:30:00+05:30
 
 ## Log
 
@@ -139,3 +139,18 @@ Feedback, a stronger answer and the whole conversation are saved with the learne
 - The board follows the voice on sketches, not yet on diagrams and charts.
 - In a live interview, a misheard word can be repeated in the feedback.
 - The eleven voices have not yet been checked by a fluent speaker of each language.
+
+### 2026-12-26 - lecture clips and a planned week
+Two ways to bring your own study into the app. Add a recording of someone teaching, and up to a minute of it comes back spoken in your language; the words
+join your notes, so the tutor can teach from them (`worker/clips.ts`, `web/Clips.tsx`). And the Progress page can plan a week around your goal and your
+weakest subjects, with questions you tap to start a lesson (`worker/planner.ts`, `web/Week.tsx`, `migrations/0005_clips_and_plans.sql`).
+
+- **Sarvam endpoints added:** the Dubbing API (`/dubbing/jobs`) and Managed Agents (`/v1/conversations`, `/v1/responses`).
+- **Decision:** Dubbing uses one of Sarvam's own voices, never a copy of the speaker's, because a lecturer has not agreed to that.
+- **Decision:** The page cuts the sound out of the recording before sending it. Uploads stay small and the server can measure the length, which sets the cost.
+- **Decision:** A link in the plan is shown only if the agent's own searches returned it.
+- **Fixed:** Early plans asked things only the planner understood ("Why is this query slow?"), and gave a biology student one country's syllabus unasked.
+  Each question now has to make sense on its own, and no country or exam board is assumed.
+- **Measured:** an 18-second English clip was ready in Hindi in 72 seconds on the page; a plan took 13 seconds. Asked about the clip, the tutor named the
+  file and got the lecturer's comparison right.
+- **Tests:** `npm test` ran, 138 passed. Type checks and build passed.

@@ -82,3 +82,21 @@ export function toWav(samples: Float32Array, rate = SAMPLE_RATE): Blob {
   samples.forEach((s, i) => view.setInt16(44 + i * 2, Math.max(-1, Math.min(1, s)) * 32767, true));
   return new Blob([view.buffer as ArrayBuffer], { type: "audio/wav" });
 }
+
+export class ClipError extends Error {
+  constructor(readonly problem: "too_big" | "no_sound") {
+    super(problem);
+  }
+}
+const MAX_RECORDING_BYTES = 25_000_000;
+/** The first seconds of any recording or video, as a WAV with one channel. */
+export async function cutClip(file: File, seconds: number): Promise<Blob> {
+  if (file.size > MAX_RECORDING_BYTES) throw new ClipError("too_big");
+  // Decoding in a context of this rate also resamples.
+  const sound = await new OfflineAudioContext(1, 1, SAMPLE_RATE).decodeAudioData(await file.arrayBuffer()).catch(() => null);
+  if (!sound?.length) throw new ClipError("no_sound");
+  const samples = new Float32Array(Math.min(sound.length, Math.floor(seconds) * SAMPLE_RATE));
+  for (let c = 0; c < sound.numberOfChannels; c++) sound.getChannelData(c).subarray(0, samples.length).forEach((s, i) => (samples[i]! += s / sound.numberOfChannels));
+  if (loudness(samples) < 0.0005) throw new ClipError("no_sound");
+  return toWav(samples);
+}

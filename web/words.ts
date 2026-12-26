@@ -13,6 +13,7 @@ export const PROBLEMS: Record<Problem, string> = {
   too_many_files: "You have reached the limit of 5 files or 40 pages. Remove one to make room.",
   unreadable: "That file type can't be read. Use a PDF, Word file, photo, .txt or .md.",
   not_found: "That session is no longer here.",
+  clip_limit: "That is more dubbing than is left. Try a shorter clip.",
   failed: "Something broke on our side. Nothing you said is lost. Try again.",
   offline: "The connection dropped. Check your internet and try again.",
   blocked: "Your browser is blocking the microphone. Allow it from the icon beside the address, or type your question.",

@@ -1,5 +1,5 @@
 // Everything we keep, in Cloudflare D1: people and their minutes, sessions, what was said, and uploaded files.
-import { FREE_SECONDS, TRIAL_SECONDS, type Board, type Exchange, type Marks, type Mode, type Progress, type SessionSummary, type StoredFile, type Topic } from "../shared/lesson";
+import { FREE_SECONDS, TRIAL_SECONDS, type Board, type Exchange, type Marks, type Mode, type Progress, type SessionSummary, type StoredFile, type Topic, type Week } from "../shared/lesson";
 import { likeness, pack, unpack } from "./vectors";
 
 export interface Person {
@@ -27,6 +27,23 @@ export interface Hold {
 export interface FileRow extends StoredFile {
   jobId: string | null;
   summary: string;
+}
+export interface ClipRow {
+  id: string;
+  name: string;
+  language: string;
+  seconds: number;
+  status: "dubbing" | "saving" | "ready" | "failed";
+  jobId: string | null;
+  words: string;
+  madeAt: number;
+}
+export interface PlanRow {
+  status: "planning" | "ready" | "failed";
+  madeAt: number;
+  conversation: string | null;
+  turn: string | null;
+  week: Week | null;
 }
 export interface Passage {
   file: string;
@@ -130,6 +147,8 @@ export class Store {
       this.db.prepare("DELETE FROM passages WHERE person_id = ?").bind(id),
       this.db.prepare("DELETE FROM files WHERE person_id = ?").bind(id),
       this.db.prepare("DELETE FROM calls WHERE person_id = ?").bind(id),
+      this.db.prepare("DELETE FROM plans WHERE person_id = ?").bind(id),
+      this.db.prepare("UPDATE clips SET person_id = '', name = '', words = '', job_id = NULL, status = 'deleted' WHERE person_id = ?").bind(id),
       // A new id, so that a cookie left in another browser no longer opens anything.
       this.db.prepare("UPDATE people SET id = ?2, name = '', email = '', picture = '', language = '', goal = '', agreed_at = NULL WHERE id = ?1").bind(id, crypto.randomUUID()),
     ]);
@@ -346,6 +365,91 @@ export class Store {
       .map(({ file, text, vector }) => ({ file, text, score: likeness(unpack(vector), embedding) }))
       .sort((a, b) => b.score - a.score)
       .slice(0, most);
+  }
+
+  // Lecture clips
+
+  async clips(personId: string): Promise<ClipRow[]> {
+    const { results } = await this.db
+      .prepare("SELECT id, name, language, seconds, status, job_id AS jobId, words, made_at AS madeAt FROM clips WHERE person_id = ? AND status != 'deleted' ORDER BY made_at DESC, rowid DESC")
+      .bind(personId)
+      .all<ClipRow>();
+    return results;
+  }
+  /** False when this person, or everyone together, has had enough. A clip that failed is not held against the person. */
+  async bookClip(clip: { id: string; personId: string; name: string; language: string; seconds: number }, now: number, each: number, everyone: number): Promise<boolean> {
+    return Boolean(
+      await this.db
+        .prepare(
+          `INSERT INTO clips (id, person_id, name, language, seconds, status, made_at) SELECT ?1, ?2, ?3, ?4, ?5, 'dubbing', ?6
+           WHERE (SELECT COALESCE(SUM(seconds), 0) FROM clips WHERE person_id = ?2 AND status != 'failed') + ?5 <= ?7
+             AND (SELECT COALESCE(SUM(seconds), 0) FROM clips) + ?5 <= ?8 RETURNING id`,
+        )
+        .bind(clip.id, clip.personId, clip.name, clip.language, clip.seconds, now, each, everyone)
+        .first(),
+    );
+  }
+  async startClip(id: string, jobId: string): Promise<void> {
+    await this.db.prepare("UPDATE clips SET job_id = ? WHERE id = ? AND status = 'dubbing'").bind(jobId, id).run();
+  }
+  /** For a clip that never started. */
+  async dropClip(id: string): Promise<void> {
+    await this.db.prepare("DELETE FROM clips WHERE id = ?").bind(id).run();
+  }
+  async failClip(id: string): Promise<void> {
+    await this.db.prepare("UPDATE clips SET status = 'failed', job_id = NULL WHERE id = ? AND status IN ('dubbing', 'saving')").bind(id).run();
+  }
+  /** One request saves a clip. If it dies halfway, another may try after a minute. */
+  async claimClip(id: string, now: number): Promise<boolean> {
+    return Boolean(
+      await this.db.prepare("UPDATE clips SET status = 'saving', claimed_at = ?2 WHERE id = ?1 AND (status = 'dubbing' OR (status = 'saving' AND claimed_at < ?2 - 60000)) RETURNING id").bind(id, now).first(),
+    );
+  }
+  async unclaimClip(id: string): Promise<void> {
+    await this.db.prepare("UPDATE clips SET status = 'dubbing' WHERE id = ? AND status = 'saving'").bind(id).run();
+  }
+  /** False when it was deleted in the meantime. */
+  async finishClip(id: string, words: string): Promise<boolean> {
+    return Boolean(await this.db.prepare("UPDATE clips SET status = 'ready', job_id = NULL, words = ? WHERE id = ? AND status = 'saving' RETURNING id").bind(words, id).first());
+  }
+  async deleteClip(personId: string, id: string): Promise<void> {
+    // A failed clip did not count against the person, and still must not.
+    await this.db.prepare("UPDATE clips SET person_id = CASE WHEN status = 'failed' THEN '' ELSE person_id END, status = 'deleted', name = '', words = '', job_id = NULL WHERE id = ? AND person_id = ?").bind(id, personId).run();
+  }
+
+  // The planned week
+
+  async plan(personId: string): Promise<PlanRow | null> {
+    const row = await this.db
+      .prepare("SELECT status, made_at AS madeAt, conversation, turn, plan FROM plans WHERE person_id = ?")
+      .bind(personId)
+      .first<Omit<PlanRow, "week"> & { plan: string | null }>();
+    return row && { status: row.status, madeAt: row.madeAt, conversation: row.conversation, turn: row.turn, week: read<Week>(row.plan) };
+  }
+  /** False when one was made less than `every` ago. A failed one may be tried again after a minute. */
+  async bookPlan(personId: string, now: number, every: number): Promise<boolean> {
+    return Boolean(
+      await this.db
+        .prepare(
+          `INSERT INTO plans (person_id, status, made_at) VALUES (?1, 'planning', ?2)
+           ON CONFLICT (person_id) DO UPDATE SET status = 'planning', made_at = ?2, conversation = NULL, turn = NULL
+           WHERE made_at <= ?2 - ?3 OR (status = 'failed' AND made_at <= ?2 - 60000) RETURNING person_id`,
+        )
+        .bind(personId, now, every)
+        .first(),
+    );
+  }
+  async startPlan(personId: string, conversation: string, turn: string): Promise<void> {
+    await this.db.prepare("UPDATE plans SET conversation = ?2, turn = ?3 WHERE person_id = ?1").bind(personId, conversation, turn).run();
+  }
+  /** True for one caller only. Without a week it has failed, and the last good one stays. */
+  async finishPlan(personId: string, madeAt: number, week: Week | null): Promise<boolean> {
+    return Boolean(
+      await this.db
+        .prepare("UPDATE plans SET status = CASE WHEN ?3 IS NULL THEN 'failed' ELSE 'ready' END, plan = COALESCE(?3, plan) WHERE person_id = ?1 AND made_at = ?2 AND status = 'planning' RETURNING person_id")
+        .bind(personId, madeAt, write(week))
+        .first(),
+    );
   }
 
   // Invite codes

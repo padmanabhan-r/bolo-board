@@ -1,16 +1,18 @@
 // The server half of Bolo Board. It holds the Sarvam key, keeps everyone's sessions and files, counts their minutes, and
 // runs the lessons.
 import { languageFor } from "../shared/languages";
-import { MAX_CALL_SECONDS, MAX_CLIP_SECONDS, MAX_FILE_BYTES, MAX_PRACTICE_SECONDS, SAMPLE_RATE, type ErrorCode, type Exchange, type LessonEvent, type Me, type Mode } from "../shared/lesson";
+import { MAX_CALL_SECONDS, MAX_CLIP_SECONDS, MAX_DUB_SECONDS, MAX_FILE_BYTES, MAX_PRACTICE_SECONDS, SAMPLE_RATE, type ErrorCode, type Exchange, type LessonEvent, type Me, type Mode, type WeekState } from "../shared/lesson";
 import { finishGoogle, noSession, sameSecret, sessionCookie, startGoogle, subjectFor, whoIs, type Google } from "./auth";
+import { Clips } from "./clips";
 import { askNext, type Source } from "./coach";
 import { Files } from "./files";
 import { byId, examplesFor, isAI } from "./knowledge";
 import { drawPicture, teach, type Before, type Clip, type Learner, type Send } from "./lesson";
 import { CALLS_AT_ONCE, CALL_HOLD, agentFrom, callAddress, callRupees, linesFrom, review } from "./live";
+import { Planner, WEEK_HOLD } from "./planner";
 import { mark } from "./practice";
 import { Sarvam, SarvamError, type Message } from "./sarvam";
-import { Store, type Person } from "./store";
+import { Store, type Person, type PlanRow } from "./store";
 
 export interface Env {
   DB: D1Database;
@@ -28,6 +30,8 @@ export interface Env {
   /** Switch on live interviews when both are set. The agent is written org/workspace/app. */
   SARVAM_VOICE_AGENTS_API_KEY?: string;
   VOICE_AGENT?: string;
+  /** Switches on the study planner. The id that scripts/make-planner.mjs prints. */
+  PLANNER_AGENT?: string;
   /** The address people type, when it differs from the server's own (local development). */
   SITE_ORIGIN?: string;
 }
@@ -46,6 +50,7 @@ const STATUS: Record<ErrorCode, number> = {
   too_many_files: 409,
   unreadable: 415,
   not_found: 404,
+  clip_limit: 409,
   failed: 500,
 };
 const refuse = (code: ErrorCode) => json({ error: code }, STATUS[code]);
@@ -128,7 +133,8 @@ async function answer(call: Call, pathname: string): Promise<Response> {
   const person = await store.person(id);
   if (!person) throw new Refusal("not_signed_in");
   const files = () => new Files(store, env.FILES, new Sarvam(env.SARVAM_API_KEY));
-  const [, resource, key] = pathname.match(/^\/api\/(sessions|files)\/([\w-]{36})$/) ?? [];
+  const clips = () => new Clips(store, env.FILES, new Sarvam(env.SARVAM_API_KEY), files());
+  const [, resource, key] = pathname.match(/^\/api\/(sessions|files|clips)\/([\w-]{36})$/) ?? [];
 
   switch (route) {
     case "PUT /api/me": {
@@ -151,6 +157,14 @@ async function answer(call: Call, pathname: string): Promise<Response> {
       return upload(call, person, files());
     case "POST /api/notes":
       return spokenNote(call, person, files);
+    case "GET /api/clips":
+      return json(await clips().list(person.id));
+    case "POST /api/clips":
+      return addClip(call, person, clips());
+    case "GET /api/week":
+      return json(await week(call, person));
+    case "POST /api/week":
+      return planWeek(call, person);
     case "POST /api/meaning":
       return meaning(call, person);
     case "POST /api/live":
@@ -167,6 +181,13 @@ async function answer(call: Call, pathname: string): Promise<Response> {
     if (request.method === "GET") return json({ session, exchanges: await store.exchanges(session.id) });
     if (request.method === "DELETE") return store.deleteSession(person.id, session.id).then(() => json({ ok: true }));
   }
+  if (key && resource === "clips") {
+    if (request.method === "GET") {
+      const sound = await clips().play(person.id, key, request.headers);
+      if (sound) return sound;
+    }
+    if (request.method === "DELETE") return clips().remove(person.id, key).then(() => json({ ok: true }));
+  }
   if (key && resource === "files" && request.method === "DELETE") return files().remove(person.id, key).then(() => json({ ok: true }));
   throw new Refusal("not_found");
 }
@@ -182,7 +203,7 @@ async function me(call: Call): Promise<Me> {
   const id = await whoIs(request, env.SESSION_SECRET);
   const [person, open] = await Promise.all([id ? store.person(id) : null, store.open()]);
   const { name = "", email = "", picture = "", language = "", goal = "", agreed = false, secondsLeft = 0 } = person ?? {};
-  return { signedIn: Boolean(person), name, email, picture, language, goal, agreed, secondsLeft, google: googleFrom(call) !== null, invite: Boolean(env.INVITE_CODE), live: !agentFrom(env) ? null : person?.invited ? "ready" : "invite", open };
+  return { signedIn: Boolean(person), name, email, picture, language, goal, agreed, secondsLeft, google: googleFrom(call) !== null, invite: Boolean(env.INVITE_CODE), invited: Boolean(person?.invited), planner: Boolean(env.PLANNER_AGENT), live: !agentFrom(env) ? null : person?.invited ? "ready" : "invite", open };
 }
 
 async function invite({ request, env, store, origin }: Call): Promise<Response> {
@@ -296,6 +317,67 @@ async function spokenNote({ request, env, store }: Call, person: Person, files: 
   return json({ text, secondsLeft, files: await shelf.list(person.id) });
 }
 
+/** Dubs a clip. The page cuts the sound out of the file first, so its length can be measured here. */
+async function addClip({ request }: Call, person: Person, clips: Clips): Promise<Response> {
+  if (!person.invited || !person.agreed) throw new Refusal();
+  if (Number(request.headers.get("content-length") ?? 0) > MAX_BODY) throw new Refusal("too_long");
+  const form = await request.formData().catch(() => null);
+  const language = languageFor(form?.get("language"));
+  const [audio, name] = [form?.get("audio"), form?.get("name")];
+  if (!language || !audio || typeof name !== "string") throw new Refusal();
+  const { wav, seconds } = await readClip(audio, MAX_DUB_SECONDS);
+  if (seconds < 1) throw new Refusal("no_speech");
+  const problem = await clips.add(person.id, name.trim().slice(0, 80) || "Clip", wav, seconds, language.code);
+  if (problem) throw new Refusal(problem);
+  return json(await clips.list(person.id));
+}
+
+const DAY = 24 * 60 * 60_000;
+/** The agent takes about 20 seconds. After this long it is not coming. */
+const WEEK_GIVE_UP = 4 * 60_000;
+
+/** The learner's planned week. Looks in on the agent when one is being made. */
+async function week({ env, store }: Call, person: Person): Promise<WeekState> {
+  const now = Date.now();
+  const row = await store.plan(person.id);
+  if (row?.status === "planning") {
+    const turn = row.conversation && row.turn ? { conversation: row.conversation, turn: row.turn } : null;
+    const planner = env.PLANNER_AGENT ? new Planner(env.SARVAM_API_KEY, env.PLANNER_AGENT) : null;
+    const late = now - row.madeAt > WEEK_GIVE_UP;
+    const made = turn && planner ? await planner.read(turn).catch((error) => (late ? null : Promise.reject(error))) : null;
+    if (made || late) {
+      if (await store.finishPlan(person.id, row.madeAt, made?.week ?? null)) {
+        await store.refund(made ? WEEK_HOLD - made.rupees : 0);
+        if (turn && planner) await planner.forget(turn).catch((error) => console.error("Could not delete a planning session:", error instanceof Error ? error.message : error));
+      }
+      return weekState(await store.plan(person.id), now);
+    }
+  }
+  return weekState(row, now);
+}
+const weekState = (row: PlanRow | null, now: number): WeekState => ({ status: row?.status ?? "none", week: row?.week ?? null, again: !row || row.status === "failed" || (row.status === "ready" && now - row.madeAt >= DAY) });
+
+async function planWeek(call: Call, person: Person): Promise<Response> {
+  const { env, store } = call;
+  if (!env.PLANNER_AGENT || !person.agreed) throw new Refusal();
+  const { areas } = await store.progress(person.id);
+  if (!person.goal && !areas.length) throw new Refusal();
+  const madeAt = Date.now();
+  if (!(await store.bookPlan(person.id, madeAt, DAY))) throw new Refusal("busy");
+  let held = false;
+  try {
+    held = await store.spend(WEEK_HOLD);
+    if (!held) throw new Refusal("busy");
+    const { conversation, turn } = await new Planner(env.SARVAM_API_KEY, env.PLANNER_AGENT).start(person.goal, areas);
+    await store.startPlan(person.id, conversation, turn);
+  } catch (error) {
+    await store.finishPlan(person.id, madeAt, null);
+    if (held) await store.refund(WEEK_HOLD);
+    throw error;
+  }
+  return json(weekState(await store.plan(person.id), madeAt));
+}
+
 /** The stronger answer in the learner's own language, so they know what they are about to practise. */
 async function meaning({ request, env, store }: Call, person: Person): Promise<Response> {
   const { session, answer, language: code } = await body(request);
@@ -385,7 +467,7 @@ async function lesson({ request, env, ctx, store }: Call, personId: string, kind
   };
   const language = languageFor(field("language", 10));
   if (!language) throw new Refusal();
-  const clips = await Promise.all(form.getAll("audio").map(readClip));
+  const clips = await Promise.all(form.getAll("audio").map((clip) => readClip(clip)));
   const heardSeconds = clips.reduce((sum, c) => sum + c.seconds, 0);
   const text = field("text", 400);
   if (kind === "turn" && (clips.length > 1 || (!clips.length && !text))) throw new Refusal();
@@ -468,7 +550,7 @@ function note(record: Exchange, event: LessonEvent) {
 }
 
 /** The page always sends 16 kHz, 16-bit mono WAV, so anything else is refused before it costs money. */
-async function readClip(entry: File | string): Promise<Clip> {
+async function readClip(entry: File | string, longest = MAX_CLIP_SECONDS): Promise<Clip> {
   if (typeof entry === "string") throw new Refusal();
   const wav = new Uint8Array(await entry.arrayBuffer());
   const view = new DataView(wav.buffer);
@@ -477,6 +559,6 @@ async function readClip(entry: File | string): Promise<Clip> {
     wav.length > 44 && word(0) === "RIFF" && word(8) === "WAVE" && word(36) === "data" && view.getUint16(22, true) === 1 && view.getUint32(24, true) === SAMPLE_RATE && view.getUint16(34, true) === 16;
   if (!isWav) throw new Refusal();
   const seconds = (wav.length - 44) / (SAMPLE_RATE * 2);
-  if (seconds > MAX_CLIP_SECONDS + 1) throw new Refusal("too_long");
+  if (seconds > longest + 1) throw new Refusal("too_long");
   return { wav, seconds };
 }

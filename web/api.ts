@@ -1,5 +1,5 @@
 // Talking to our own server.
-import type { Board, CallLine, CallTicket, ErrorCode, Exchange, LessonEvent, Me, Mode, Progress, SessionSummary, StoredFile } from "../shared/lesson";
+import type { Board, CallLine, CallTicket, DubbedClip, ErrorCode, Exchange, LessonEvent, Me, Mode, Progress, SessionSummary, StoredFile, WeekState } from "../shared/lesson";
 
 export class ApiError extends Error {
   constructor(readonly code: ErrorCode | "offline") {
@@ -40,6 +40,17 @@ export const api = {
     form.append("audio", audio);
     return send<{ text: string; secondsLeft: number; files: StoredFile[] }>("POST", "/api/notes", form);
   },
+  clips: () => get<DubbedClip[]>("/api/clips"),
+  addClip: (audio: Blob, name: string, language: string) => {
+    const form = new FormData();
+    form.append("name", name);
+    form.append("language", language);
+    form.append("audio", audio);
+    return send<DubbedClip[]>("POST", "/api/clips", form);
+  },
+  deleteClip: (id: string) => send("DELETE", `/api/clips/${id}`),
+  week: () => get<WeekState>("/api/week"),
+  planWeek: () => send<WeekState>("POST", "/api/week"),
   meaning: (session: string, answer: string, language: string) => send<{ text: string }>("POST", "/api/meaning", { session, answer, language }),
   startCall: () => send<CallTicket>("POST", "/api/live", { recorded: true }),
   /** Still arrives when the page is being closed. */

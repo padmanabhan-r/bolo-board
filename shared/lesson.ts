@@ -69,6 +69,7 @@ export type ErrorCode =
   | "too_many_files"
   | "unreadable"
   | "not_found"
+  | "clip_limit"
   | "failed";
 
 export interface Me {
@@ -85,6 +86,10 @@ export interface Me {
   invite: boolean;
   /** Live interviews: ready, only for people with an invite code, or switched off. */
   live: "ready" | "invite" | null;
+  /** Dubbing a clip costs the most, so it is for people with an invite code. */
+  invited: boolean;
+  /** Whether the study planner is switched on. */
+  planner: boolean;
   /** False when the lesson credits have run out for everyone. */
   open: boolean;
 }
@@ -126,6 +131,31 @@ export interface StoredFile {
   status: "reading" | "ready" | "failed";
   pages: number;
 }
+/** A minute of someone teaching, in the learner's language. */
+export interface DubbedClip {
+  id: string;
+  name: string;
+  language: string;
+  seconds: number;
+  status: "dubbing" | "ready" | "failed";
+  words: string;
+}
+export interface WeekDay {
+  focus: string;
+  why: string;
+  ask: string[];
+  read: { title: string; url: string } | null;
+}
+export interface Week {
+  summary: string;
+  days: WeekDay[];
+}
+export interface WeekState {
+  status: "none" | "planning" | "ready" | "failed";
+  week: Week | null;
+  /** False until a day has passed since the last one. */
+  again: boolean;
+}
 export interface Progress {
   answers: number;
   average: number | null;
@@ -138,6 +168,8 @@ export const FREE_SECONDS = 30 * 60;
 export const TRIAL_SECONDS = 5 * 60;
 /** Sarvam transcribes at most 30 seconds at a time, so longer answers are sent in pieces. */
 export const MAX_CLIP_SECONDS = 28;
+/** Dubbing for each person, in all. */
+export const MAX_DUB_SECONDS = 60;
 export const MAX_PRACTICE_SECONDS = 90;
 /** The longest live interview. The agent hangs up at the same moment. */
 export const MAX_CALL_SECONDS = 5 * 60;

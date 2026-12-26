@@ -10,6 +10,7 @@ export function database(): D1Database {
   db.exec(readFileSync("migrations/0002_trials.sql", "utf8"));
   db.exec(readFileSync("migrations/0003_meaning.sql", "utf8"));
   db.exec(readFileSync("migrations/0004_live.sql", "utf8"));
+  db.exec(readFileSync("migrations/0005_clips_and_plans.sql", "utf8"));
   const prepare = (sql: string) => {
     const statement = (values: any[]) => ({
       bind: (...next: any[]) => statement(next),
@@ -26,7 +27,15 @@ export function bucket() {
   const kept = new Map<string, unknown>();
   return {
     kept,
-    put: async (key: string, value: unknown) => void kept.set(key, value),
+    put: async (key: string, value: unknown) => void kept.set(key, value instanceof ReadableStream ? new Uint8Array(await new Response(value).arrayBuffer()) : value),
+    get: async (key: string, options?: { range: Headers }) => {
+      const all = kept.get(key) as Uint8Array<ArrayBuffer> | undefined;
+      if (!all) return null;
+      const [, from, to] = options?.range.get("range")?.match(/bytes=(\d+)-(\d*)/) ?? [];
+      if (from === undefined) return { body: all, size: all.length };
+      const [offset, end] = [Number(from), to ? Number(to) + 1 : all.length];
+      return { body: all.slice(offset, end), size: all.length, range: { offset, length: end - offset } };
+    },
     delete: async (keys: string | string[]) => [keys].flat().forEach((k) => kept.delete(k)),
     list: async ({ prefix }: { prefix: string }) => ({ objects: [...kept.keys()].filter((k) => k.startsWith(prefix)).map((key) => ({ key })) }),
   };
@@ -63,6 +72,9 @@ export interface Script {
   /** Pages of a document, or null while it is being read. */
   pages?: string[] | null;
   fail?: Record<string, number>;
+  /** How a dub is going, and the study agent's answer. Null while they work. */
+  dub?: "completed" | "failed" | null;
+  week?: object | null;
 }
 
 /** Answers like Sarvam would, following a script, and keeps what it was sent. */
@@ -71,10 +83,28 @@ export function sarvam(script: Script = {}) {
   let drawn = 0;
   const fake = (async (url: string, init: RequestInit) => {
     const path = new URL(url).pathname;
-    const body = init.body instanceof FormData ? Object.fromEntries(init.body) : init.body ? JSON.parse(init.body as string) : null;
+    const body = init?.body instanceof Uint8Array ? init.body : init?.body instanceof FormData ? Object.fromEntries(init.body) : init?.body ? JSON.parse(init.body as string) : null;
     calls.push({ path, body });
     const status = script.fail?.[path === "/v2/chat/completions" && !body.stream ? "draw" : path];
     if (status) return new Response("no", { status });
+    if (path === "/dubbing/jobs") return Response.json({ data: { job_id: "dub-1", upload_url: "https://store.test/upload" } });
+    if (path === "/upload") return new Response("");
+    if (path.endsWith("/live-status")) return Response.json({ data: { status: script.dub === null ? "in_progress" : (script.dub ?? "completed") } });
+    if (path.endsWith("/export-status")) return Response.json({ data: { exports: ["audio", "srt"].map((t) => ({ export_type: t, status: "completed", download_url: `https://store.test/made.${t}` })) } });
+    if (path.endsWith("/start")) return Response.json({ data: {} });
+    if (path === "/made.audio") return new Response("RIFFsound");
+    if (path === "/made.srt") return new Response("1\n00:00:00,027 --> 00:00:02,501\nஒரு குறியீடு\n\n2\n00:00:02,747 --> 00:00:04,000\nபக்கத்தைக்\nகாட்டும்.\n");
+    if (path === "/v1/conversations") return Response.json({ id: "talk-1" });
+    if (path === "/v1/responses") return Response.json({ responseId: "turn-1" });
+    if (path === "/v1/conversations/talk-1") return new Response(null, { status: 204 });
+    if (path === "/v1/conversations/talk-1/responses/turn-1/status") return Response.json({ status: script.week === null ? "in_progress" : "completed" });
+    if (path === "/v1/conversations/talk-1/responses/turn-1")
+      return Response.json({
+        status: "completed",
+        usage: { inputTokens: 80_000, cachedInputTokens: 40_000, outputTokens: 4000 },
+        structuredOutput: script.week,
+        output: [{ parts: [{ type: "dynamic-tool", toolName: "web_search", output: { results: [{ url: "https://real.test/index" }] } }] }],
+      });
     if (path.endsWith("/status")) return Response.json({ status: script.pages === null ? "running" : "completed" });
     if (path.endsWith("/results"))
       return Response.json({ documents: [{ pages: (script.pages ?? ["Notes on retrieval."]).map((text) => ({ blocks: [{ text, reading_order: 1 }] })) }] });
