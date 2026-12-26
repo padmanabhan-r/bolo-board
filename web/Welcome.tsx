@@ -6,6 +6,7 @@ import type { Me, Scene } from "../shared/lesson";
 import { api } from "./api";
 import { BoardPanel } from "./BoardPanel";
 import { Drawing } from "./Drawing";
+import { CallExample, ClipExample } from "./Examples";
 import { Icon } from "./Icons";
 import { Link } from "./router";
 import type { Lesson } from "./room";
@@ -104,6 +105,14 @@ export function Welcome({ me, lesson, onIn }: { me: Me; lesson: Lesson; onIn: ()
         </aside>
       </div>
       <Strip language={languageFor(code)!.name} />
+      <section className="strip pair" aria-label="Real examples">
+        <article>
+          <CallExample />
+        </article>
+        <article>
+          <ClipExample titled />
+        </article>
+      </section>
       <footer className="foot">
         <span>बोलो Board, for anyone who thinks in one language and has to explain in another.</span>
         <Link href="/privacy">Privacy</Link>

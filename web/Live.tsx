@@ -3,6 +3,7 @@ import type { ConversationAgent } from "@sarvam/voice-agents-sdk/browser";
 import { useEffect, useRef, useState } from "react";
 import { CALL_GREETING, MAX_CALL_SECONDS, withLine, type CallLine, type CallTicket, type Me } from "../shared/lesson";
 import { api } from "./api";
+import { CallExample } from "./Examples";
 import { Icon } from "./Icons";
 import type { Lesson, Step } from "./room";
 import { Link, go } from "./router";
@@ -11,7 +12,7 @@ import { PROBLEMS, problemOf } from "./words";
 
 const clock = (seconds: number) => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
 
-const Lines = ({ lines }: { lines: CallLine[] }) =>
+export const Lines = ({ lines }: { lines: CallLine[] }) =>
   lines.map((l, i) => (
     <p key={i} className={`balloon ${l.who === "you" ? "you" : "tutor"}`} lang="en-IN">
       {l.text}
@@ -144,6 +145,11 @@ export function Live({ me, lesson, onMinutes }: { me: Me; lesson: Lesson; onMinu
             Practise one question instead
           </Link>
         </section>
+        {me.live !== "ready" && (
+          <section className="panel shelf">
+            <CallExample />
+          </section>
+        )}
       </main>
     );
   if (phase === "ready" || phase === "connecting")

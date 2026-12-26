@@ -15,9 +15,9 @@
 - **AI models (product):** `saaras:v4`, `bulbul:v4-flash`, `sarvam-105b-conversations`, `sarvam-prism`, `embeddinggemma-2`, `deepseekv4.1-flash-1214`, `deepseekv4.1-flash-1017`
 - **Track:** Learn a New Skill
 - **Sarvam products used:** Saaras v4, Bulbul v4 Flash, Sarvam 105B, Prism, Embeddings, Document AI, Token Factory, Mayura, Dictate, Voice Agents, Content Studio (Dubbing), Managed Agents
-- **Credits spent:** about Rs 222
+- **Credits spent:** about Rs 245
 - **Started:** 2026-12-25T18:15:43+05:30
-- **Last updated:** 2026-12-26T08:35:00+05:30
+- **Last updated:** 2026-12-26T10:45:00+05:30
 
 ## Log
 
@@ -164,3 +164,17 @@ list beside it. The pictures in the README come from one real session that did t
 - **Fixed:** The tutor always took its examples from one country. Now it uses examples anyone would recognise, and never assumes a country, a currency or an
   exam board unless the learner names one (`worker/lesson.ts`).
 - **Tests:** `npm test` ran, 138 passed. Type checks and build passed.
+
+### 2026-12-26 - new pages, second chances and open examples
+Wander off to something the drawing doesn't show, and the tutor now turns to a new page. Ask about a part that is there, and the drawing stays
+(`worker/lesson.ts`). What an answer leaves out comes back a day later, then after three days, then a week, until you say it (`worker/missed.ts`,
+`migrations/0006_missed.sql`). And visitors can read a real live interview with its feedback, and hear a clip before and after, without a code
+(`web/Examples.tsx`).
+
+- **Fixed:** Asking in Hindi how water gets from roots to leaves, after a lesson on photosynthesis, kept the old drawing. The marks would have been about
+  the old question too. Both now follow the new one.
+- **Decision:** Spotting this adds no wait: it is one more question inside the decision Prism already makes.
+- **Measured:** on that same question the voice began after 2.2 seconds and the new drawing arrived at 4.4. In 13 trial follow-ups, all 5 that left the
+  drawing were spotted, and none of the other 8 would have changed the page.
+- **Decision:** The examples are saved results, labelled as such. A computer voice played the candidate and read the English clip.
+- **Tests:** `npm test` ran, 151 passed. Type checks and build passed.

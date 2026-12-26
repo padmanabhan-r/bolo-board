@@ -83,7 +83,7 @@ Switch to हिन्दी in the same session and keep going:
 
 6. **Face an interview.** The interviewer asks first: about the job or exam you are preparing for, your weakest subject, or something from your own
    resume. Feeling brave? Take a live one: five minutes with an interviewer who listens, follows up on what you just said and lets you interrupt.
-   Feedback and a stronger answer come right after.
+   Feedback and a stronger answer come right after. The front page has a real one to read, no code needed.
 7. **Bring your lecture.** Add a recording of someone teaching in a language you follow slowly. A minute later you hear it in your own, and the
    tutor can teach from it: ask what the lecturer compared an index to, and it knows.
 8. **Know what to do tomorrow.** Say what you are preparing for and get a planned week: one focus a day, a page worth reading, and questions you
@@ -133,7 +133,7 @@ request got stuck; a spare one now starts after 5.5 s. After an English answer, 
 | An 18-second English clip, from adding it to hearing it in Hindi, on 26 December | 72 s |
 | A planned week, from the tap to seven days on the page, on 26 December | 13 s |
 
-The code has 149 automated tests. They use no key and make no paid calls.
+The code has 151 automated tests. They use no key and make no paid calls.
 
 ## The tech, part by part
 

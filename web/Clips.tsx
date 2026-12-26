@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import { languageFor } from "../shared/languages";
 import { MAX_DUB_SECONDS, type DubbedClip, type Me } from "../shared/lesson";
+import { ClipExample } from "./Examples";
 import { ClipError, cutClip } from "./audio";
 import { api } from "./api";
 import { Icon } from "./Icons";
@@ -90,7 +91,10 @@ export function Clips({ me, onReady }: { me: Me; onReady: () => void }) {
         </ul>
       )}
       {!me.invited ? (
-        <p className="note">Dubbing is open to people who came in with an invite code.</p>
+        <>
+          <p className="note">Dubbing is open to people who came in with an invite code. Here is what it does.</p>
+          <ClipExample />
+        </>
       ) : (
         clips &&
         left >= 5 && (

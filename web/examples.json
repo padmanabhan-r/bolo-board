@@ -1,0 +1,40 @@
+{
+  "call": {
+    "lines": [
+      {
+        "who": "you",
+        "text": "I built a search tool for support tickets. It finds the most similar past tickets first, and then it writes a reply from them. The team used it every day."
+      },
+      {
+        "who": "interviewer",
+        "text": "That sounds really useful. Um, could you tell me a bit more about how you actually found the most similar tickets?"
+      },
+      {
+        "who": "you",
+        "text": "We chose it because the tickets change every day, so a trained model would go out of date. With Search, we only update the index."
+      },
+      {
+        "who": "interviewer",
+        "text": "I see, that makes a lot of sense. So, how did you actually verify that the tool was finding the right tickets and not just something random?"
+      },
+      {
+        "who": "you",
+        "text": "Honestly, the hardest part was old tickets with wrong answers. We removed the ones that customers had reopened. That is all for today. I want to stop now. Thank you."
+      }
+    ],
+    "said": "You clearly explained why you picked a search index over a trained model because the tickets changed daily. You also showed good judgment by removing reopened tickets to keep the results reliable. Next time you should explain how you checked that the retrieved tickets were actually correct before using them. Briefly describe the validation steps you used to confirm the similarity scores matched real outcomes.",
+    "stronger": "I removed the old tickets that customers had reopened because they contained wrong answers and made it hard to tell if the tool was finding the right tickets. I chose search because the tickets change every day and a trained model would go out of date, so we only update the index. The team used the tool every day."
+  },
+  "clip": [
+    {
+      "language": "en-IN",
+      "sound": "/samples/clip/en.mp3",
+      "words": "Why is the sky blue? Sunlight looks white, but it is a mix of every colour. As it passes through the air, tiny molecules scatter the blue light far more than the red. So blue reaches your eyes from every direction. At sunset, light crosses more air, and mostly red is left."
+    },
+    {
+      "language": "hi-IN",
+      "sound": "/samples/clip/hi.mp3",
+      "words": "आसमान नीला क्यों है? धूप सफ़ेद दिखती है, पर सब रंगों का मेल है। हवा से गुज़रते हुए, नन्हे कण नीली रोशनी को लाल से कहीं ज़्यादा बिखेरते हैं। तो हर तरफ़ से नीला तुम्हारी आँखों तक आता है। ढलते सूरज पर, रोशनी ज़्यादा हवा पार करती है और बस लाल बचता है।"
+    }
+  ]
+}
