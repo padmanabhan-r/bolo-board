@@ -15,9 +15,9 @@
 - **AI models (product):** `saaras:v4`, `bulbul:v4-flash`, `sarvam-105b-conversations`, `sarvam-prism`, `embeddinggemma-2`, `deepseekv4.1-flash-1214`, `deepseekv4.1-flash-1017`
 - **Track:** Learn a New Skill
 - **Sarvam products used:** Saaras v4, Bulbul v4 Flash, Sarvam 105B, Prism, Embeddings, Document AI, Token Factory, Mayura, Dictate, Voice Agents, Content Studio (Dubbing), Managed Agents
-- **Credits spent:** about Rs 260
+- **Credits spent:** about Rs 267
 - **Started:** 2026-12-25T18:15:43+05:30
-- **Last updated:** 2026-12-26T13:58:00+05:30
+- **Last updated:** 2026-12-26T14:15:00+05:30
 
 ## Log
 
@@ -203,3 +203,15 @@ same time. The parts are checked first now, and the advice is written from what 
   part the advice named was the one left dashed.
 - **Credits:** about Rs 15, for recording the lessons and one full check.
 - **Tests:** `npm test` ran, 168 passed. Type checks and build passed.
+
+### 2026-12-26 - 784e6ec, 246c7eb
+The stronger answer is now the learner's own answer, made better. It used to read like the tutor's explanation. Their sentences stay, only mistakes are fixed, and the missing step
+is added and highlighted (`worker/practice.ts`, `shared/added.ts`, `web/Talk.tsx`).
+
+- **On a phone:** the whole drawing comes into view as soon as the marks arrive, so every tick and every dashed part shows at once. The Google button is on the first screen.
+- **The sample:** the board starts empty and fills as the tutor speaks, and a visitor can skip straight to the marks (`web/Welcome.tsx`, `web/room.ts`). Both real lessons were saved again.
+- **Drawings:** the drawing now has to show the point its caption makes, and an arrow only joins things where one leads to the other (`worker/draw.ts`).
+- **Fixed:** in the first moments after an update, a server could still be missing the page's new files, and a visitor got a blank or unstyled page. The page now notices and loads itself
+  again, up to four times (`public/boot.js`). Tried with the script and the styles each missing twice: both came back.
+- **Credits:** about Rs 7, for the two lessons and tuning the stronger answer.
+- **Tests:** `npm test` ran, 171 passed. Type checks and build passed.

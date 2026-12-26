@@ -45,10 +45,10 @@ It started as a private tool I made for my own interviews. This is the version a
 
 Built for the **Sarvam Year-End Hackathon**, in the track **Learn a New Skill**.
 
-![An answer about vaccines, just marked 7.8 out of 10. The three parts it covered have ticks, the ones it left out are dashed, and memory cells are lit up while the tutor explains them](assets/screens/marks.jpg)
+![An answer about vaccines, just marked 7.8 out of 10. The two parts it covered have ticks and the ones it left out are dashed. The tutor is explaining memory cells, and a stronger answer keeps the learner's own words with the additions highlighted](assets/screens/marks.jpg)
 
-*The moment it is built for. This answer covered three parts of eight. The rest went back to a dashed sketch, and the tutor is
-talking about the one that matters most.*
+*The moment it is built for. This answer covered two parts of seven. The rest went back to a dashed sketch, the tutor names the
+gap, and the answer comes back in the learner's own words with what was missing highlighted.*
 
 ## Try it in 8 seconds
 
@@ -56,7 +56,7 @@ Open **[boloboard.padmanabhan.xyz](https://boloboard.padmanabhan.xyz)** and pres
 seconds after opening the page, the tutor is explaining how a vaccine protects you from a virus you have never met, and drawing it.
 
 It is a real lesson, saved on 26 December: the tutor's words, the drawing, the marks and the advice are what the app gave. The question and the answer
-were read by a computer voice. Stay for the second half, where the answer gets marked. Then press **Now hear it in हिन्दी**.
+were read by a computer voice. Short of time? **Skip to the marks**, where the answer gets checked against the drawing. Then press **Now hear it in हिन्दी**.
 
 To ask your own question, continue with Google. You get 15 minutes free.
 
@@ -83,13 +83,13 @@ Three minutes, from the first question to the mock interview, in English and Hin
 </tr>
 <tr>
 <td valign="top"><img src="assets/screens/hindi.jpg" width="100%" alt="The same question asked and answered in Hindi. The technical words stay in English, and the tutor draws it a different way"></td>
-<td valign="top"><img src="assets/screens/phone.jpg" width="100%" alt="The English lesson on a phone, with the drawing above the words being spoken"></td>
+<td valign="top"><img src="assets/screens/phone.jpg" width="100%" alt="The marked answer on a phone: the whole drawing in view, with ticks and dashed parts, above the advice"></td>
 </tr>
 </table>
 
 4. **Say it in English.** Up to 90 seconds, out loud. You get marks for being correct, complete and clear.
 5. **See the gap.** What you covered gets a tick. What you never mentioned goes back to a dashed sketch, and the board names it. The tutor explains the biggest gap in your own language,
-   then shows a stronger answer in English. One tap puts it into your own language, so you know what you are practising.
+   then gives you your own answer back, stronger: your sentences stay, and what was missing is added and highlighted. One tap puts it into your own language, so you know what you are practising.
 
 6. **Face an interview.** The interviewer asks first: about the job or exam you are preparing for, your weakest subject, or something from your own
    resume. Feeling brave? Take a live one, with an invite code: five minutes with an interviewer who listens, follows up on what you just said and lets you interrupt.
@@ -147,7 +147,7 @@ request got stuck; a spare one now starts after 5.5 s. After an English answer, 
 | An 18-second English clip, from adding it to hearing it in Hindi, on 26 December | 72 s |
 | A planned week, from the tap to seven days on the page, on 26 December | 13 s |
 
-The code has 168 automated tests. They use no key and make no paid calls.
+The code has 171 automated tests. They use no key and make no paid calls.
 
 ## Why each Sarvam product is here
 
