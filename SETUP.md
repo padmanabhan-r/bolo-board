@@ -101,7 +101,7 @@ Every test should pass. They need no key and make no paid calls.
    npx wrangler r2 bucket create bolo-board-files
    ```
 
-3. In `wrangler.jsonc`, replace `database_id` with the one the first command prints. `BUDGET_RUPEES` is the most the whole app may
+3. In `wrangler.jsonc`, delete the `routes` line, which is our own address, and replace `database_id` with the one the first command prints. `BUDGET_RUPEES` is the most the whole app may
    spend on Sarvam before lessons pause.
 4. Deploy: `npm run deploy`.
 5. Store the secrets, one at a time: `npx wrangler secret put SARVAM_API_KEY`, then the same for `SESSION_SECRET` and `INVITE_CODE`.
