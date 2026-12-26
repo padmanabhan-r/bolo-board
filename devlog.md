@@ -154,3 +154,5 @@ weakest subjects, with questions you tap to start a lesson (`worker/planner.ts`,
 - **Measured:** an 18-second English clip was ready in Hindi in 72 seconds on the page; a plan took 13 seconds. Asked about the clip, the tutor named the
   file and got the lecturer's comparison right.
 - **Tests:** `npm test` ran, 138 passed. Type checks and build passed.
+- **Fixed:** Someone opening the page during an update could be left with a broken copy for as long as their browser kept it. Browsers now check for a new
+  copy on each visit (`public/_headers`).
