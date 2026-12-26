@@ -21,6 +21,11 @@ export const DUB_PER_SECOND = 40 / 60;
 /** Bulbul's MP3s are 128 kbit/s, so their length follows from their size. */
 const MP3_BYTES_PER_SECOND = 16_000;
 
+/** How long a quick call may take, in milliseconds, before it is let go and asked once more. They normally answer in a second or two. */
+const QUICK: Record<string, number> = { "/text-to-speech": 9000, "/v2/systemone": 9000, "/v2/embeddings": 6000, "/speech-to-text": 15_000 };
+/** The longest any other call may take. */
+const LONGEST = 60_000;
+
 export class SarvamError extends Error {
   constructor(
     readonly status: number,
@@ -238,10 +243,13 @@ export class Sarvam {
   }
 
   async #get<T>(path: string): Promise<T> {
-    const res = await this.request(BASE + path, { headers: { "api-subscription-key": this.key }, signal: this.signal });
+    const res = await this.request(BASE + path, { headers: { "api-subscription-key": this.key }, signal: this.#until(LONGEST) });
     if (!res.ok) throw new SarvamError(res.status, await res.text());
     return (await res.json()) as T;
   }
+
+  /** Stops when the learner leaves, or when this much time has passed. */
+  #until = (ms: number) => AbortSignal.any([AbortSignal.timeout(ms), ...(this.signal ? [this.signal] : [])]);
 
   async #post(path: string, body: FormData | object): Promise<Response> {
     for (let attempt = 1; ; attempt++) {
@@ -250,8 +258,12 @@ export class Sarvam {
         method: "POST",
         headers: { "api-subscription-key": this.key, ...(isForm ? {} : { "content-type": "application/json" }) },
         body: isForm ? body : JSON.stringify(body),
-        signal: this.signal,
+        signal: this.#until(QUICK[path] ?? LONGEST),
+      }).catch((error: unknown) => {
+        if (attempt === 1 && path in QUICK && (error as Error).name === "TimeoutError") return null;
+        throw error;
       });
+      if (!res) continue;
       if (res.ok) return res;
       const error = new SarvamError(res.status, await res.text());
       // A full queue or a hiccup is worth one more try. A bad key or an empty account is not.

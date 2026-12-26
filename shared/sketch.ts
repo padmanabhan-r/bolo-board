@@ -102,6 +102,7 @@ export function readSketch(text: string): { drawing: Drawing | null; problems: s
   for (const s of shapes) fit(s);
   settle(shapes);
   const crowded = makeRoom(items);
+  centre(items);
   problems.push(...crowded);
   const height = Math.round(Math.max(0, ...items.map((i) => boxOf(i).y + boxOf(i).h)) + 26);
   if (height > TALLEST + 26) slip(3 + (height - TALLEST) / 25, "The drawing runs below the board. Use fewer parts.");
@@ -293,6 +294,23 @@ function makeRoom(items: Item[]): string[] {
   }
   return problems;
 }
+/** Parts that all stand on one side of their region move to its middle, so half a panel is never left empty. */
+function centre(items: Item[]) {
+  const regions = items.filter((i) => i.kind === "region");
+  for (const region of regions) {
+    const others = regions.filter((r) => r !== region);
+    // Regions that overlap or sit inside each other are left as they were drawn.
+    if (others.some((r) => tooClose(region, r, 0))) continue;
+    const parts = items.filter((i) => i.kind !== "region" && i.kind !== "arrow" && i.kind !== "raw" && holds(region, boxOf(i))) as Exclude<Item, Arrow | { kind: "raw" }>[];
+    if (!parts.length) continue;
+    const boxes = parts.map(boxOf);
+    const left = Math.min(...boxes.map((b) => b.x)) - region.x;
+    const right = region.x + region.w - Math.max(...boxes.map((b) => b.x + b.w));
+    if (Math.abs(right - left) < 80) continue;
+    for (const part of parts) part.x += Math.round((right - left) / 2);
+  }
+}
+
 const holds = (outer: Box, inner: Box) => inner.x >= outer.x && inner.x + inner.w <= outer.x + outer.w && inner.y >= outer.y && inner.y + inner.h <= outer.y + outer.h;
 const called = (item: Item) => ("id" in item && item.id ? `"${item.id}"` : item.kind === "text" ? `The text "${item.text.split("\n")[0]}"` : `A ${item.kind}`);
 function firstPair<T>(all: T[], test: (a: T, b: T) => Point | null): [T, T, Point] | null {

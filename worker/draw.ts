@@ -35,7 +35,7 @@ What makes it good:
 - Use 6 to 14 shapes and at least two or three different kinds. Add the one detail an expert would add, such as the failure path, the exception or the number to watch.
 - Leave at least 40 between shapes that have an arrow between them, 70 if the arrow has a label. Labels on arrows are one to three words. Details are at most five words each.
 - Arrows are written by name; their path is worked out for you. They join anything with a name: shapes, strips and panels, never a region or a text.
-- Everything in English, and nothing you are not sure of. Money is in rupees and temperatures in Celsius unless the question says otherwise.
+- Everything in English, and nothing you are not sure of. Never assume a currency. Temperatures are in Celsius unless the question says otherwise.
 
 Reply with the lines only.`;
 
@@ -66,7 +66,7 @@ export async function ask(messages: Message[], temperature: number, options: Dra
   const send = () => (options.fetch ?? fetch)("https://api.sarvam.ai/v2/chat/completions", {
     method: "POST",
     headers: { "api-subscription-key": options.key, "content-type": "application/json" },
-    signal: options.signal,
+    signal: AbortSignal.any([AbortSignal.timeout(PATIENCE), ...(options.signal ? [options.signal] : [])]),
     body: JSON.stringify({ model: MODEL, messages, reasoning_effort: "none", temperature, max_tokens: MAX_TOKENS }),
   });
   let res = await send();
@@ -86,8 +86,10 @@ const UNTIDY = 12;
 
 /** Once one good sketch is in, the other has this long to be better. */
 const GRACE = 700;
-/** With nothing back after this long, a spare try joins in. */
+/** With nothing good back after this long, a spare try joins in. */
 const STUCK = 5500;
+/** Sketches take two to six seconds. One this late is not coming. */
+const PATIENCE = 20_000;
 type Try = { reply: string } & ReturnType<typeof readSketch>;
 
 /** Sketches the subject twice at once. One slow or failed request does not hold up a good one. */
@@ -110,7 +112,7 @@ async function tryTwice(opening: Message[], options: DrawOptions): Promise<Try[]
     };
     start(0.3);
     start(0.7);
-    spare = setTimeout(() => !tries.length && start(0.5), STUCK);
+    spare = setTimeout(() => !tries.some((t) => t.drawing && t.mess < UNTIDY) && start(0.5), STUCK);
   });
   clearTimeout(spare);
   if (!tries.length) throw failure;

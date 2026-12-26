@@ -1,4 +1,4 @@
-// Records the sample lesson a visitor can play before signing in, once for each language. The words and the drawing are
+// Records the sample lesson about AI, once for each language. record-lesson.ts saves the real ones. The words and the drawing are
 // written by hand; the voices are Sarvam's, and the marks come from the same marker as a live lesson.
 // Run it with: npx tsx --tsconfig worker/tsconfig.json scripts/build-samples.ts [hi-IN ta-IN ...]
 // It costs about Rs 1.50 a language, stops at MOST rupees, and skips languages that already have a sample.
@@ -85,7 +85,6 @@ async function record({ code, name }: (typeof LANGUAGES)[number], marks: Marks) 
   console.log(name, "recorded");
 }
 
-writeFileSync("web/poster.json", JSON.stringify(sampleBoard));
 mkdirSync(ROOT, { recursive: true });
 const marks = await practice();
 console.log("Marks", JSON.stringify(marks));

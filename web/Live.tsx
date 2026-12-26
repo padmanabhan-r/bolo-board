@@ -202,7 +202,7 @@ export function CallReview({ step, session, language }: { step: Step; session: s
     <main className="page">
       <section className="panel shelf call">
         <h1>How it went</h1>
-        <p className="lead">{step.said.join(" ")}</p>
+        <p className="lead">{step.said.join(" ") || "The feedback could not be written this time. Everything that was said is below."}</p>
         {step.stronger && (
           <details className="stronger" open>
             <summary>

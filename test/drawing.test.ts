@@ -43,9 +43,9 @@ test("a caption moves out of the way of an arrow", () => {
   const { drawing: d } = readSketch(`title Stages
 caption One.
 box top 60 90 150 50 human | Question
-region 30 220 700 200 data | THE FIRST STAGE
+region 30 220 700 260 data | THE FIRST STAGE
 box below 60 290 150 60 data | Index
-box right 320 290 150 60 model | Answer
+box right 540 400 150 60 model | Answer
 arrow top -> below
 arrow below -> right`);
   const region = d!.items.find((i) => i.kind === "region")!;

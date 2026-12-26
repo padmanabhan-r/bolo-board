@@ -540,9 +540,10 @@ async function lesson({ request, env, ctx, store }: Call, personId: string, kind
     }
     // Practice is filed under the topic it was about, so progress can be shown by subject.
     if (record.marks) record.topic = now.topic;
-    if (record.said || record.marks || record.board) await store.addExchange(sessionId, record);
+    // An answer said out loud is kept even when marking it failed.
+    if (record.said || record.marks || record.board || (kind === "practice" && record.heard)) await store.addExchange(sessionId, record);
     const board = record.board ?? now.board;
-    if (record.marks && board?.kind === "sketch") {
+    if (record.marks?.covered && board?.kind === "sketch") {
       const left = stillMissed(earlier, board, record.marks.covered, Date.now());
       await (left ? store.keepMissed(person.id, sessionId, { ...left, topic: now.topic!, board, explanation: now.explanation || (earlier?.explanation ?? "") }) : store.dropMissed(person.id, now.topic!.question)).catch((error) =>
         console.error("Could not keep what was missed:", error instanceof Error ? error.message : error),

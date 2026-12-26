@@ -210,6 +210,56 @@ test("practice is marked, corrected and shown on the board", async () => {
   expect(run.to("/text-to-speech")[0]!.body.language_code).toBe("ta-IN");
 });
 
+const spoken = { transcript: "RAG searches first and then the model writes the answer.", yes: (question: string) => question.includes("Search") };
+
+test("the advice is told what the board shows as missing", async () => {
+  const run = listen(spoken);
+  await mark(answered, run.client, run.send);
+  const asked = run.to("/v2/chat/completions").map((c) => c.body.messages[1].content as string);
+  const coach = asked.find((text) => text.includes("left out"))!;
+  expect(coach).toContain("shown with a tick: Search\n");
+  expect(coach).toContain("shown as missing: Question; Answer\n");
+});
+
+test("marks arrive even when the advice and the stronger answer fail", async () => {
+  const run = listen({ ...spoken, fail: { "/v2/chat/completions": 400 } });
+  await mark(answered, run.client, run.send);
+  expect(run.types()).toEqual(["heard", "marks"]);
+});
+
+test("the advice still comes when marking fails, and the failure is reported", async () => {
+  const run = listen(spoken);
+  const fake = (async (url: string, init: RequestInit) => (String(init.body).includes("interview_question") ? new Response("no", { status: 400 }) : run.fake(url, init))) as typeof fetch;
+  await expect(mark(answered, new Sarvam("k", fake), run.send)).rejects.toThrow("400");
+  expect(run.of("marks")).toEqual([]);
+  expect(run.of("say").length).toBeGreaterThan(0);
+  expect(run.of("stronger")).toHaveLength(1);
+});
+
+test("when the parts cannot be checked, none is shown as left out", async () => {
+  const run = listen(spoken);
+  const fake = (async (url: string, init: RequestInit) => (String(init.body).includes("part0") ? new Response("no", { status: 400 }) : run.fake(url, init))) as typeof fetch;
+  await mark(answered, new Sarvam("k", fake), run.send);
+  expect(run.of("marks")[0]!.marks.covered).toBeNull();
+});
+
+test("the tutor still teaches and draws when a question cannot be matched", async () => {
+  const run = await lesson({}, { fail: { "/v2/embeddings": 400 } });
+  expect(run.of("say").length).toBeGreaterThan(0);
+  expect(run.of("board")).toHaveLength(1);
+});
+
+test("a voice call that hangs is let go and asked once more", async () => {
+  const run = listen({});
+  let tries = 0;
+  const fake = (async (url: string, init: RequestInit) => {
+    if (++tries > 1) return run.fake(url, init);
+    throw new DOMException("too slow", "TimeoutError");
+  }) as typeof fetch;
+  expect(await new Sarvam("k", fake).speak("Hello.", "en-IN")).toBeTruthy();
+  expect(tries).toBe(2);
+});
+
 test("in an interview the board appears only after the answer", async () => {
   const run = listen({ transcript: "It looks up the facts first and then answers." });
   await mark({ ...answered, topic: { id: "00-q02", question: "?", area: "" }, board: null }, run.client, run.send);

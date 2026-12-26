@@ -26,7 +26,8 @@ export interface Marks {
   correct: number;
   complete: number;
   clear: number;
-  covered: string[];
+  /** Null when the parts could not be checked, so that none is shown as left out. */
+  covered: string[] | null;
 }
 
 export type LessonEvent =

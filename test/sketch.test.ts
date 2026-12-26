@@ -77,3 +77,20 @@ test("a drawing that says too little, or whose arrows mostly lead nowhere, is re
   expect(readSketch(small.slice(0, 4).join("\n")).drawing).toBeNull();
   expect(readSketch([...small.slice(0, 5), "arrow a -> x data", "arrow y -> b data", "arrow a -> b data"].join("\n")).drawing).toBeNull();
 });
+
+test("parts that stand on one side of a region move to its middle", () => {
+  const { drawing } = readSketch(`title Two halves
+region 40 90 400 320 data | BEFORE
+box one 60 130 140 60 data | One
+box two 60 260 140 60 data | Two
+region 460 90 400 320 output | AFTER
+box three 480 130 140 60 output | Three
+arrow one -> two
+arrow two -> three`);
+  const [before, after] = drawing!.items.filter((i) => i.kind === "region");
+  const middle = (b: { x: number; w: number }) => b.x + b.w / 2;
+  const at = (id: string) => middle(drawing!.items.filter(isShape).find((s) => s.id === id)!);
+  expect(Math.abs(at("one") - middle(before!))).toBeLessThan(2);
+  expect(at("two")).toBe(at("one"));
+  expect(Math.abs(at("three") - middle(after!))).toBeLessThan(2);
+});

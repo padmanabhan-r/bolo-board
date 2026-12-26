@@ -53,6 +53,11 @@ export async function review(lines: CallLine[], goal: string, sarvam: Sarvam): P
   const talk = answered.map((l) => `${l.who === "you" ? "Learner" : "Interviewer"}: ${l.text}`).join("\n").slice(0, 9000);
   const interview = `The interview, written down by a machine that may mishear a word:\n${talk}`;
   const about = `${goal ? `What they are preparing for: ${goal}\n\n` : ""}${interview}`;
+  // The talk is kept even if the coach cannot be reached.
+  const lost = (error: unknown) => {
+    console.error("Interview feedback failed:", error instanceof Error ? error.message : error);
+    return "";
+  };
   const [said, stronger] = await Promise.all([
     sarvam.writeAll(
       [
@@ -64,7 +69,7 @@ export async function review(lines: CallLine[], goal: string, sarvam: Sarvam): P
         { role: "user", content: about },
       ],
       260,
-    ),
+    ).catch(lost),
     sarvam.writeAll(
       [
         {
@@ -75,7 +80,7 @@ export async function review(lines: CallLine[], goal: string, sarvam: Sarvam): P
         { role: "user", content: interview },
       ],
       320,
-    ),
+    ).catch(lost),
   ]);
   return { kind: "call", heard: JSON.stringify(lines), said, stronger, topic: null, board: null, marks: null, sources: [] };
 }

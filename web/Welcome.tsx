@@ -14,18 +14,25 @@ import { Conversation } from "./Talk";
 import { problemOf } from "./words";
 import poster from "./poster.json";
 
+/** Lessons saved from the app itself. In the other languages, and about AI, the sample's words were written by hand. */
+const REAL: LanguageCode[] = ["en-IN", "hi-IN"];
+type About = "vaccines" | "rag";
+
 export function Welcome({ me, lesson, onIn }: { me: Me; lesson: Lesson; onIn: () => void }) {
   const room = useSyncExternalStore(lesson.subscribe, lesson.read);
   const [code, setCode] = useState<LanguageCode>("en-IN");
+  const [about, setAbout] = useState<About>("vaccines");
   const [problem, setProblem] = useState(new URLSearchParams(location.search).get("signin") === "failed" ? "Google sign-in didn't finish. Try again." : "");
   const playing = room.steps.length > 0;
   useEffect(() => lesson.stop, [lesson]);
 
-  const play = async (code: LanguageCode) => {
+  const isReal = about === "vaccines" && REAL.includes(code);
+  const play = async (code: LanguageCode, about: About) => {
     setCode(code);
+    setAbout(about);
     setProblem("");
     try {
-      const res = await fetch(`/samples/${code}/lesson.json`);
+      const res = await fetch(`/samples/${about === "vaccines" && REAL.includes(code) ? "real/" : ""}${code}/lesson.json`);
       if (!res.ok || !res.headers.get("content-type")?.includes("json")) throw new Error("missing");
       const scenes = (await res.json()) as Scene[];
       await lesson.play(scenes, async (name) => (await fetch(`/samples/${name}.mp3`)).arrayBuffer());
@@ -81,11 +88,11 @@ export function Welcome({ me, lesson, onIn }: { me: Me; lesson: Lesson; onIn: ()
                 <Icon name="down" size={18} />
               </label>
               {room.phase === "idle" && playing && code === "en-IN" ? (
-                <button className="plain" onClick={() => void play("hi-IN")}>
+                <button className="plain" onClick={() => void play("hi-IN", about)}>
                   <Icon name="play" size={18} /> Now hear it in <span lang="hi-IN">हिन्दी</span>
                 </button>
               ) : room.phase === "idle" ? (
-                <button className="plain" onClick={() => void play(code)}>
+                <button className="plain" onClick={() => void play(code, about)}>
                   <Icon name="play" size={18} /> {playing ? "Play it again" : "Hear a sample lesson"}
                 </button>
               ) : (
@@ -94,7 +101,12 @@ export function Welcome({ me, lesson, onIn }: { me: Me; lesson: Lesson; onIn: ()
                 </button>
               )}
             </div>
-            <p className="free">{me.google ? "The sample needs no sign-in. Sign in for 15 free minutes of your own." : "No sign-up to try it. Your microphone turns on only when you tap."}</p>
+            {room.phase === "idle" && REAL.includes(code) && (
+              <button className="link other" onClick={() => void play(code, about === "rag" ? "vaccines" : "rag")}>
+                {about === "rag" ? "Or hear one about vaccines" : "Or hear one about AI: why RAG fails"}
+              </button>
+            )}
+            <p className="free">{playing ? (isReal ? "A real lesson, saved on 26 December." : "Words written by hand. Real voices and marks.") : me.google ? "The sample needs no sign-in. Sign in for 15 free minutes of your own." : "No sign-up to try it. Your microphone turns on only when you tap."}</p>
             <SignIn me={me} onIn={onIn} />
             {problem && (
               <p className="problem" role="alert">

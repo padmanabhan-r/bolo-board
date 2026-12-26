@@ -146,7 +146,14 @@ export async function teach(turn: Turn, sarvam: Sarvam, send: Send): Promise<voi
   send({ type: "heard", text });
 
   const state = { on_the_board: board ? titleOf(board) : "nothing yet", drawing: written(board), learner_said: text };
-  const [embedding, { kind, picture, subject: about, place }] = await Promise.all([sarvam.embed(text), sarvam.decide(state, QUESTIONS)]);
+  const [embedding, { kind, picture, subject: about, place }] = await Promise.all([
+    // Without it the tutor still teaches, only without the written notes and the learner's files.
+    sarvam.embed(text).catch((error): null => {
+      console.error("Matching failed:", error instanceof Error ? error.message : error);
+      return null;
+    }),
+    sarvam.decide(state, QUESTIONS),
+  ]);
   const placed = names(board, text) ? "on_it" : (place.confidence ?? 1) >= SURE ? place.choice : undefined;
   // A question about a part of the drawing keeps the drawing, even when it sounds like a new one.
   const wants = kind.choice === "new_question" && board && turn.topic && placed === "on_it" ? "follow_up" : (kind.choice ?? "new_question");
@@ -158,9 +165,9 @@ export async function teach(turn: Turn, sarvam: Sarvam, send: Send): Promise<voi
 
   const area = about.choice ?? AI;
   // The set is only about AI, and "What is recursion?" would otherwise find an answer about AI that improves itself.
-  const near = closest(embedding, 8).filter((m) => area === AI || m.score >= SAME_QUESTION);
+  const near = (embedding ? closest(embedding, 8) : []).filter((m) => area === AI || m.score >= SAME_QUESTION);
   let matches = near.slice(0, 3);
-  let passages = wants === "chat" ? [] : await learner.search(embedding, 3);
+  let passages = wants === "chat" || !embedding ? [] : await learner.search(embedding, 3);
   // "How does an LLM work?" sits closest to "How does vLLM work?", so the nearest few with a diagram are each checked and the best fit wins.
   const drawn = isNew ? near.filter((m) => drawingFor(m.id)).slice(0, 3) : [];
   let fits: Known | undefined;
@@ -199,7 +206,7 @@ export async function teach(turn: Turn, sarvam: Sarvam, send: Send): Promise<voi
   // Our own sketch suits almost everything, so another kind is used only when it is clearly the better one.
   const kindOfPicture = (picture.confidence ?? 1) >= 0.6 ? (picture.choice ?? "system") : "system";
   const mustDraw = redraw || movedOn || (isNew && !ready);
-  const subject = { question: isNew ? text : `${turn.topic!.question}\nThe learner now asks: ${text}`, examples: isAI(topic?.area ?? area) ? examplesFor(embedding) : [] };
+  const subject = { question: isNew ? text : `${turn.topic!.question}\nThe learner now asks: ${text}`, examples: embedding && isAI(topic?.area ?? area) ? examplesFor(embedding) : [] };
   const toDraw = movedOn ? `${text}\n(Asked during a lesson on "${turn.topic!.question}". Draw only what answers the new question.)` : subject.question;
   const drawFrom = (facts: string) => drawPicture(kindOfPicture, { ...subject, question: toDraw, notes: facts }, sarvam).then((b) => send({ type: "board", board: b }));
   // With written notes the drawing can start at once. Otherwise it waits to hear what the tutor says.

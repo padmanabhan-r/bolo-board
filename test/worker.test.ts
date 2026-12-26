@@ -119,7 +119,7 @@ test("a turn streams the lesson and takes only the time used", async () => {
 });
 
 test("the Sarvam key never reaches the page", async () => {
-  useSarvam({ fail: { "/v2/embeddings": 500 } });
+  useSarvam({ fail: { "/v2/systemone": 500 } });
   vi.spyOn(console, "error").mockImplementation(() => {});
   const { join, turn } = app();
   const text = await (await turn(await join(), { audio: clip(1) })).text();
@@ -550,6 +550,20 @@ test("a live interview is settled by the server's clock and saved with its feedb
   // Two started minutes at Rs 3.50, and a little for the feedback.
   expect(spent!.rupees).toBeGreaterThan(7);
   expect(spent!.rupees).toBeLessThan(7.1);
+});
+
+test("a live interview is kept even when its feedback cannot be written", async () => {
+  useSarvam({ fail: { "/v2/chat/completions": 400 } });
+  const site = withAgent();
+  const cookie = await site.join();
+  const { book, connect, end } = calls(site, cookie);
+  const id = await idOf(await book());
+  await connect(id);
+  await new Promise((resolve) => setTimeout(resolve, 5));
+  expect(await (await end(id)).json()).toMatchObject({ saved: true });
+  const { exchanges } = (await site.get(cookie, `/api/sessions/${id}`)) as { exchanges: { heard: string; said: string }[] };
+  expect(exchanges).toMatchObject([{ said: "" }]);
+  expect(JSON.parse(exchanges[0]!.heard)).toEqual(TALK);
 });
 
 test("no call without agreeing to the recording, without an invite, or before it is switched on", async () => {

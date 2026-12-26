@@ -1,6 +1,6 @@
 // The learner answers in English, as they would in the interview. Sarvam Prism marks the answer and checks which parts of
 // the diagram it covered; Sarvam 105B says what to fix and how a strong version sounds.
-import { isShape } from "../shared/drawing";
+import { shapesOf, type Shape } from "../shared/drawing";
 import type { Board, Marks, Topic } from "../shared/lesson";
 import { takeSentences } from "../shared/sentences";
 import { EXPERIENCE } from "./coach";
@@ -41,7 +41,7 @@ const SCALES = {
 } satisfies Record<string, Question>;
 
 /** Marks out of 10 from Prism's answers. Being right counts most, and sounding clear cannot rescue a wrong answer. */
-export function marksFrom(scores: Record<"correct" | "complete" | "clear", number>, covered: string[]): Marks {
+export function marksFrom(scores: Record<"correct" | "complete" | "clear", number>, covered: string[] | null): Marks {
   const outOfTen = (score: number) => Math.round((score / LEVELS) * 100) / 10;
   const correct = outOfTen(scores.correct);
   const complete = outOfTen(scores.complete);
@@ -60,41 +60,65 @@ export async function mark({ learner, clips, topic, board, explanation, earlier 
   const reference = byId(topic.id)?.answer.slice(0, 2600) || explanation || (topic.area === EXPERIENCE ? "" : (await factsFor(topic.question, sarvam)).text);
   const about = `Interview question: ${topic.question}\n${reference ? `\nReference answer:\n${reference}\n` : ""}\nWhat the learner said, written down by a machine that may mishear a word:\n${said}`;
 
-  const [picture, scores, gap] = await Promise.all([
-    board ?? firstPicture(topic, reference, sarvam, send, earlier),
+  const lost = (what: string) => (error: unknown) => console.error(`${what} failed:`, error instanceof Error ? error.message : error);
+  const picture = board ? Promise.resolve(board) : firstPicture(topic, reference, sarvam, send, earlier);
+  const covered = picture.then((p) => partsCovered(p, said, sarvam)).catch((error) => (lost("Checking the parts")(error), null));
+
+  // Each result is sent as soon as it is ready, and one that fails does not take the others with it.
+  const marks = Promise.all([
     sarvam.decide({ interview_question: topic.question, reference: reference || "Judge by what an expert in the subject would expect.", learner_answer: said }, SCALES),
-    sarvam.writeAll(
+    covered,
+  ]).then(([scores, parts]) => send({ type: "marks", marks: marksFrom({ correct: scores.correct.score ?? 0, complete: scores.complete.score ?? 0, clear: scores.clear.score ?? 0 }, parts) }));
+  const stronger = sarvam
+    .writeAll(
       [
         {
           role: "system",
-          content: `You coach someone who has to explain things well in English, in an interview, an exam or at work. They just answered out loud in English. Tell them, in ${language.name === "English" ? "plain English" : `everyday spoken ${language.name} in ${language.script} script with technical terms kept in English letters`}, the one thing that would improve their answer most: something wrong if there is something wrong, otherwise the most important thing they left out. Say what it is and what they should have said. Two short sentences. This is speech: no lists, symbols or headings. No praise and no greeting. Speak to them directly.`,
+          content:
+            "Rewrite the learner's interview answer as the strong version they could say next time. Keep their order and their good phrases, correct what is wrong, and add what is missing from the reference. Plain spoken English. The first sentence answers the question. Five or six short sentences, at most 95 words in all. No lists, symbols, headings or quotation marks. Reply with the answer only.",
         },
         { role: "user", content: about },
       ],
-      350,
-    ),
-    sarvam
-      .writeAll(
+      400,
+    )
+    .then((text) => send({ type: "stronger", text }))
+    .catch(lost("The stronger answer"));
+  // The board shows what was left out, so the advice waits for that and speaks about the same gap.
+  const advice = Promise.all([picture, covered])
+    .then(([p, parts]) =>
+      sarvam.writeAll(
         [
           {
             role: "system",
-            content:
-              "Rewrite the learner's interview answer as the strong version they could say next time. Keep their order and their good phrases, correct what is wrong, and add what is missing from the reference. Plain spoken English. The first sentence answers the question. Five or six short sentences, at most 95 words in all. No lists, symbols, headings or quotation marks. Reply with the answer only.",
+            content: `You coach someone who has to explain things well in English, in an interview, an exam or at work. They just answered out loud in English. Tell them, in ${language.name === "English" ? "plain English" : `everyday spoken ${language.name} in ${language.script} script with technical terms kept in English letters`}, the one thing that would improve their answer most: something wrong if there is something wrong, otherwise the most important thing they left out. The first sentence names it. The second says what they could have said about it. Two sentences of under 20 words each. This is speech: no lists, symbols or headings. No praise and no greeting. Speak to them directly.`,
           },
-          { role: "user", content: about },
+          { role: "user", content: about + gapOn(p, parts) },
         ],
-        400,
-      )
-      .then((text) => send({ type: "stronger", text })),
-  ]);
+        350,
+      ),
+    )
+    .catch((error) => (lost("The advice")(error), ""));
 
-  const covered = await partsCovered(picture, said, sarvam);
-  send({ type: "marks", marks: marksFrom({ correct: scores.correct.score ?? 0, complete: scores.complete.score ?? 0, clear: scores.clear.score ?? 0 }, covered) });
-
+  const failure = await marks.then(
+    () => null,
+    (error: unknown) => ({ error }),
+  );
   const speech = new Speech(sarvam, language, send);
-  const { ready, rest } = takeSentences(gap);
+  const { ready, rest } = takeSentences(await advice);
   for (const sentence of [...ready, rest.trim()].filter(Boolean)) speech.say(sentence);
-  await speech.finished();
+  await Promise.all([speech.finished(), stronger]);
+  if (failure) throw failure.error;
+}
+
+/** What the board is about to show as covered and as missing, for the coach. */
+function gapOn(board: Board | null, covered: string[] | null): string {
+  const shapes = board?.kind === "sketch" ? shapesOf(board.drawing) : [];
+  if (!covered || !shapes.length) return "";
+  const names = (some: Shape[]) => some.map((s) => s.label.replaceAll("\n", " ")).join("; ") || "none";
+  const missed = shapes.filter((s) => !covered.includes(s.id));
+  return `\n\nThe learner is looking at a diagram of the full answer.\nParts they covered, shown with a tick: ${names(shapes.filter((s) => covered.includes(s.id)))}\nParts they left out, shown as missing: ${names(missed)}\n${
+    missed.length ? "If you name something they left out, it must be one of the parts shown as missing. Never say they left out a ticked part or its details." : "They left out no part. If nothing they said is wrong, name one example or trade-off that would make the answer stronger."
+  }`;
 }
 
 /** In an interview the board stays empty until they have answered. Then it shows what a full answer covers. */
@@ -106,14 +130,14 @@ async function firstPicture(topic: Topic, reference: string, sarvam: Sarvam, sen
   const drawing = drawingFor(topic.id);
   const board: Board | null = drawing
     ? { kind: "sketch", drawing }
-    : await drawPicture("system", { question: topic.question, notes: reference.slice(0, 2400), examples: isAI(topic.area) ? examplesFor(await sarvam.embed(topic.question)) : [] }, sarvam);
+    : await drawPicture("system", { question: topic.question, notes: reference.slice(0, 2400), examples: isAI(topic.area) ? await sarvam.embed(topic.question).then(examplesFor, () => []) : [] }, sarvam);
   if (board) send({ type: "board", board });
   return board;
 }
 
 /** Which parts of the diagram the learner brought up themselves. */
 async function partsCovered(board: Board | null, said: string, sarvam: Sarvam): Promise<string[]> {
-  const shapes = board?.kind === "sketch" ? board.drawing.items.filter(isShape) : [];
+  const shapes = board?.kind === "sketch" ? shapesOf(board.drawing) : [];
   if (!shapes.length) return [];
   const questions = Object.fromEntries(
     shapes.map((s, i): [string, Question] => {

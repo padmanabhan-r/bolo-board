@@ -374,6 +374,9 @@ legend small { color: var(--ink-soft); white-space: nowrap; }
   /* The drawing gets the room while it is being made. */
   .board.following > footer { display: none; }
   .canvas > .drawing, .canvas > .mermaid { min-width: 46rem; height: auto; min-height: 100%; }
+  /* Once the marks are in, every part that was left out is in view. The big view has the detail. */
+  .marked .canvas > .drawing { min-width: 0; height: 100%; min-height: 0; }
+  .welcome .started .dock .other { display: none; }
   .caption { font-size: 0.9375rem; padding: 0.3rem 0.65rem; }
   .talk { gap: 0.75rem; }
   .balloon { font-size: 1.0625rem; padding: 0.7rem 1rem; border-radius: 20px; }
