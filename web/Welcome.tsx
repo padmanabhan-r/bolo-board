@@ -114,7 +114,7 @@ export function Welcome({ me, lesson, onIn }: { me: Me; lesson: Lesson; onIn: ()
         </article>
       </section>
       <footer className="foot">
-        <span>बोलो Board, for anyone who thinks in one language and has to explain in another.</span>
+        <span>बोलो Board (Bolo Board), for anyone who thinks in one language and has to explain in another.</span>
         <Link href="/privacy">Privacy</Link>
       </footer>
     </main>

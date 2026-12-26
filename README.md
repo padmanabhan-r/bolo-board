@@ -4,6 +4,7 @@
 
 # बोलो Board
 
+[![Watch the demo, 3 min](https://img.shields.io/badge/Watch_the_demo-3_min-c8281c?style=for-the-badge&logo=youtube&logoColor=white)](https://youtu.be/b7BV6TqvSoY)
 [![Open the app](https://img.shields.io/badge/Open_the_app-1AB2C2?style=for-the-badge&logo=cloudflare&logoColor=white)](https://boloboard.padmanabhan.xyz)
 [![Set up and run](https://img.shields.io/badge/Set_up_and_run-1B1F4B?style=for-the-badge&logo=gnubash&logoColor=white)](SETUP.md)
 [![Devlog](https://img.shields.io/badge/Devlog-D9331F?style=for-the-badge&logo=readme&logoColor=white)](devlog.md)
@@ -51,6 +52,12 @@ Open **[boloboard.padmanabhan.xyz](https://boloboard.padmanabhan.xyz)** and pres
 lesson**. No sign-in. Someone asks why RAG fails, and nine seconds after you opened the page the tutor is answering and drawing.
 Stay for the second half: the same person tries it themselves, gets marked, and sees what they left out. Then press **Now hear it in
 हिन्दी** for the same lesson in Hindi, or pick any other language beside the button.
+
+## Watch it
+
+<a href="https://youtu.be/b7BV6TqvSoY"><img src="assets/screens/demo.jpg" width="100%" alt="Watch the Bolo Board demo: You know it. Now say it."></a>
+
+Three minutes, from the first question to the mock interview, in English and Hindi.
 
 ## How it works
 

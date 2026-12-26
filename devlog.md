@@ -6,7 +6,7 @@
 - **Problem:** People who understand a topic still struggle to explain it in English under interview pressure.
 - **Status:** working end to end
 - **Live app:** https://boloboard.padmanabhan.xyz
-- **Demo:** not recorded
+- **Demo:** https://youtu.be/b7BV6TqvSoY
 - **Repo:** https://github.com/padmanabhan-r/bolo-board
 - **Stack:** TypeScript 7, React 19, Vite 8, Mermaid 13, Vega-Lite 6, KaTeX
 - **Hosting:** Cloudflare Workers (placed in Mumbai), D1, R2
@@ -17,7 +17,7 @@
 - **Sarvam products used:** Saaras v4, Bulbul v4 Flash, Sarvam 105B, Prism, Embeddings, Document AI, Token Factory, Mayura, Dictate, Voice Agents, Content Studio (Dubbing), Managed Agents
 - **Credits spent:** about Rs 245
 - **Started:** 2026-12-25T18:15:43+05:30
-- **Last updated:** 2026-12-26T12:42:00+05:30
+- **Last updated:** 2026-12-26T13:14:00+05:30
 
 ## Log
 
@@ -189,3 +189,4 @@ Wander off to something the drawing doesn't show, and the tutor now turns to a n
   the same as a clean voice. 160 tests passed.
 - **Google sign-in is on.** Starting a lesson now takes a Google account, and each verified email address has 15 minutes. The sample lessons and saved examples
   still open without one. Checked on both addresses: the button reaches Google's sign-in page, and a lesson without an account is refused.
+- **Name and privacy:** the front page now spells the name in English too, and the privacy page says what a Google name, email and picture are used for.
