@@ -23,6 +23,11 @@ export const api = {
   me: () => get<Me>("/api/me"),
   /** Opens the connection while the learner is still talking, so their words travel at once. */
   wake: () => void fetch("/api/health").catch(() => {}),
+  /** One of the lines the tutor says while a drawing is being made. */
+  opener: async (language: string, line: number): Promise<ArrayBuffer | null> => {
+    const res = await fetch(`/openers/${language}-${line}.mp3`);
+    return res.ok ? res.arrayBuffer() : null;
+  },
   setUp: (details: { language: string; goal: string; agreed: boolean }) => send<Me>("PUT", "/api/me", details),
   trial: () => send("POST", "/api/trial"),
   invite: (code: string) => send("POST", "/api/invite", { code }),

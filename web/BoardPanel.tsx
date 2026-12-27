@@ -35,7 +35,7 @@ export function BoardPanel({ room, onShow, onPick, onDrawn, onBroken }: Props) {
   const picture = !board ? null : board.kind === "sketch" ? (
     <Drawing key={page.key} drawing={board.drawing} live={isLast ? live : undefined} covered={marks?.covered ?? null} fresh={page.inking ? page.fresh : undefined} inking={page.inking && !marks} onPick={onPick} />
   ) : (
-    <Picture key={page.key} board={board} onDrawn={() => onDrawn(page.key)} onBroken={() => onBroken(page)} />
+    <Picture key={page.key} board={board} live={isLast ? live : undefined} onDrawn={() => onDrawn(page.key)} onBroken={() => onBroken(page)} />
   );
   const words = board && (board.kind === "sketch" ? board.drawing.caption : board.caption);
   const caption = marks?.covered && board?.kind === "sketch" ? <Covered shapes={shapesOf(board.drawing)} covered={marks.covered} added={since?.added ?? []} /> : words && <p className="caption">{words}</p>;
@@ -146,7 +146,7 @@ function Canvas({ live, marks, zoomed, children }: { live?: string[]; marks: Mar
     // An area is found by its caption: its middle may be empty.
     const lit = view?.querySelector(live?.length ? ".live" : ".part.missed");
     const part = lit?.querySelector(".cap") ?? lit;
-    if (!view || !part || view.scrollWidth <= view.clientWidth + 4) return;
+    if (!view || !part || (view.scrollWidth <= view.clientWidth + 4 && view.scrollHeight <= view.clientHeight + 4)) return;
     const to = part.getBoundingClientRect();
     const from = view.getBoundingClientRect();
     view.scrollBy({ left: to.left + to.width / 2 - (from.left + from.width / 2), top: to.top + to.height / 2 - (from.top + from.height / 2), behavior: glide() });

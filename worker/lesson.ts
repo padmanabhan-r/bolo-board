@@ -300,8 +300,8 @@ export class Speech {
   }
   async #point(index: number, text: string, before: string) {
     const board = await this.board;
-    if (board?.kind !== "sketch") return;
-    await aim(text, before, board.drawing, this.sarvam).then(
+    if (!board || board.kind === "chart") return;
+    await aim(text, before, board, this.sarvam).then(
       (cues) => this.send({ type: "cues", index, cues }),
       // The page then goes by the words.
       (error) => console.error("Pointing failed:", error instanceof Error ? error.message : error),

@@ -15,9 +15,9 @@
 - **AI models (product):** `saaras:v4`, `bulbul:v4-flash`, `sarvam-105b-conversations`, `sarvam-prism`, `embeddinggemma-2`, `deepseekv4.1-flash-1214`, `deepseekv4.1-flash-1017`
 - **Track:** Learn a New Skill
 - **Sarvam products used:** Saaras v4, Bulbul v4 Flash, Sarvam 105B, Prism, Embeddings, Document AI, Token Factory, Mayura, Dictate, Voice Agents, Content Studio (Dubbing), Managed Agents
-- **Credits spent:** about Rs 312
+- **Credits spent:** about Rs 330
 - **Started:** 2026-12-25T18:15:43+05:30
-- **Last updated:** 2026-12-27T18:15:00+05:30
+- **Last updated:** 2026-12-27T18:53:00+05:30
 
 ## Log
 
@@ -308,3 +308,30 @@ pause and its "um"s, and one thing to try next time (`shared/voice.ts`, `worker/
   started 0.8 s after the tap in the last two.
 - **Credits:** about Rs 13.
 - **Tests:** `npm test` ran, 213 passed. Type checks and build passed.
+
+### 2026-12-27 - the tutor points at diagrams too
+Ask how Google login works and you get a sequence diagram: who sends what to whom, top to bottom. Until now it sat still while the tutor talked. Now the message being explained is ringed and its arrow
+turns red, one after another down the page. State diagrams and mind maps do the same (`shared/diagram.ts`, `worker/aim.ts`, `web/Picture.tsx`).
+
+- **How it finds the place:** the server reads the labels from the diagram's source, with who sends each message and in which case. Prism says which one a sentence is about. The page then finds the same words in the
+  finished picture.
+- **Decision:** a message comes before the people it goes between. In the first run "Your app then posts that code" lit up the app's box at the top. Now it lights up the message.
+- **On a small screen:** the diagram slides to the message being explained.
+- **Not pointed at:** charts, because a sentence about a curve is about all of it, and class and data diagrams.
+- **Sarvam endpoints:** no new ones.
+- **Measured:** on a local copy. All 103 labels in five saved diagrams were found again in the finished pictures. In two lessons on Google login, English on a laptop and Hindi on a phone, something was pointed at in all 18 sentences.
+- **Credits:** about Rs 3.
+- **Tests:** `npm test` ran, 220 passed. Type checks and build passed.
+
+### 2026-12-27 - the tutor speaks while it draws
+Someone new to the app asked it "What is Big Bang?" and then sat in silence for seven seconds. The next question took almost nine. The words were on the screen by then, but nobody had said a thing.
+Now the tutor answers like a person at a whiteboard would: "Let me draw this for you." The explanation still waits for the drawing (`web/room.ts`, `web/player.ts`).
+
+- **Three lines in each of the 11 languages,** taken in turn, in the same voice that teaches (`public/openers/`, `scripts/record-openers.ts`). They are recorded once, so they cost nothing per lesson.
+- **Only when it helps:** a drawing made in advance is there in about a second, so the tutor goes straight to the explanation.
+- **Never on top of each other:** if the drawing arrives in the middle of the line, the explanation starts right after it. Stop ends both.
+- **Sarvam endpoints:** no new ones. Mayura wrote the lines in ten languages, and each was translated back into English to check it. Bulbul spoke them.
+- **Measured:** on a local copy, typed questions. The Big Bang in English and rain in Hindi, twice each: first words 0.8 to 0.9 s after the question, the explanation at 6.0 to 6.5 s. MCP, twice: no line, the explanation at 1.4 and 1.6 s.
+- **Not solved:** a follow-up that keeps the drawing still took 5.2 s to answer aloud in that same first try.
+- **Credits:** about Rs 15.
+- **Tests:** `npm test` ran, 223 passed. Type checks and build passed.

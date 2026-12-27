@@ -34,14 +34,29 @@ export class Player {
       const seconds = buffer?.duration ?? 0;
       this.#next = start + seconds + 0.12;
       this.#later((start - context.currentTime) * 1000, () => this.onStart(index, seconds));
-      if (!buffer) return;
-      const node = context.createBufferSource();
-      node.buffer = buffer;
-      node.connect(context.destination);
-      node.onended = () => this.#playing.delete(node);
-      this.#playing.add(node);
-      node.start(start);
+      if (buffer) this.#start(context, buffer, start);
     });
+  }
+
+  /** Says something at once, ahead of everything that is waiting. The next sentence starts after it. */
+  async interject(audio: Promise<ArrayBuffer | null>, still: () => boolean) {
+    const round = this.#round;
+    const bytes = await audio.catch(() => null);
+    const context = this.#context;
+    const buffer = bytes && context && (await context.decodeAudioData(bytes).catch(() => null));
+    if (!buffer || round !== this.#round || !still()) return;
+    const start = Math.max(context.currentTime + 0.03, this.#next);
+    this.#next = start + buffer.duration + 0.25;
+    this.#start(context, buffer, start);
+  }
+
+  #start(context: AudioContext, buffer: AudioBuffer, at: number) {
+    const node = context.createBufferSource();
+    node.buffer = buffer;
+    node.connect(context.destination);
+    node.onended = () => this.#playing.delete(node);
+    this.#playing.add(node);
+    node.start(at);
   }
 
   /** Nothing added from now on is said until this is done. */

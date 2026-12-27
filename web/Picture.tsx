@@ -1,5 +1,6 @@
 // Pictures that need a library of their own: Mermaid diagrams, charts and formulas. Each library loads on first use.
-import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
+import { counter } from "../shared/diagram";
 import type { Board } from "../shared/lesson";
 
 const FONT = '"Anek Latin Variable", sans-serif';
@@ -10,8 +11,29 @@ const SMALLEST = 0.95;
 const BRANCHES = [["#F1ECFF", "#3B2596"], ["#E7F0FF", "#1B418C"], ["#E3F6F2", "#0A5A51"], ["#FFF4D6", "#7A5300"], ["#E8F5E1", "#275C1C"], ["#FDE8E6", "#8E2A23"], ["#FDE9F3", "#8A1F58"], ["#F2F4F7", "#344054"]] as const;
 let count = 0;
 
+const NOTHING: string[] = [];
+/** The pieces of a sequence diagram, a state diagram and a mind map that carry a label, in the order they were written. */
+const LABELLED = "g.actor-top, [class^='note-'], g.message, g.edgeLabel, g.node, g.mindmap-node";
+/** Finds every label in a finished diagram and puts a ring round it, out of sight until the tutor points there. */
+function withRings(box: HTMLElement): Map<string, SVGGraphicsElement> {
+  const name = counter();
+  const found = new Map<string, SVGGraphicsElement>();
+  for (const part of box.querySelectorAll<SVGGraphicsElement>(LABELLED)) {
+    if (!part.textContent?.trim()) continue;
+    found.set(name(part.textContent), part);
+    const { x, y, width, height } = part.getBBox();
+    const ring = document.createElementNS("http://www.w3.org/2000/svg", "rect");
+    const around = { x: x - RING, y: y - RING, width: width + 2 * RING, height: height + 2 * RING, rx: 12 };
+    for (const [key, value] of Object.entries(around)) ring.setAttribute(key, String(value));
+    ring.setAttribute("class", "ring");
+    part.prepend(ring);
+  }
+  return found;
+}
+const RING = 5;
+
 /** Draws Mermaid source. Asks for something else when the source does not work. */
-export function Mermaid({ code, title, onDrawn, onBroken }: { code: string; title: string; onDrawn: () => void; onBroken: () => void }) {
+export function Mermaid({ code, title, live = NOTHING, onDrawn, onBroken }: { code: string; title: string; live?: string[]; onDrawn: () => void; onBroken: () => void }) {
   const [svg, setSvg] = useState("");
   const broken = useRef(onBroken);
   broken.current = onBroken;
@@ -71,10 +93,16 @@ export function Mermaid({ code, title, onDrawn, onBroken }: { code: string; titl
     });
     return () => void (gone = true);
   }, [code]);
+  const box = useRef<HTMLDivElement>(null);
+  const parts = useRef(new Map<string, SVGGraphicsElement>());
+  useLayoutEffect(() => void (parts.current = box.current ? withRings(box.current) : new Map()), [svg]);
+  useLayoutEffect(() => {
+    for (const [id, part] of parts.current) part.classList.toggle("live", live.includes(id));
+  }, [svg, live]);
   // A long diagram scrolls before its words get too small to read.
   const [, , wide, high] = svg.match(/viewBox="([^"]+)"/)?.[1]?.split(/[\s,]+/).map(Number) ?? [];
   const least = { "--wide": `${(wide ?? 0) * SMALLEST}px`, "--high": `${(high ?? 0) * SMALLEST}px` } as CSSProperties;
-  return svg ? <div className="mermaid" style={least} role="img" aria-label={title} dangerouslySetInnerHTML={{ __html: svg }} /> : <Sketching />;
+  return svg ? <div className="mermaid" ref={box} style={least} role="img" aria-label={title} dangerouslySetInnerHTML={{ __html: svg }} /> : <Sketching />;
 }
 
 /** Plots a chart, with its slider when it has one. */
@@ -173,6 +201,6 @@ export function Sketching({ words = "Drawing it for you…" }: { words?: string 
   );
 }
 
-export function Picture({ board, ...done }: { board: Exclude<Board, { kind: "sketch" }>; onDrawn: () => void; onBroken: () => void }) {
-  return board.kind === "mermaid" ? <Mermaid code={board.code} title={board.title} {...done} /> : <Chart spec={board.spec} title={board.title} {...done} />;
+export function Picture({ board, live, ...done }: { board: Exclude<Board, { kind: "sketch" }>; live?: string[]; onDrawn: () => void; onBroken: () => void }) {
+  return board.kind === "mermaid" ? <Mermaid code={board.code} title={board.title} live={live} {...done} /> : <Chart spec={board.spec} title={board.title} {...done} />;
 }

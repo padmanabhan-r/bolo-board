@@ -17,13 +17,18 @@ class Speaker {
     return Date.now() / 1000;
   }
   decodeAudioData = async () => ({ duration: 4 });
-  createBufferSource = () => ({ connect() {}, start() {}, stop: () => void (silenced += 1), onended: null, buffer: null });
+  createBufferSource = () => ({ connect() {}, start: (at: number) => void starts.push(at - born), stop: () => void (silenced += 1), onended: null, buffer: null });
 }
 let silenced = 0;
+/** When each sound began, in seconds from the start of the test. */
+let starts: number[] = [];
+let born = 0;
 
 beforeEach(() => {
   silenced = 0;
   vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date", "performance"] });
+  starts = [];
+  born = Date.now() / 1000;
   vi.stubGlobal("window", globalThis);
   vi.stubGlobal("AudioContext", Speaker);
 });
@@ -36,14 +41,15 @@ afterEach(() => {
 function ask() {
   let give!: (line: string) => void;
   const body = new ReadableStream({ start: (c) => void (give = (line) => c.enqueue(new TextEncoder().encode(`${line}\n`))) });
-  vi.stubGlobal("fetch", async () => new Response(body, { headers: { "content-type": "application/x-ndjson" } }));
+  const openers: string[] = [];
+  vi.stubGlobal("fetch", async (url: string) => (url.startsWith("/openers/") ? (openers.push(url), new Response("mp3")) : new Response(body, { headers: { "content-type": "application/x-ndjson" } })));
   const lesson = new Lesson();
   void lesson.ask("How does RAG work?");
   const send = async (...events: LessonEvent[]) => {
     for (const event of events) give(JSON.stringify(event));
     await vi.advanceTimersByTimeAsync(1);
   };
-  return { lesson, send };
+  return { lesson, send, openers };
 }
 const topic: LessonEvent = { type: "topic", topic: { id: "", question: "How does RAG work?", area: "" }, drawing: true };
 const speech = said.flatMap((text, index): LessonEvent[] => [{ type: "say", index, text }, { type: "audio", index, mp3: "AAAA" }]);
@@ -56,7 +62,7 @@ test("the voice waits until the whole drawing is on the board", async () => {
   expect(lesson.room.steps[0]!.said).toEqual(said);
   expect(lesson.room.phase).toBe("thinking");
   await send({ type: "board", board });
-  await vi.advanceTimersByTimeAsync(1000);
+  await vi.advanceTimersByTimeAsync(2000);
   expect(lesson.room).toMatchObject({ phase: "speaking", sentence: 0 });
 });
 test("a drawing that is very late does not keep the voice waiting for ever", async () => {
@@ -138,4 +144,38 @@ test("a stronger answer is read aloud in place, and Stop silences it", async () 
   lesson.stop();
   expect(silenced).toBe(1);
   expect(lesson.room).toMatchObject({ phase: "idle", reading: null, sentence: null });
+});
+
+test("while a drawing is made the tutor says so, and explains only after that", async () => {
+  const { lesson, send, openers } = ask();
+  await send(topic);
+  await vi.advanceTimersByTimeAsync(700);
+  expect(openers).toHaveLength(1);
+  expect(openers[0]).toMatch(/^\/openers\/en-IN-[012]\.mp3$/);
+  expect(starts).toHaveLength(1);
+  // The line lasts four seconds. The drawing comes in the middle of it.
+  await send(...speech, { type: "board", board });
+  await vi.advanceTimersByTimeAsync(2500);
+  expect(lesson.room.phase).toBe("thinking");
+  await vi.advanceTimersByTimeAsync(2500);
+  expect(lesson.room).toMatchObject({ phase: "speaking", sentence: 0 });
+  expect(starts[1]! - starts[0]!).toBeCloseTo(4.25, 1);
+});
+test("a drawing that comes at once needs no words to wait by", async () => {
+  const { send, openers } = ask();
+  await send(topic, { type: "board", board }, ...speech);
+  await vi.advanceTimersByTimeAsync(2000);
+  expect(openers).toEqual([]);
+});
+test("Stop also ends the line said while drawing, or keeps it from starting", async () => {
+  const first = ask();
+  await first.send(topic);
+  await vi.advanceTimersByTimeAsync(700);
+  first.lesson.stop();
+  expect(silenced).toBe(1);
+  const second = ask();
+  await second.send(topic);
+  second.lesson.stop();
+  await vi.advanceTimersByTimeAsync(2000);
+  expect(second.openers).toEqual([]);
 });

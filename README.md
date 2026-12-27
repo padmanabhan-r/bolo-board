@@ -85,8 +85,9 @@ Three minutes, from the first question to the mock interview, in English and Hin
 ## How it works
 
 1. **Ask.** Tap once and talk. The microphone turns itself off when you stop.
-2. **Listen and watch.** The whole drawing is there before the first word. Then the voice starts, and the board points along with it: the part
-   being explained comes forward, ringed in yellow. Heard enough? **Stop** is there the whole time.
+2. **Listen and watch.** If the drawing needs a moment, the tutor says so: "Let me draw this for you." The explanation starts when the whole
+   drawing is there, and the board points along with it: the part being explained comes forward, ringed in yellow. On a sequence diagram it is the message being
+   sent. Heard enough? **Stop** is there the whole time.
 3. **Dig in.** Tap any part of the drawing to ask about it, or interrupt and ask something else. Ask about a part and the drawing stays. Wander
    off to something it doesn't show, and you get a new page.
 
@@ -165,6 +166,9 @@ The voice now waits for the drawing, for up to six seconds. Measured on 27 Decem
 
 In the MCP lesson, the board pointed at something in all ten sentences.
 
+Nobody waits those six seconds in silence. When a drawing is made on the spot, the tutor first says it is drawing, in the language of the lesson. In four lessons,
+two in English and two in Hindi, that came 0.8 to 0.9 s after a typed question. The MCP drawing is there at once, so it needs no such line.
+
 | Check | Result |
 |---|---|
 | "RAG" inside a Tamil sentence, with no hints | Written down as "Array" 5 times out of 5 |
@@ -175,7 +179,7 @@ In the MCP lesson, the board pointed at something in all ten sentences.
 | An 18-second English clip, from adding it to hearing it in Hindi, on 26 December | 72 s |
 | A planned week, from the tap to seven days on the page, on 26 December | 13 s |
 
-The code has 213 automated tests. They use no key and make no paid calls.
+The code has 223 automated tests. They use no key and make no paid calls.
 
 ## Why each Sarvam product is here
 
@@ -205,7 +209,7 @@ The code has 213 automated tests. They use no key and make no paid calls.
 | Speaking | Sarvam `bulbul:v4-flash` | One voice for each of the eleven languages |
 | Drawing | `deepseekv4.1-flash-1214` on Sarvam's Token Factory | Writes the sketch, diagram or chart ([`worker/draw.ts`](worker/draw.ts)) |
 | Laying out a sketch | Our own code | Moves crowded parts apart, routes the arrows and repairs small slips ([`shared/sketch.ts`](shared/sketch.ts)) |
-| Following the voice | Sarvam Prism, `sarvam-prism`, and our own code | Prism says which parts a sentence is about. Our code picks what to point at and when ([`worker/aim.ts`](worker/aim.ts), [`shared/follow.ts`](shared/follow.ts)) |
+| Following the voice | Sarvam Prism, `sarvam-prism`, and our own code | Prism says which parts a sentence is about. Our code picks what to point at and when ([`worker/aim.ts`](worker/aim.ts), [`shared/follow.ts`](shared/follow.ts), [`shared/diagram.ts`](shared/diagram.ts)) |
 | Marking | Sarvam Prism and `sarvam-105b-conversations` | Prism scores the answer, 105B explains the gap ([`worker/practice.ts`](worker/practice.ts)) |
 | How you sounded | Sarvam `saaras:v4` and our own code | Saaras keeps the "um"s and gives the time of every word. Our code counts pace, pauses and fillers ([`shared/voice.ts`](shared/voice.ts)) |
 | Reading your files | Sarvam Document AI | Turns PDFs, Word files and photos into text ([`worker/files.ts`](worker/files.ts)) |
@@ -276,7 +280,8 @@ Study, English practice, interviews, lecture clips, planned weeks, saved session
 | [`shared/`](shared) | Used by both: the sketch language, languages and lesson events |
 | [`data/`](data) | 566 questions with answers, and 148 drawings. Sources are in [`NOTICE`](NOTICE) |
 | [`public/samples/`](public/samples) | The sample lessons. English and Hindi are real ones, saved. The rest have hand-written words |
-| [`scripts/`](scripts) | How the data, the samples and the study planner are made |
+| [`public/openers/`](public/openers) | What the tutor says while it draws: three short lines in each of the 11 languages |
+| [`scripts/`](scripts) | How the data, the samples, those lines and the study planner are made |
 | [`test/`](test) | The tests: `npm test` |
 
 ## Licence

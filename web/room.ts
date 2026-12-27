@@ -1,5 +1,6 @@
 // The lesson as the page sees it: what is on the board, what was said, and whose turn it is. Kept outside React so that
 // sound, microphone and network can all move it along.
+import { labelsOf } from "../shared/diagram";
 import { cuesFor, type Cue } from "../shared/follow";
 import { shapesOf } from "../shared/drawing";
 import { MAX_CLIP_SECONDS, MAX_PRACTICE_SECONDS, TRY, type Board, type ErrorCode, type Exchange, type LessonEvent, type Marks, type Mode, type Scene, type Topic } from "../shared/lesson";
@@ -67,7 +68,12 @@ const fresh = (mode: Mode): Room => ({ phase: "idle", hearing: null, ready: fals
 const QUIET = { ask: 1.3, practice: 2.8 };
 /** The voice waits this long, in milliseconds, for a drawing that is on its way. It counts from when the first sentence could be said. */
 const PATIENCE = 6000;
+/** A drawing that comes sooner than this, in milliseconds, needs no words to wait by. */
+const SOON = 600;
+/** How many of those lines each language has, in public/openers. */
+const OPENERS = 3;
 let keys = 0;
+let openers = 0;
 
 const blank = (topic: Topic, change: Partial<Page>): Page => ({ key: ++keys, topic, board: null, state: "none", marks: null, first: null, since: null, fresh: [], inking: false, following: false, ...change });
 /** Puts an answer's marks on the page, beside the first ones it got. */
@@ -94,6 +100,7 @@ export class Lesson {
   /** Lets the voice start. Set while it waits for the drawing. */
   #go: (() => void) | null = null;
   #patience: number | undefined;
+  #opener: number | undefined;
   #turn = 0;
 
   constructor() {
@@ -275,12 +282,20 @@ export class Lesson {
   #holdVoice() {
     this.#letGo();
     this.#player.wait(new Promise<void>((go) => (this.#go = go)));
+    // Until then the tutor says that a drawing is coming, so nobody sits in silence wondering if they were heard.
+    const opener = window.setTimeout(() => void this.#player.interject(api.opener(this.room.free?.language ?? this.language, openers++ % OPENERS), () => opener === this.#opener), SOON);
+    this.#opener = opener;
   }
   #letGo() {
+    this.#noOpener();
     clearTimeout(this.#patience);
     this.#patience = undefined;
     this.#go?.();
     this.#go = null;
+  }
+  #noOpener() {
+    clearTimeout(this.#opener);
+    this.#opener = undefined;
   }
   /** A diagram or chart has finished drawing itself. */
   drawn = (key: number) => {
@@ -372,6 +387,7 @@ export class Lesson {
         // A second try that fails leaves the earlier picture up.
         if (page) this.#page(page.key, event.board ? { board: event.board, state: "ready", inking: true } : { state: page.board ? "ready" : "none" });
         const go = this.#go;
+        this.#noOpener();
         if (!event.board) this.#letGo();
         // Diagrams and charts say themselves when they are done.
         else if (event.board.kind === "sketch") setTimeout(() => go === this.#go && this.#letGo(), INKING);
@@ -423,9 +439,9 @@ export class Lesson {
     const { pages, steps } = this.room;
     const { index, seconds, began } = this.#saying;
     const board = pages.at(-1)?.board;
-    if (board?.kind !== "sketch") return;
+    if (!board || board.kind === "chart") return;
     const step = steps.at(-1);
-    const cues = step?.cues[index] ?? cuesFor(step?.said[index] ?? "", shapesOf(board.drawing));
+    const cues = step?.cues[index] ?? cuesFor(step?.said[index] ?? "", board.kind === "sketch" ? shapesOf(board.drawing) : labelsOf(board.code).map((t) => ({ id: t.ids[0]!, label: t.label })));
     if (!cues.length) return this.#set({ live: NOTHING });
     for (const at of new Set(cues.map((c) => c.at))) {
       const timer = window.setTimeout(() => {

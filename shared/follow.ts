@@ -56,6 +56,8 @@ export interface Target {
   /** Everything written on it, and the area it is in. */
   about: string;
   area: boolean;
+  /** Someone in a sequence diagram. What they send says more, so they are pointed at only when no message fits. */
+  person?: boolean;
 }
 function writingOn(item: Item): string[] {
   if (isShape(item)) return [item.label, ...(item.lines ?? [])];
@@ -95,7 +97,9 @@ const TOGETHER = 0.12;
 /** Turns how likely it is that a sentence is about each target, and that each plays a role in it, into what to point at and when. Cues with the same `at` belong together; later ones take over. */
 export function pointAt(sentence: string, targets: Target[], about: number[], involved: number[] = []): Cue[] {
   const rank = (scores: number[], least: number) => targets.map((target, i) => ({ target, score: scores[i] ?? 0 })).filter((t) => t.score >= least).sort((a, b) => b.score - a.score);
-  const direct = rank(about, LIKELY);
+  const likely = rank(about, LIKELY);
+  const messages = likely.filter((t) => !t.target.person);
+  const direct = messages.length ? messages : likely;
   const ranked = direct.length ? direct : rank(involved, INVOLVED).slice(0, 1);
   const best = ranked[0];
   if (!best) return [];

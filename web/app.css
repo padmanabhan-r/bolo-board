@@ -176,6 +176,12 @@ button:disabled { cursor: default; }
 .mermaid :is(rect.actor, .statediagram-state rect) { rx: 10px; ry: 10px; }
 .mermaid :is(.transition, .messageLine0, .messageLine1, .relationshipLine) { stroke: var(--ink) !important; stroke-width: 2.2px !important; }
 .mermaid [class*="node-line-"] { display: none; }
+/* What the tutor is pointing at. */
+.mermaid rect.ring.ring { stroke: var(--marigold) !important; stroke-width: 9px !important; rx: 12px; ry: 12px; }
+.mermaid .live > :is(rect:not(.ring), .node-bkg) { stroke: var(--red) !important; stroke-width: 4px !important; }
+.mermaid .live > :is(.messageLine0, .messageLine1) { stroke: var(--red) !important; stroke-width: 3.4px !important; }
+.mermaid .live > .arrowhead { fill: var(--red); stroke: var(--red); }
+.mermaid .message > rect.ring.ring { fill: var(--marigold-pale); stroke-width: 6px !important; }
 .mermaid path[class*="section-edge"] { stroke: var(--ink) !important; stroke-width: 2.2px !important; }
 .plot { display: flex; flex-direction: column; }
 .plot.loading { visibility: hidden; }
