@@ -222,20 +222,39 @@ export function Dock({ lesson, room, minutes, open }: { lesson: Lesson; room: Ro
   // An interview question waits for its answer. Everything else starts with a question.
   const toAnswer = mode === "interview" && page?.state === "hidden";
   const answered = mode === "interview" && page && !toAnswer;
+  const speaking = phase === "speaking";
+  const stop = { label: "Stop", icon: "stop", run: lesson.stop } as const;
+  const next = answered
+    ? ({ label: "Next question", icon: "next", run: () => void lesson.question("any") } as const)
+    : ({ label: speaking ? "Interrupt and ask" : page ? "Ask your next question" : "Tap and ask", icon: "mic", run: () => void lesson.talk("ask") } as const);
+  // From the tap until the voice ends, the same button stops it.
   const main = listening
-    ? { label: room.ready ? "Tap when you're done" : "Turning on your microphone", run: () => void lesson.talk(hearing ?? "ask") }
+    ? ({ label: room.ready ? "Tap when you're done" : "Turning on your microphone", icon: "stop", run: () => void lesson.talk(hearing ?? "ask") } as const)
     : phase === "thinking"
-      ? { label: "Stop", run: lesson.stop }
+      ? stop
       : toAnswer
-        ? { label: phase === "speaking" ? "Answer now" : "Answer out loud", run: () => void lesson.talk("practice") }
-        : answered
-          ? { label: "Next question", run: () => lesson.question("any") }
-          : { label: phase === "speaking" ? "Interrupt and ask" : page ? "Ask your next question" : "Tap and ask", run: () => void lesson.talk("ask") };
-  const idle = phase === "idle" || phase === "speaking";
+        ? ({ label: speaking ? "Answer now" : "Answer out loud", icon: "mic", run: () => void lesson.talk("practice") } as const)
+        : speaking
+          ? stop
+          : next;
+  const form = typing && !toAnswer && !listening;
 
   return (
     <div className="dock">
-      {idle && page && !toAnswer && page.state !== "waiting" && (
+      {(speaking || (form && phase === "thinking")) && (
+        <div className="row">
+          {form || toAnswer ? (
+            <button className="plain" onClick={stop.run}>
+              <Icon name="stop" size={18} /> Stop
+            </button>
+          ) : (
+            <button className="plain" onClick={next.run}>
+              <Icon name={next.icon} size={18} /> {next.label}
+            </button>
+          )}
+        </div>
+      )}
+      {phase === "idle" && page && !toAnswer && page.state !== "waiting" && (
         <div className="row">
           <button className={`plain${room.invited ? " invited" : ""}`} onClick={() => void lesson.talk("practice")}>
             <Icon name="mic" size={18} /> {page.marks ? "Try it again" : "Now say it in English"}
@@ -247,7 +266,7 @@ export function Dock({ lesson, room, minutes, open }: { lesson: Lesson; room: Ro
           )}
         </div>
       )}
-      {typing && !toAnswer && !listening ? (
+      {form ? (
         <form
           className="typed"
           onSubmit={(e) => {
@@ -267,8 +286,8 @@ export function Dock({ lesson, room, minutes, open }: { lesson: Lesson; room: Ro
         </form>
       ) : (
         <div className="row main">
-          <button ref={button} className={`go ${phase}`} onClick={main.run}>
-            <Icon name={listening || phase === "thinking" ? "stop" : answered ? "next" : "mic"} />
+          <button ref={button} className={`go ${main === stop ? "stopping" : phase}`} onClick={main.run}>
+            <Icon name={main.icon} />
             <span>{main.label}</span>
             {listening && room.ready && (
               <span className="time">

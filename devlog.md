@@ -2,7 +2,7 @@
 
 - **Project:** Bolo Board
 - **Event:** Sarvam Year-End Hackathon
-- **What it does:** A voice tutor that explains any subject in the learner's own language and draws it as it talks. AI engineering is its best-prepared subject.
+- **What it does:** A voice tutor that draws any subject and talks the learner through it in their own language. AI engineering is its best-prepared subject.
 - **Problem:** People who understand a topic still struggle to explain it in English under interview pressure.
 - **Status:** working end to end
 - **Live app:** https://boloboard.padmanabhan.xyz
@@ -15,9 +15,9 @@
 - **AI models (product):** `saaras:v4`, `bulbul:v4-flash`, `sarvam-105b-conversations`, `sarvam-prism`, `embeddinggemma-2`, `deepseekv4.1-flash-1214`, `deepseekv4.1-flash-1017`
 - **Track:** Learn a New Skill
 - **Sarvam products used:** Saaras v4, Bulbul v4 Flash, Sarvam 105B, Prism, Embeddings, Document AI, Token Factory, Mayura, Dictate, Voice Agents, Content Studio (Dubbing), Managed Agents
-- **Credits spent:** about Rs 282
+- **Credits spent:** about Rs 299
 - **Started:** 2026-12-25T18:15:43+05:30
-- **Last updated:** 2026-12-27T10:30:00+05:30
+- **Last updated:** 2026-12-27T17:50:00+05:30
 
 ## Log
 
@@ -274,3 +274,21 @@ The two best parts of the app were behind an invite code. The code is gone: sign
 - **Checked:** both pages opened on a local copy at laptop and phone size. No new call or dub was made for this change.
 - **Credits:** none.
 - **Tests:** `npm test` ran, 189 passed. Type checks and build passed.
+
+### 2026-12-27 - the whole drawing first, then a tutor who points
+Ask how MCP works, and the voice used to begin over a board of empty outlines. The parts filled in only as they were named, and the first one took about 21 seconds. Now the whole
+drawing is there before the first word, and the tutor points at it like a teacher at a blackboard: the part being explained comes forward, ringed in yellow and red
+(`web/Drawing.tsx`, `web/room.ts`, `shared/follow.ts`).
+
+- **Knowing where to point:** matching words to labels lit about 9 of 26 real sentences. Now Prism is asked, for every part of the drawing, whether the sentence is about it. That was right on about 22 of the same 26,
+  in English and Hindi (`worker/aim.ts`). Word matching stays as the fallback.
+- **Decision:** the voice waits for a drawing that is still being made, for up to six seconds. The words can be read in the meantime. After that it starts anyway.
+- **Stop:** there from the moment you ask until the voice ends, with "Interrupt and ask" above it. It also stops an interview question being read out.
+- **On a phone:** the board used to slide to the empty middle of an area. It now goes to the area's title.
+- **Paint order:** a part that came forward sat under its own arrow. Arrows now lie beneath the parts. All 150 drawings were compared before and after; two changed, in faint guide lines only.
+- **Less motion:** a visitor who asks for less motion gets the ring and the outline, without the growing.
+- **Not yet:** sequence diagrams, charts and mind maps wait for the voice too, but nothing on them is pointed at.
+- **Sarvam endpoints:** no new ones. `/v2/systemone` is called once more for each spoken sentence.
+- **Measured:** on a local copy. MCP: whole drawing at 1.0 s, voice at 1.5 s, something pointed at in all ten sentences. Drawn on the spot: voice at 6.1 s and 6.6 s, each about 0.3 s after the drawing.
+- **Credits:** about Rs 9.
+- **Tests:** `npm test` ran, 203 passed. Type checks and build passed.

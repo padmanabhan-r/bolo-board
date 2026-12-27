@@ -13,10 +13,12 @@ interface Props {
   room: Room;
   onShow: (page: number) => void;
   onPick?: (shape: Shape) => void;
+  /** A diagram or chart is on the page. */
+  onDrawn: (page: number) => void;
   onBroken: (page: Page) => void;
 }
 
-export function BoardPanel({ room, onShow, onPick, onBroken }: Props) {
+export function BoardPanel({ room, onShow, onPick, onDrawn, onBroken }: Props) {
   const { pages, shown, live } = room;
   const page = pages[shown]!;
   const { board, marks, since, topic, state } = page;
@@ -24,17 +26,16 @@ export function BoardPanel({ room, onShow, onPick, onBroken }: Props) {
   const [zoomed, setZoomed] = useState(false);
   const shell = useRef<HTMLDialogElement>(null);
   const isLast = shown === pages.length - 1;
-  const step = room.steps.at(-1);
-  const following = page.following && isLast && step ? { said: step.said, cues: step.cues, whole: step.whole, sentence: room.sentence ?? -1 } : null;
+  const following = page.following && isLast;
 
   useEffect(() => {
     if (large) shell.current?.showModal();
   }, [large]);
 
   const picture = !board ? null : board.kind === "sketch" ? (
-    <Drawing key={page.key} drawing={board.drawing} live={isLast ? live : null} covered={marks?.covered ?? null} fresh={page.inking ? page.fresh : undefined} inking={page.inking && !marks} following={following} onPick={onPick} />
+    <Drawing key={page.key} drawing={board.drawing} live={isLast ? live : undefined} covered={marks?.covered ?? null} fresh={page.inking ? page.fresh : undefined} inking={page.inking && !marks} onPick={onPick} />
   ) : (
-    <Picture key={page.key} board={board} onBroken={() => onBroken(page)} />
+    <Picture key={page.key} board={board} onDrawn={() => onDrawn(page.key)} onBroken={() => onBroken(page)} />
   );
   const words = board && (board.kind === "sketch" ? board.drawing.caption : board.caption);
   const caption = marks?.covered && board?.kind === "sketch" ? <Covered shapes={shapesOf(board.drawing)} covered={marks.covered} added={since?.added ?? []} /> : words && <p className="caption">{words}</p>;
@@ -77,7 +78,7 @@ export function BoardPanel({ room, onShow, onPick, onBroken }: Props) {
           <p>There is no drawing for this one. The explanation is beside it. Ask for a picture, and the tutor will try again.</p>
         </div>
       )}
-      {state === "ready" && !large && <Canvas live={isLast ? live : null} marks={marks}>{picture}</Canvas>}
+      {state === "ready" && !large && <Canvas live={isLast ? live : undefined} marks={marks}>{picture}</Canvas>}
 
       {state === "ready" && (
         <footer>
@@ -138,11 +139,13 @@ function Covered({ shapes, covered, added }: { shapes: Shape[]; covered: string[
 }
 
 /** On a small screen the drawing keeps a readable size, and slides so that the part being explained, or the first one missed, stays in view. */
-function Canvas({ live, marks, zoomed, children }: { live: string | null; marks: Marks | null; zoomed?: boolean; children: ReactNode }) {
+function Canvas({ live, marks, zoomed, children }: { live?: string[]; marks: Marks | null; zoomed?: boolean; children: ReactNode }) {
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const view = box.current;
-    const part = view?.querySelector(live ? ".part.live" : ".part.missed");
+    // An area is found by its caption: its middle may be empty.
+    const lit = view?.querySelector(live?.length ? ".live" : ".part.missed");
+    const part = lit?.querySelector(".cap") ?? lit;
     if (!view || !part || view.scrollWidth <= view.clientWidth + 4) return;
     const to = part.getBoundingClientRect();
     const from = view.getBoundingClientRect();

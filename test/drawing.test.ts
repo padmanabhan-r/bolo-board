@@ -1,11 +1,13 @@
 import { existsSync, readFileSync } from "node:fs";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { expect, test } from "vitest";
 import { captionOf, isShape, shapesOf, type Drawing } from "../shared/drawing";
 import { enlarge, fits } from "../shared/enlarge";
-import { planFor } from "../shared/follow";
 import { LANGUAGES } from "../shared/languages";
 import type { Scene } from "../shared/lesson";
 import { readSketch } from "../shared/sketch";
+import { Drawing as Board } from "../web/Drawing";
 import { sketch } from "../worker/draw";
 
 const { drawing } = readSketch(`title Search
@@ -17,24 +19,6 @@ arrow question -> search
 arrow search -> answer | chunks`);
 const library = Object.values(JSON.parse(readFileSync("data/drawings.json", "utf8")) as Record<string, Drawing>);
 
-test("each part is drawn in the sentence that first names it, with the arrow that leads to it", () => {
-  const plan = planFor(drawing!, ["Your question comes in.", "It goes to a vector index.", "Then it writes the answer.", "The vector index can miss."]);
-  const step = Object.fromEntries(drawing!.items.map((item, i) => [isShape(item) ? item.id : `${item.kind} ${i}`, plan[i]]));
-  expect(step).toMatchObject({ question: 0, search: 1, answer: 2 });
-  expect(drawing!.items.flatMap((item, i) => (item.kind === "arrow" ? [plan[i]] : []))).toEqual([1, 2]);
-});
-test("every part of every ready-made drawing is drawn by the last sentence", () => {
-  for (const d of library) for (const step of planFor(d, ["First, tokens.", "Then the model."])) expect(step).toBeLessThanOrEqual(1);
-});
-test("parts nobody names are drawn a few at a time, not all at once", () => {
-  const boxes = (n: number): Drawing => ({ title: "T", caption: "", width: 900, height: 500, items: Array.from({ length: n }, (_, i) => ({ kind: "box", id: `p${i}`, x: 10 + i * 80, y: 100, w: 60, h: 40, role: "data", label: `Part${"abcdefghij"[i]}` })) });
-  const quiet = Array.from({ length: 7 }, () => "Nothing is named here.");
-  expect(planFor(boxes(7), quiet)).toEqual([0, 1, 2, 3, 4, 5, 6]);
-  // Between two that are named, the rest are spread evenly.
-  expect(planFor(boxes(5), ["Parta comes first.", "So.", "Then.", "Now.", "At last, parte."])).toEqual([0, 1, 2, 3, 4]);
-  // Only one sentence has arrived so far: more are coming.
-  expect(planFor(boxes(7), ["Nothing yet."], [], false).filter((at) => at === 0)).toHaveLength(1);
-});
 test("small print is large enough to read on nearly every ready-made drawing", () => {
   const sizes = library.flatMap((d) => shapesOf(enlarge(d)).filter((s) => s.lines?.length).map((s) => ((s.detail ?? 11.5) * 855) / d.width));
   expect(sizes.filter((size) => size >= 13).length / sizes.length).toBeGreaterThan(0.95);
@@ -98,4 +82,16 @@ test("a stuck drawing request does not hold up a good one", async () => {
   const started = Date.now();
   expect((await sketch({ question: "What is search?" }, { key: "k", fetch: slow }))?.title).toBe("Search");
   expect(Date.now() - started).toBeLessThan(2000);
+});
+
+test("areas lie beneath arrows, and arrows beneath parts, wherever they come in the list", () => {
+  const box = (id: string, x: number) => ({ kind: "box" as const, id, x, y: 20, w: 100, h: 60, role: "model" as const, label: id });
+  const drawing = {
+    title: "Order", caption: "", width: 400, height: 200, full: true,
+    items: [box("one", 20), { kind: "arrow" as const, role: "slate" as const, points: [[120, 50], [220, 50]] as [number, number][], label: "sends", labelAt: [170, 40] as [number, number] }, box("two", 220), { kind: "region" as const, x: 0, y: 0, w: 380, h: 120, role: "data" as const, label: "Area" }],
+  };
+  const svg = renderToStaticMarkup(createElement(Board, { drawing, live: ["one"] }));
+  const order = ["stroke region", "halo box", 'class="path"', "stroke box", "sends"].map((mark) => svg.indexOf(mark));
+  expect(order).toEqual([...order].sort((a, b) => a - b));
+  expect(order).not.toContain(-1);
 });

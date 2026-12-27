@@ -1,9 +1,9 @@
-// Draws a drawing the way a comic is made: a light pencil sketch first, then each part inked as the tutor reaches it.
+// Draws a drawing in ink, all of it in under a second, and then points at the parts the tutor is talking about.
 // Colours come from the page's own custom properties, so every diagram belongs to the page around it.
-import { useMemo, useRef, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
+import { useMemo, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
 import { captionOf, isShape, shapesOf, slantOf, type Arrow, type Drawing as DrawingData, type Item, type Panel, type Region, type Shape, type Words } from "../shared/drawing";
 import { TOP, enlarge, panelRows, wordsOf } from "../shared/enlarge";
-import { endsOf, planFor, type Cue } from "../shared/follow";
+import { nameOf } from "../shared/follow";
 import { boxed, outline, trail } from "./pen";
 
 const line = (role: string) => `var(--${role}-line)`;
@@ -28,44 +28,56 @@ const recolour = (svg: string) =>
 const roleOf = (hex: string) => NAMED[hex.toUpperCase()]?.match(/--(\w+)-/)?.[1] ?? "slate";
 const colour = (name = "slate") => (name.startsWith("#") ? (NAMED[name.toUpperCase()] ?? name) : ink(name));
 
-/** Where the tutor is: what has been said so far, and the sentence being spoken now. Before the voice starts it is -1. */
-export interface Following {
-  said: string[];
-  cues: (Cue[] | undefined)[];
-  sentence: number;
-  /** Nothing more is coming after what has been said. */
-  whole: boolean;
-}
 export interface DrawingProps {
   drawing: DrawingData;
-  /** The part being talked about, and the parts an English answer covered. */
-  live?: string | null;
+  /** The parts being talked about, and the parts an English answer covered. */
+  live?: string[];
   covered?: string[] | null;
   /** The parts this answer added. They turn from a sketch to ink one after another. */
   fresh?: string[];
   /** Ink it stroke by stroke instead of all at once. */
   inking?: boolean;
-  /** Ink each part only when the tutor gets to it. */
-  following?: Following | null;
   onPick?: (shape: Shape) => void;
 }
 type State = "covered" | "missed" | null;
 
-export function Drawing({ drawing: original, live, covered, fresh, inking, following, onPick }: DrawingProps) {
+export function Drawing({ drawing: original, live = [], covered, fresh, inking, onPick }: DrawingProps) {
   const drawing = useMemo(() => (original.full ? original : enlarge(original)), [original]);
   const shapes = useMemo(() => shapesOf(drawing), [drawing]);
-  const ends = useMemo(() => drawing.items.map((item) => (item.kind === "arrow" ? endsOf(item, shapes) : null)), [drawing, shapes]);
-  const plan = useMemo(() => (following ? planFor(drawing, following.said, following.cues, following.whole) : null), [drawing, following?.said, following?.cues, following?.whole]);
-  // Once a part is inked it stays inked. The number is its turn within its sentence.
-  const inked = useRef(new Map<number, number>());
-  let turn = 0;
-  drawing.items.forEach((_, i) => {
-    if (!inked.current.has(i) && (!plan || plan[i]! <= following!.sentence)) inked.current.set(i, turn++);
-  });
   const stateOf = (id: string | undefined): State => (!covered || !id ? null : covered.includes(id) ? "covered" : "missed");
 
+  // A part, and anything that belongs to it, grows from the middle of that part.
+  const middles = useMemo(() => new Map(shapes.map((s) => [s.id, `${s.x + s.w / 2}px ${s.y + s.h / 2}px`])), [shapes]);
+
+  /** What every layer of an item shares: when it is inked, and whether it is being pointed at. */
+  const layer = (item: Item, i: number, kind: string) => {
+    const name = ("with" in item && item.with) || nameOf(item, i);
+    const grows = middles.get(name);
+    return { className: [kind, item.kind, grows && "grows", live.includes(name) && "live"].filter(Boolean).join(" "), style: { "--n": i, transformOrigin: grows } as CSSProperties };
+  };
+  // Areas and backdrops go first, then rings and arrows, then the parts: a part that comes forward covers the ends of its own arrows.
+  const lastPart = drawing.items.findLastIndex(isShape);
+  const lastArrow = drawing.items.findLastIndex((item) => item.kind === "arrow");
+  const isBehind = (item: Item, i: number) => item.kind === "region" || (item.kind === "raw" && !item.with && i > lastPart && i < lastArrow);
+  const behind = drawing.items.map((item, i) => isBehind(item, i) && (
+    <g key={i} {...layer(item, i, "stroke")}>
+      {item.kind === "region" && <path className="ring" d={ringOf(item)} />}
+      {!isShape(item) && draw(item)}
+    </g>
+  ));
+  const rings = drawing.items.map((item, i) => {
+    const ring = item.kind !== "region" && ringOf(item);
+    return ring && <g key={i} {...layer(item, i, "halo")}><path className="ring" d={ring} /></g>;
+  });
+  const arrows = drawing.items.map((item, i) => item.kind === "arrow" && <g key={i} {...layer(item, i, "stroke")}><Line arrow={item} index={i} live={live.includes(nameOf(item, i))} /></g>);
+  const parts = drawing.items.map((item, i) => !isBehind(item, i) && (
+    <g key={i} {...layer(item, i, "stroke")}>
+      {isShape(item) ? <Part shape={item} live={live.includes(item.id)} state={stateOf(item.id)} added={fresh?.indexOf(item.id)} onPick={onPick} /> : draw(item)}
+    </g>
+  ));
+
   return (
-    <svg className={`drawing${inking ? " inking" : ""}`} viewBox={`0 ${TOP} ${drawing.width} ${drawing.height - TOP}`} role="group" aria-label={drawing.title}>
+    <svg className={`drawing${inking ? " inking" : ""}`} style={{ "--all": drawing.items.length } as CSSProperties} viewBox={`0 ${TOP} ${drawing.width} ${drawing.height - TOP}`} role="group" aria-label={drawing.title}>
       <defs>
         {["model", "data", "compute", "amber", "output", "human", "fail", "slate", "pink"].map((role) => (
           <Head key={role} name={role} colour={line(role)} />
@@ -73,16 +85,10 @@ export function Drawing({ drawing: original, live, covered, fresh, inking, follo
         <Head name="now" colour="var(--red)" />
         <Head name="pen" colour="var(--ink)" />
       </defs>
-      {drawing.items.map((item, i) => {
-        if (!inked.current.has(i)) return <g key={`pencil ${i}`} className="pencil">{pencil(item)}</g>;
-        const about = "with" in item ? item.with : undefined;
-        const now = Boolean(live) && (about ? about === live : ends[i]?.to === live);
-        return (
-          <g key={i} className={["stroke", item.kind, now && "live"].filter(Boolean).join(" ")} style={{ "--n": inked.current.get(i) } as CSSProperties}>
-            {isShape(item) ? <Part shape={item} live={item.id === live} state={stateOf(item.id)} added={fresh?.indexOf(item.id)} onPick={onPick} /> : draw(item, now, i)}
-          </g>
-        );
-      })}
+      {behind}
+      {rings}
+      {arrows}
+      {parts}
     </svg>
   );
 }
@@ -93,19 +99,22 @@ const Head = ({ name, colour }: { name: string; colour: string }) => (
   </marker>
 );
 
-/** What shows before a part is inked. */
-function pencil(item: Item): ReactNode {
-  if (isShape(item)) return <path d={bodyOf(item)} />;
-  if (item.kind === "region" || item.kind === "panel" || item.kind === "strip") return <path d={outline(boxed(item.x, item.y, item.w, item.h), 12, `${item.x}${item.y}`)} />;
-  return item.kind === "arrow" ? <path d={wayOf(item, 0)} /> : null;
+/** The marker ring round whatever is being pointed at. */
+function ringOf(item: Item): string | undefined {
+  if (item.kind === "cylinder") {
+    const { x, y, w } = item;
+    return `${bodyOf(item)} M${x},${y + 9} a${w / 2},9 0 1 1 ${w},0 a${w / 2},9 0 1 1 ${-w},0`;
+  }
+  if (isShape(item)) return bodyOf(item);
+  return item.kind === "region" || item.kind === "panel" || item.kind === "strip" ? outline(boxed(item.x, item.y, item.w, item.h), 12, "ring") : undefined;
 }
 
-function draw(item: Exclude<Item, Shape>, live: boolean, i: number): ReactNode {
+function draw(item: Exclude<Item, Shape>): ReactNode {
   switch (item.kind) {
     case "region":
       return <Area {...item} />;
     case "arrow":
-      return <Line arrow={item} live={live} index={i} />;
+      return <Tag {...item} />;
     case "text":
       return <Label {...item} />;
     case "cells":
@@ -231,17 +240,21 @@ function wayOf({ points, curve }: Arrow, index: number): string {
   return curve ? `M${a} C${b} ${c} ${d}` : trail(points, 12, `${index}${a}`);
 }
 function Line({ arrow, live, index }: { arrow: Arrow; live: boolean; index: number }) {
-  const { role, head = true, dashed, width = 2, label, labelAt, labelAnchor = "middle", scale = 1 } = arrow;
+  const { head = true, dashed, width = 2 } = arrow;
+  return (
+    <path className="path" d={wayOf(arrow, index)} pathLength={dashed ? undefined : 1} fill="none" strokeWidth={Math.max(2.4, width)} strokeLinecap="round" strokeLinejoin="round" strokeDasharray={dashed ? "7 6" : undefined} markerEnd={head ? `url(#head-${live ? "now" : "pen"})` : undefined} />
+  );
+}
+
+/** The words on an arrow. They stay on top of everything. */
+function Tag({ role, label, labelAt, labelAnchor = "middle", scale = 1 }: Arrow) {
   const size = 11.5 * scale;
   return (
-    <>
-      <path className="path" d={wayOf(arrow, index)} pathLength={dashed ? undefined : 1} fill="none" strokeWidth={Math.max(2.4, width)} strokeLinecap="round" strokeLinejoin="round" strokeDasharray={dashed ? "7 6" : undefined} markerEnd={head ? `url(#head-${live ? "now" : "pen"})` : undefined} />
-      {label && labelAt && (
-        <text className="tag" x={labelAt[0]} y={labelAt[1] + size * 0.35} textAnchor={labelAnchor} fontSize={size} fontWeight="600" fill={ink(role)}>
-          {label}
-        </text>
-      )}
-    </>
+    label && labelAt && (
+      <text className="tag" x={labelAt[0]} y={labelAt[1] + size * 0.35} textAnchor={labelAnchor} fontSize={size} fontWeight="600" fill={ink(role)}>
+        {label}
+      </text>
+    )
   );
 }
 

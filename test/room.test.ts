@@ -1,0 +1,115 @@
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { shapesOf } from "../shared/drawing";
+import type { Board, LessonEvent, Scene } from "../shared/lesson";
+import { readSketch } from "../shared/sketch";
+import { Lesson } from "../web/room";
+import { SKETCH } from "./fakes";
+
+const board: Board = { kind: "sketch", drawing: readSketch(SKETCH).drawing! };
+const parts = shapesOf(board.drawing).map((s) => s.id);
+const said = ["This sentence names nothing.", "Nor does this one."];
+
+/** A speaker that plays each sentence for four seconds, on the test's own clock. */
+class Speaker {
+  state = "running";
+  destination = {};
+  get currentTime() {
+    return Date.now() / 1000;
+  }
+  decodeAudioData = async () => ({ duration: 4 });
+  createBufferSource = () => ({ connect() {}, start() {}, stop: () => void (silenced += 1), onended: null, buffer: null });
+}
+let silenced = 0;
+
+beforeEach(() => {
+  silenced = 0;
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date", "performance"] });
+  vi.stubGlobal("window", globalThis);
+  vi.stubGlobal("AudioContext", Speaker);
+});
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
+
+/** Asks one question. The server's answers are handed over by the test, when it wants them to arrive. */
+function ask() {
+  let give!: (line: string) => void;
+  const body = new ReadableStream({ start: (c) => void (give = (line) => c.enqueue(new TextEncoder().encode(`${line}\n`))) });
+  vi.stubGlobal("fetch", async () => new Response(body, { headers: { "content-type": "application/x-ndjson" } }));
+  const lesson = new Lesson();
+  void lesson.ask("How does RAG work?");
+  const send = async (...events: LessonEvent[]) => {
+    for (const event of events) give(JSON.stringify(event));
+    await vi.advanceTimersByTimeAsync(1);
+  };
+  return { lesson, send };
+}
+const topic: LessonEvent = { type: "topic", topic: { id: "", question: "How does RAG work?", area: "" }, drawing: true };
+const speech = said.flatMap((text, index): LessonEvent[] => [{ type: "say", index, text }, { type: "audio", index, mp3: "AAAA" }]);
+
+test("the voice waits until the whole drawing is on the board", async () => {
+  const { lesson, send } = ask();
+  await send(topic, ...speech);
+  await vi.advanceTimersByTimeAsync(3000);
+  // The words are there to read, and the voice holds back.
+  expect(lesson.room.steps[0]!.said).toEqual(said);
+  expect(lesson.room.phase).toBe("thinking");
+  await send({ type: "board", board });
+  await vi.advanceTimersByTimeAsync(1000);
+  expect(lesson.room).toMatchObject({ phase: "speaking", sentence: 0 });
+});
+test("a drawing that is very late does not keep the voice waiting for ever", async () => {
+  const { lesson, send } = ask();
+  await send(topic, ...speech);
+  await vi.advanceTimersByTimeAsync(6100);
+  expect(lesson.room.phase).toBe("speaking");
+});
+test("the voice does not wait for a drawing that could not be made", async () => {
+  const { lesson, send } = ask();
+  await send(topic, ...speech, { type: "board", board: null });
+  await vi.advanceTimersByTimeAsync(100);
+  expect(lesson.room.phase).toBe("speaking");
+});
+test("a diagram that draws itself lets the voice start when it is done", async () => {
+  const { lesson, send } = ask();
+  await send(topic, ...speech, { type: "board", board: { kind: "mermaid", title: "T", caption: "", code: "mindmap" } });
+  await vi.advanceTimersByTimeAsync(2000);
+  expect(lesson.room.phase).toBe("thinking");
+  lesson.drawn(lesson.room.pages[0]!.key);
+  await vi.advanceTimersByTimeAsync(100);
+  expect(lesson.room.phase).toBe("speaking");
+});
+test("the parts a sentence is about light up while it is said, one group after another", async () => {
+  const { lesson, send } = ask();
+  await send(topic, { type: "board", board }, ...speech, { type: "cues", index: 0, cues: [{ id: parts[0]!, at: 0 }, { id: parts[1]!, at: 0 }, { id: parts[2]!, at: 0.5 }] });
+  await vi.advanceTimersByTimeAsync(1100);
+  expect(lesson.room.live).toEqual([parts[0], parts[1]]);
+  await vi.advanceTimersByTimeAsync(2000);
+  expect(lesson.room.live).toEqual([parts[2]]);
+  // The next sentence is under way before its answer arrives.
+  await vi.advanceTimersByTimeAsync(2200);
+  expect(lesson.room).toMatchObject({ sentence: 1, live: [] });
+  await send({ type: "cues", index: 1, cues: [{ id: parts[1]!, at: 0 }] });
+  await vi.advanceTimersByTimeAsync(5);
+  expect(lesson.room.live).toEqual([parts[1]]);
+});
+test("stopping silences the voice at once, and keeps the drawing and the words", async () => {
+  const { lesson, send } = ask();
+  await send(topic, { type: "board", board }, ...speech);
+  await vi.advanceTimersByTimeAsync(1500);
+  expect(lesson.room.phase).toBe("speaking");
+  lesson.stop();
+  expect(silenced).toBeGreaterThan(0);
+  expect(lesson.room).toMatchObject({ phase: "idle", sentence: null, live: [] });
+  expect(lesson.room.pages[0]).toMatchObject({ state: "ready", board });
+  await vi.advanceTimersByTimeAsync(20_000);
+  expect(lesson.room).toMatchObject({ phase: "idle", sentence: null });
+});
+test("stopping while the voice waits for the drawing keeps it quiet", async () => {
+  const { lesson, send } = ask();
+  await send(topic, ...speech);
+  lesson.stop();
+  await vi.advanceTimersByTimeAsync(20_000);
+  expect(lesson.room.phase).toBe("idle");
+});

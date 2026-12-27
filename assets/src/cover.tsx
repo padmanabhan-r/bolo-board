@@ -30,7 +30,7 @@ createRoot(document.getElementById("root")!).render(
           <br />
           See what you left out.
         </h1>
-        {!small && <p>Ask about anything. Bolo Board explains it in your language and draws it as it talks. Then you say it back in English.</p>}
+        {!small && <p>Ask about anything. Bolo Board draws it, then talks you through it in your language. Then you say it back in English.</p>}
       </div>
       <Moment still={!moving} detail={!small} />
     </div>

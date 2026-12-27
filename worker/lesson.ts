@@ -3,6 +3,7 @@ import type { Language } from "../shared/languages";
 import { isAboutAI, titleOf, type Board, type LessonEvent, type Topic } from "../shared/lesson";
 import { isShape } from "../shared/drawing";
 import { takeSentences } from "../shared/sentences";
+import { aim } from "./aim";
 import { chart, mermaid, sketch, type MermaidKind, type Subject } from "./draw";
 import { AI, byId, closest, drawingFor, examplesFor, isAI, topicFor, type Known } from "./knowledge";
 import { factsFor } from "./facts";
@@ -208,7 +209,14 @@ export async function teach(turn: Turn, sarvam: Sarvam, send: Send): Promise<voi
   const mustDraw = redraw || movedOn || (isNew && !ready);
   const subject = { question: isNew ? text : `${turn.topic!.question}\nThe learner now asks: ${text}`, examples: embedding && isAI(topic?.area ?? area) ? examplesFor(embedding) : [] };
   const toDraw = movedOn ? `${text}\n(Asked during a lesson on "${turn.topic!.question}". Draw only what answers the new question.)` : subject.question;
-  const drawFrom = (facts: string) => drawPicture(kindOfPicture, { ...subject, question: toDraw, notes: facts }, sarvam).then((b) => send({ type: "board", board: b }));
+  // What the voice will be pointing at, once it is known.
+  let show = (_: Board | null) => {};
+  const inView = mustDraw ? new Promise<Board | null>((resolve) => (show = resolve)) : Promise.resolve(onBoard);
+  const drawFrom = (facts: string) =>
+    drawPicture(kindOfPicture, { ...subject, question: toDraw, notes: facts }, sarvam).then((b) => {
+      send({ type: "board", board: b });
+      show(b);
+    });
   // With written notes the drawing can start at once. Otherwise it waits to hear what the tutor says.
   // Outside the written set, short facts are written first, so the voice and the drawing say the same true things.
   const facts = !notes.length && wants !== "chat" && !passages.length ? await factsFor(subject.question, sarvam) : { text: "", from: [] };
@@ -218,16 +226,15 @@ export async function teach(turn: Turn, sarvam: Sarvam, send: Send): Promise<voi
   const early = mustDraw && teachFrom[0] && !(movedOn && !facts.text) ? drawFrom(teachFrom[0].answer.slice(0, 2400)) : null;
 
   const messages: Message[] = [{ role: "system", content: instructions(learner, teachFrom, passages, describe(onBoard)) }, ...history, { role: "user", content: text }];
-  const { said, finished } = await speakAnswer(messages, sarvam, learner.language, send);
+  const { said, finished } = await speakAnswer(messages, new Speech(sarvam, learner.language, send, inView));
   await Promise.all([finished, early, mustDraw && !early && drawFrom(said)]);
 }
 
 /** Speaks an answer while it is still being written. */
-async function speakAnswer(messages: Message[], sarvam: Sarvam, language: Language, send: Send): Promise<{ said: string; finished: Promise<void> }> {
-  const speech = new Speech(sarvam, language, send);
+async function speakAnswer(messages: Message[], speech: Speech): Promise<{ said: string; finished: Promise<unknown> }> {
   let waiting = "";
   let said = "";
-  for await (const piece of sarvam.write(messages, ANSWER_TOKENS)) {
+  for await (const piece of speech.sarvam.write(messages, ANSWER_TOKENS)) {
     said += piece;
     const { ready, rest } = takeSentences(waiting + piece);
     waiting = rest;
@@ -262,16 +269,19 @@ export async function drawPicture(kind: string, subject: Subject, sarvam: Sarvam
 /** How fast the tutor talks, near enough. */
 const LETTERS_A_SECOND = 14;
 
-/** Speaks sentences side by side but hands them over in order. */
+/** Speaks sentences side by side but hands them over in order, each with what to point at on the board. */
 export class Speech {
   #count = 0;
   #inOrder: Promise<void> = Promise.resolve();
+  #pointing: Promise<void>[] = [];
+  #before = "";
   #letters = 0;
 
   constructor(
     readonly sarvam: Sarvam,
     readonly language: Language,
     readonly send: Send,
+    readonly board: Promise<Board | null> = Promise.resolve(null),
   ) {}
 
   say(text: string) {
@@ -285,6 +295,17 @@ export class Speech {
       return null;
     });
     this.#inOrder = this.#inOrder.then(async () => this.send({ type: "audio", index, mp3: await clip }));
+    if (!late) this.#pointing.push(this.#point(index, text, this.#before));
+    this.#before = text;
   }
-  finished = () => this.#inOrder;
+  async #point(index: number, text: string, before: string) {
+    const board = await this.board;
+    if (board?.kind !== "sketch") return;
+    await aim(text, before, board.drawing, this.sarvam).then(
+      (cues) => this.send({ type: "cues", index, cues }),
+      // The page then goes by the words.
+      (error) => console.error("Pointing failed:", error instanceof Error ? error.message : error),
+    );
+  }
+  finished = () => Promise.all([this.#inOrder, ...this.#pointing]);
 }

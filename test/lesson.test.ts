@@ -43,6 +43,23 @@ test("a new question is heard, answered aloud and drawn", async () => {
   expect(run.of("board")[0]!.board).toMatchObject({ kind: "sketch", drawing: { title: "RAG: answer from your own data" } });
 });
 
+test("each sentence says which parts of the drawing to point at", async () => {
+  const run = await lesson({}, { yes: (q) => q.includes("part of the drawing") && q.includes("nearest chunks") });
+  const [first] = run.of("cues");
+  const { board: shown } = run.of("board")[0]!;
+  const part = shapesOf((shown as Extract<Board, { kind: "sketch" }>).drawing).find((s) => s.label === "Search")!;
+  expect(run.of("cues").map((c) => c.index).sort()).toEqual([0, 1]);
+  expect(first!.cues).toEqual([{ id: part.id, at: 0 }]);
+  // It can only point once there is something to point at.
+  expect(run.types().indexOf("board")).toBeLessThan(run.types().indexOf("cues"));
+});
+
+test("a lesson carries on when nothing can be pointed at", async () => {
+  const run = await lesson({}, { fail: { draw: 400 } });
+  expect(run.of("cues")).toEqual([]);
+  expect(run.of("audio")).toHaveLength(2);
+});
+
 test("a question we know shows its finished diagram before the tutor speaks", async () => {
   const run = await lesson({}, { embedding: embeddingOf("00-q02"), yes: (q) => q.includes("diagram called") });
   expect(run.of("topic")[0]!.topic.id).toBe("00-q02");
@@ -190,8 +207,8 @@ test("the words still show when one clip cannot be spoken", async () => {
 test("every call adds to the cost", async () => {
   const run = await lesson();
   const said = run.of("say").reduce((sum, s) => sum + s.text.length, 0);
-  // Listening, speaking, one decision, the words to look up, the tutor's words, the facts and two sketches.
-  expect(run.client.rupees).toBeCloseTo((2 * 0.49) / 60 + (said * 2) / 1000 + (100 * 4 + 2 * (100 * 10 + 50 * 25) + 3 * (100 * 14 + 50 * 55)) / 1e6, 6);
+  // Listening, speaking, one decision and one more for each sentence to point at, the tutor's words, the facts and two sketches.
+  expect(run.client.rupees).toBeCloseTo((2 * 0.49) / 60 + (said * 2) / 1000 + (3 * 100 * 4 + 2 * (100 * 10 + 50 * 25) + 3 * (100 * 14 + 50 * 55)) / 1e6, 6);
 });
 
 const answered = { ...later, learner, clips: [{ wav: wav(3), seconds: 3 }] };

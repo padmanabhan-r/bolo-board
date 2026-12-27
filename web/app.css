@@ -129,16 +129,20 @@ button:disabled { cursor: default; }
 
 .drawing { font-family: var(--text); overflow: visible; }
 .drawing .mono { font-family: ui-monospace, "SF Mono", Menlo, monospace; }
-.drawing .tag { paint-order: stroke; stroke: var(--board); stroke-width: 5px; stroke-linejoin: round; }
+.drawing .tag { paint-order: stroke; stroke: var(--board); stroke-width: 4px; stroke-linejoin: round; }
 .drawing .body { stroke: var(--ink); stroke-width: 2.4; stroke-linejoin: round; }
 .drawing .cap { fill: var(--marigold); stroke-width: 2; }
 .drawing .path { stroke: var(--ink); }
-.pencil path { fill: none; stroke: #a9cbea; stroke-width: 1.8; }
-.part .body, .raw .frame { transition: stroke 0.25s, stroke-width 0.25s; }
+.drawing :is(.body, .path, .frame) { transition: stroke 0.2s, stroke-width 0.2s; }
 .part[role="button"] { cursor: pointer; }
 .part[role="button"]:focus { outline: none; }
 .part[role="button"]:focus-visible .body { stroke-width: 4.5; }
-.part.live .body, .stroke.live .path, .raw.live .frame { stroke: var(--red); stroke-width: 4.5; }
+.stroke.live :is(.body:not(.cap), .path, .frame) { stroke: var(--red); stroke-width: 4.5; }
+/* What the tutor is pointing at: a marker ring, and the part comes forward a little. */
+.ring { fill: none; stroke: var(--marigold); stroke-width: 17; stroke-linejoin: round; opacity: 0; pointer-events: none; transition: opacity 0.2s; }
+.live > .ring { opacity: 1; }
+.text text { paint-order: stroke; stroke: transparent; stroke-width: 14; stroke-linejoin: round; transition: stroke 0.2s, fill 0.2s; }
+.text.live text { stroke: var(--marigold); fill: var(--ink); }
 .stroke.live .path { stroke-width: 3.6; }
 /* What an answer left out turns back into a sketch, still easy to read. */
 .part.missed:not(.live) .body { fill: var(--board); stroke: var(--ink-soft); stroke-width: 2; stroke-dasharray: 7 6; }
@@ -147,8 +151,10 @@ button:disabled { cursor: default; }
 .tick path { fill: none; stroke: var(--ink); stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
 @media (hover: hover) { .part[role="button"]:hover .body { stroke-width: 3.6; } }
 @media (prefers-reduced-motion: no-preference) {
-  .inking .stroke { animation: ink 0.5s var(--ease) calc(var(--n) * 95ms) backwards; }
-  .inking .path[pathLength] { stroke-dasharray: 1; animation: trace 0.55s ease-out calc(var(--n) * 95ms) backwards; }
+  .inking .stroke { animation: ink 0.45s var(--ease) calc(var(--n) / var(--all) * 0.45s) backwards; }
+  .inking .path[pathLength] { stroke-dasharray: 1; animation: trace 0.45s ease-out calc(var(--n) / var(--all) * 0.45s) backwards; }
+  .grows { transition: scale 0.2s ease-out; }
+  .grows.live { scale: 1.07; transition: scale 0.35s var(--ease); }
   .part.added .body { animation: unsketch 0.5s var(--ease) calc(0.5s + var(--a) * 0.28s) backwards; }
   .part.added .tick > * { transform-origin: 0 0; animation: pop 0.45s var(--ease) calc(0.75s + var(--a) * 0.28s) backwards; }
   .sketching path, .sketching rect { stroke-dasharray: 14 10; animation: pencil 1.6s linear infinite; }
@@ -156,7 +162,8 @@ button:disabled { cursor: default; }
 @keyframes ink { from { opacity: 0; filter: blur(3px); } }
 @keyframes unsketch { from { fill: var(--board); stroke: var(--ink-soft); stroke-width: 2; stroke-dasharray: 7 6; } }
 @keyframes pop { from { opacity: 0; scale: 2.4; } }
-@keyframes trace { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+/* The arrowhead comes on as the line reaches it. */
+@keyframes trace { from { stroke-dashoffset: 1; marker-end: none; } 70% { marker-end: none; } to { stroke-dashoffset: 0; } }
 @keyframes pencil { to { stroke-dashoffset: -48; } }
 
 .sketching { flex: 1; min-height: 0; display: grid; place-items: center; }
@@ -251,8 +258,8 @@ dialog.large .canvas.zoomed > .drawing, dialog.large .canvas.zoomed > .mermaid {
 .dock { display: grid; gap: 0.75rem; flex: none; }
 .dock .main .go { min-height: 64px; min-width: 0; }
 .dock .listening { background: #fff; color: var(--red-deep); border-color: var(--red); box-shadow: 0 0 0 calc(3px + var(--level, 0) * 13px) var(--marigold); transition: box-shadow 0.09s linear; }
-.dock .thinking { background: #fff; color: var(--ink); padding-block: 0.3rem; }
-@media (hover: hover) { .dock .listening:not(:disabled):hover, .dock .thinking:not(:disabled):hover { background: var(--marigold-pale); } }
+.dock .stopping { background: #fff; color: var(--ink); padding-block: 0.3rem; }
+@media (hover: hover) { .dock .listening:not(:disabled):hover, .dock .stopping:not(:disabled):hover { background: var(--marigold-pale); } }
 .time { font-variant-numeric: tabular-nums; font-weight: 500; font-size: 1rem; white-space: nowrap; }
 .plain.invited { background: var(--marigold); }
 .typed { display: flex; gap: 0.6rem; align-items: center; }
@@ -381,7 +388,7 @@ legend small { color: var(--ink-soft); white-space: nowrap; }
   .board > header h1, .board > header h2 { font-size: 1.2rem; }
   .board > header .round { width: 40px; height: 40px; }
   .canvas { margin: 0.4rem 0; }
-  /* The drawing gets the room while it is being made. */
+  /* The drawing gets the room while it is being explained. */
   .board.following > footer { display: none; }
   .canvas > .drawing, .canvas > .mermaid { min-width: 46rem; height: auto; min-height: 100%; }
   /* Once the marks are in, every part that was left out is in view. The big view has the detail. */

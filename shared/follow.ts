@@ -1,6 +1,7 @@
-// Works out which part of the drawing the tutor is talking about, and so what to draw next. Technical terms stay in English
-// in every language, so the English words in a sentence can be matched to the labels on the board.
-import { isShape, shapesOf, type Arrow, type Drawing, type Item, type Panel, type Point, type Shape } from "./drawing";
+// Works out what the tutor is pointing at. The server asks which parts of the drawing a sentence is about, and this turns the
+// answers into moments. When there are no answers, the English words in the sentence are matched to the labels on the board:
+// technical terms stay in English in every language.
+import { isShape, type Drawing, type Item, type Point, type Region, type Shape } from "./drawing";
 
 export interface Cue {
   id: string;
@@ -45,65 +46,77 @@ export function cuesFor(sentence: string, shapes: Named[]): Cue[] {
 }
 
 const inside = ({ x, y, w, h }: { x: number; y: number; w: number; h: number }, [px, py]: Point, pad: number) => px >= x - pad && px <= x + w + pad && py >= y - pad && py <= y + h + pad;
-/** The parts an arrow starts from and points to. */
-export const endsOf = (arrow: Arrow, shapes: Shape[]) => ({
-  from: shapes.find((s) => inside(s, arrow.points[0]!, 10))?.id,
-  to: shapes.find((s) => inside(s, arrow.points.at(-1)!, 10))?.id,
-});
+/** What an item is called when the tutor points at it. Parts have a name of their own; the rest go by their place in the list. */
+export const nameOf = (item: Item, index: number) => (isShape(item) ? item.id : `#${index}`);
 
-function middleOf(item: Item): Point {
-  if (item.kind === "text") return [item.x, item.y];
-  if (item.kind === "cells") return [item.x + ((item.rows[0]?.length ?? 1) * item.cell) / 2, item.y + (item.rows.length * item.cell) / 2];
-  if (item.kind === "raw") return [Number(item.svg.match(/\s(?:x|x1|cx)="([\d.]+)"/)?.[1] ?? 0), Number(item.svg.match(/\s(?:y|y1|cy)="([\d.]+)"/)?.[1] ?? 0)];
-  if (item.kind === "arrow") return item.points[Math.floor(item.points.length / 2)]!;
-  return [item.x + item.w / 2, item.y + item.h / 2];
+/** Something the tutor can point at. The same words in the same area count once, however often they are drawn. */
+export interface Target {
+  ids: string[];
+  label: string;
+  /** Everything written on it, and the area it is in. */
+  about: string;
+  area: boolean;
 }
-
-/** An answer is about this long. While the rest is still being written, the drawing is paced for it. */
-const USUAL = 7;
-
-/** For parts in reading order, the sentence each is drawn in. The ones nobody names are spread evenly between those that are, so the board fills up as the voice goes on. */
-function paced(named: (number | undefined)[], last: number): number[] {
-  const fixed = named.flatMap((at, i): Point[] => (at === undefined ? [] : [[i, at]]));
-  if (named[0] === undefined) fixed.unshift([0, 0]);
-  if (named.length > 1 && named.at(-1) === undefined) fixed.push([named.length - 1, last]);
-  return named.map((at, i) => {
-    if (at !== undefined) return at;
-    const next = fixed.findIndex(([n]) => n >= i);
-    const [b, to] = fixed[next]!;
-    const [a, from] = fixed[next - 1] ?? [b, to];
-    return b === a ? to : Math.round(from + ((to - from) * (i - a)) / (b - a));
+function writingOn(item: Item): string[] {
+  if (isShape(item)) return [item.label, ...(item.lines ?? [])];
+  if (item.kind === "panel") return [item.label, ...item.rows];
+  if (item.kind === "region") return [item.label];
+  if (item.kind === "strip") return item.cells;
+  // Words that belong to a part are pointed at with it.
+  return item.kind === "text" && !item.with ? [item.text] : [];
+}
+export function targetsOf({ items }: Drawing): Target[] {
+  const areas = items.filter((i): i is Region => i.kind === "region" && Boolean(i.label));
+  const found = new Map<string, Target>();
+  items.forEach((item, i) => {
+    const words = writingOn(item).filter(Boolean).map((w) => w.replaceAll("\n", " "));
+    if (!/\p{L}{2}/u.test(words.join(" "))) return;
+    const area = item.kind === "region";
+    const middle: Point = "w" in item && "h" in item ? [item.x + item.w / 2, item.y + item.h / 2] : "x" in item ? [item.x, item.y] : [0, 0];
+    const around = area ? undefined : areas.find((a) => inside(a, middle, 0));
+    const about = `${words.join(", ")}${area ? " (the whole area)" : around ? ` (inside "${around.label.replaceAll("\n", " ")}")` : ""}`;
+    const same = found.get(about);
+    if (same) same.ids.push(nameOf(item, i));
+    else found.set(about, { ids: [nameOf(item, i)], label: item.kind === "strip" ? words.join(" ") : words[0]!, about, area });
   });
+  return [...found.values()];
 }
 
-/** For each item of the drawing, the sentence it is drawn in. The board is complete by the end. */
-export function planFor(drawing: Drawing, sentences: string[], known: (Cue[] | undefined)[] = [], whole = true): number[] {
-  const shapes = shapesOf(drawing);
-  const last = Math.max(0, sentences.length - 1, whole ? 0 : USUAL - 1);
-  const named = new Map<string, number>();
-  const nameable: Named[] = [...shapes, ...drawing.items.filter((i): i is Panel => i.kind === "panel").map((p) => ({ id: `panel ${p.label}`, label: p.label }))];
-  sentences.forEach((sentence, i) => (known[i] ?? cuesFor(sentence, nameable)).forEach(({ id }) => named.has(id) || named.set(id, i)));
-  const steps = paced(shapes.map((s) => named.get(s.id)), last);
-  const step = new Map(shapes.map((s, i) => [s.id, steps[i]!]));
-  const nearest = (item: Item) => {
-    const [x, y] = middleOf(item);
-    let best = 0;
-    let gap = Infinity;
-    for (const s of shapes) {
-      const away = Math.hypot(Math.max(s.x - x, 0, x - s.x - s.w), Math.max(s.y - y, 0, y - s.y - s.h));
-      if (away < gap) [best, gap] = [step.get(s.id)!, away];
-    }
-    return best;
-  };
-  return drawing.items.map((item) => {
-    if (isShape(item)) return step.get(item.id)!;
-    if ("with" in item && item.with && step.has(item.with)) return step.get(item.with)!;
-    if (item.kind === "panel") return named.get(`panel ${item.label}`) ?? last;
-    if (item.kind === "region") return Math.min(last, ...shapes.filter((s) => inside(item, middleOf(s), 0)).map((s) => step.get(s.id)!));
-    if (item.kind === "arrow") {
-      const { from, to } = endsOf(item, shapes);
-      return from || to ? Math.max(step.get(from ?? to!)!, step.get(to ?? from!)!) : nearest(item);
-    }
-    return nearest(item);
+/** How likely it must be that a sentence is about a part. In a trial on real answers, wrong parts scored 0.5 and down. */
+const LIKELY = 0.55;
+/** When it is about none of them, the part that most likely plays a role in it is pointed at, if it is at least this likely. */
+const INVOLVED = 0.7;
+/** Others this near the best one are pointed at too. */
+const NEAR = 0.12;
+const MOST = 3;
+/** Two parts named within this share of a sentence are pointed at together, so nothing flickers. */
+const TOGETHER = 0.12;
+
+/** Turns how likely it is that a sentence is about each target, and that each plays a role in it, into what to point at and when. Cues with the same `at` belong together; later ones take over. */
+export function pointAt(sentence: string, targets: Target[], about: number[], involved: number[] = []): Cue[] {
+  const rank = (scores: number[], least: number) => targets.map((target, i) => ({ target, score: scores[i] ?? 0 })).filter((t) => t.score >= least).sort((a, b) => b.score - a.score);
+  const direct = rank(about, LIKELY);
+  const ranked = direct.length ? direct : rank(involved, INVOLVED).slice(0, 1);
+  const best = ranked[0];
+  if (!best) return [];
+  // An area is pointed at by itself. Beside one of its own parts it would only blur which is meant.
+  const chosen = best.target.area ? [best] : ranked.filter((t) => !t.target.area && t.score >= best.score - NEAR).slice(0, MOST);
+  const spoken = wordsIn(sentence);
+  const found = chosen.map(({ target }) => {
+    const label = setOf(target.label);
+    return { ids: target.ids, said: spoken.find((w) => label.has(w.word))?.at };
+  });
+  // Parts the sentence names come before others that are only close to its subject. The best one always stays.
+  const named = found.some((f) => f.said !== undefined);
+  const placed = found
+    .filter((f, i) => i === 0 || !named || f.said !== undefined)
+    .map(({ ids, said = 0 }) => ({ ids, at: said / sentence.length }))
+    .sort((a, b) => a.at - b.at);
+  // The first is pointed at from the start of the sentence.
+  let now = 0;
+  let from = placed[0]!.at;
+  return placed.flatMap(({ ids, at }) => {
+    if (at - from > TOGETHER) now = from = at;
+    return ids.map((id) => ({ id, at: now }));
   });
 }

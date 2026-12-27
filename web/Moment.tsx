@@ -36,7 +36,7 @@ export function Moment({ still = matchMedia("(prefers-reduced-motion: reduce)").
         ))}
       </blockquote>
       <div className="sheet">
-        <Drawing drawing={narrow ? TALL : WIDE} live={live} covered={marked ? COVERED : null} />
+        <Drawing drawing={narrow ? TALL : WIDE} live={live ? [live] : undefined} covered={marked ? COVERED : null} />
       </div>
       <figcaption>
         <strong>

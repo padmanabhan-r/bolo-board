@@ -90,7 +90,7 @@ export function Welcome({ me, lesson, onIn }: { me: Me; lesson: Lesson; onIn: ()
                 <br />
                 See what you left out.
               </h1>
-              <p>Ask about anything. Bolo Board explains it in your language and draws it as it talks. Then you say it back in English.</p>
+              <p>Ask about anything. Bolo Board draws it, then talks you through it in your language. Then you say it back in English.</p>
               <div className="act">
                 {canAsk && (
                   <>
@@ -128,7 +128,7 @@ export function Welcome({ me, lesson, onIn }: { me: Me; lesson: Lesson; onIn: ()
       ) : (
         <div className={`studio started${room.phase === "idle" ? "" : " sounding"}`}>
           {room.pages.length > 0 ? (
-            <BoardPanel room={room} onShow={lesson.show} onBroken={(page) => void lesson.redraw(page.key)} />
+            <BoardPanel room={room} onShow={lesson.show} onDrawn={lesson.drawn} onBroken={(page) => void lesson.redraw(page.key)} />
           ) : free === "question" && (asking || room.phase === "idle") ? (
             <StudyStart lesson={lesson} busy={room.phase !== "idle"} visitor />
           ) : (
@@ -143,7 +143,7 @@ export function Welcome({ me, lesson, onIn }: { me: Me; lesson: Lesson; onIn: ()
                 <p>
                   {free === "answer"
                     ? "Say what you know, in English and in your own words. A rough answer is fine. The drawing will show you what you left out."
-                    : `Out loud in ${languageFor(code)!.name}, the way you'd ask a friend. You'll hear the answer and watch it get drawn.`}
+                    : `Out loud in ${languageFor(code)!.name}, the way you'd ask a friend. You'll get a drawing, and a voice that walks you through it.`}
                 </p>
               </div>
             ) : (

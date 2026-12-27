@@ -40,6 +40,8 @@ export type LessonEvent =
   /** A recorded lesson says itself which parts each sentence is about. */
   | { type: "say"; index: number; text: string; cues?: Cue[] }
   | { type: "audio"; index: number; mp3: string | null }
+  /** Which parts of the drawing to point at while this sentence is said. Without it, the page goes by the words. */
+  | { type: "cues"; index: number; cues: Cue[] }
   | { type: "board"; board: Board | null }
   | { type: "practice" }
   | { type: "marks"; marks: Marks }

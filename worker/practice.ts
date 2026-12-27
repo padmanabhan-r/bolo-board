@@ -110,7 +110,7 @@ export async function mark({ learner, clips, topic, board, explanation, earlier 
     () => null,
     (error: unknown) => ({ error }),
   );
-  const speech = new Speech(sarvam, language, send);
+  const speech = new Speech(sarvam, language, send, picture.catch(() => null));
   const { ready, rest } = takeSentences(await advice);
   for (const sentence of [...ready, rest.trim()].filter(Boolean)) speech.say(sentence);
   await Promise.all([speech.finished(), stronger]);

@@ -5,6 +5,7 @@ import { shapesOf } from "../shared/drawing";
 import { MAX_CLIP_SECONDS, MAX_PRACTICE_SECONDS, TRY, type Board, type ErrorCode, type Exchange, type LessonEvent, type Marks, type Mode, type Scene, type Topic } from "../shared/lesson";
 import { sinceFirst, type Since } from "../shared/tries";
 import { ApiError, api, streamLesson } from "./api";
+import { INKING } from "./motion";
 import { Player, fromBase64 } from "./player";
 import { MicError, listen, prepare, type Listening, type MicProblem } from "./recorder";
 
@@ -14,10 +15,8 @@ export interface Step {
   kind: Exchange["kind"];
   heard: string;
   said: string[];
-  /** Which parts each sentence is about, when the lesson says so itself. */
+  /** What to point at in each sentence, once that is known. */
   cues: (Cue[] | undefined)[];
-  /** The last sentence has been written. */
-  whole: boolean;
   stronger: string;
   marks: Marks | null;
   /** How it compares with the first answer to the same question. */
@@ -38,7 +37,7 @@ export interface Page {
   /** The parts the latest answer covered and the one before it did not. */
   fresh: string[];
   inking: boolean;
-  /** Being drawn along with the voice. */
+  /** Being explained. */
   following: boolean;
 }
 export interface Room {
@@ -51,8 +50,8 @@ export interface Room {
   steps: Step[];
   pages: Page[];
   shown: number;
-  /** The part of the drawing being talked about, and the sentence being spoken. */
-  live: string | null;
+  /** The parts of the drawing being talked about, and the sentence being spoken. */
+  live: string[];
   sentence: number | null;
   /** The learner asked to practise by voice. */
   invited: boolean;
@@ -60,9 +59,12 @@ export interface Room {
   free: { kind: "answer" | "question"; language: string } | null;
 }
 
-const fresh = (mode: Mode): Room => ({ phase: "idle", hearing: null, ready: false, mode, sessionId: null, steps: [], pages: [], shown: 0, live: null, sentence: null, invited: false, free: null });
+const NOTHING: string[] = [];
+const fresh = (mode: Mode): Room => ({ phase: "idle", hearing: null, ready: false, mode, sessionId: null, steps: [], pages: [], shown: 0, live: NOTHING, sentence: null, invited: false, free: null });
 /** A second of quiet ends a question. An answer has room for thinking. */
 const QUIET = { ask: 1.3, practice: 2.8 };
+/** The voice waits this long, in milliseconds, for a drawing that is on its way. It counts from when the first sentence could be said. */
+const PATIENCE = 6000;
 let keys = 0;
 
 const blank = (topic: Topic, change: Partial<Page>): Page => ({ key: ++keys, topic, board: null, state: "none", marks: null, first: null, since: null, fresh: [], inking: false, following: false, ...change });
@@ -85,6 +87,11 @@ export class Lesson {
   #mic: Listening | null = null;
   #request: AbortController | null = null;
   #cues = new Set<number>();
+  /** The sentence being said, and when it began. */
+  #saying = { index: -1, seconds: 0, began: 0 };
+  /** Lets the voice start. Set while it waits for the drawing. */
+  #go: (() => void) | null = null;
+  #patience: number | undefined;
   #turn = 0;
 
   constructor() {
@@ -118,12 +125,12 @@ export class Lesson {
         const board = e.board ?? page.board;
         pages[pages.length - 1] = marked({ ...page, board, state: board ? "ready" : "none" }, e.marks);
       }
-      steps.push({ key: ++keys, kind: e.kind, heard: e.heard, said: e.said ? [e.said] : [], cues: [], whole: true, stronger: e.stronger, marks: e.marks, since: e.marks && e.kind === "practice" ? (pages.at(-1)?.since ?? null) : null, sources: e.sources, problem: null });
+      steps.push({ key: ++keys, kind: e.kind, heard: e.heard, said: e.said ? [e.said] : [], cues: [], stronger: e.stronger, marks: e.marks, since: e.marks && e.kind === "practice" ? (pages.at(-1)?.since ?? null) : null, sources: e.sources, problem: null });
     }
     this.#set({ ...fresh(mode), sessionId: id, steps, pages, shown: Math.max(0, pages.length - 1) });
   }
 
-  show = (shown: number) => this.#set({ shown, live: null });
+  show = (shown: number) => this.#set({ shown, live: NOTHING });
 
   /** Gets the microphone's parts ready. It stays off until the tap. */
   warm = () => void prepare().catch(() => {});
@@ -212,13 +219,14 @@ export class Lesson {
     this.#request?.abort();
     this.#request = null;
     this.#player.stop();
+    this.#letGo();
     this.#dropCues();
     this.#set({ pages: this.room.pages.map((p) => (p.state === "waiting" ? { ...p, state: "none" as const } : p)) });
     this.#rest();
   };
   /** Nothing is happening any more, so whatever is on the board is shown whole. */
   #rest() {
-    this.#set({ phase: "idle", hearing: null, live: null, sentence: null, pages: this.room.pages.map((p) => (p.following ? { ...p, following: false } : p)) });
+    this.#set({ phase: "idle", hearing: null, live: NOTHING, sentence: null, pages: this.room.pages.map((p) => (p.following ? { ...p, following: false } : p)) });
   }
 
   /** The page could not show a picture, so ask for a plain sketch instead. */
@@ -231,7 +239,24 @@ export class Lesson {
       () => null,
     );
     this.#page(key, { board, state: board ? "ready" : "none", inking: true });
+    if (board?.kind === "sketch" || !board) this.#letGo();
   }
+
+  /** The voice holds back until the drawing it explains is on the page. */
+  #holdVoice() {
+    this.#letGo();
+    this.#player.wait(new Promise<void>((go) => (this.#go = go)));
+  }
+  #letGo() {
+    clearTimeout(this.#patience);
+    this.#patience = undefined;
+    this.#go?.();
+    this.#go = null;
+  }
+  /** A diagram or chart has finished drawing itself. */
+  drawn = (key: number) => {
+    if (key === this.room.pages.at(-1)?.key) this.#letGo();
+  };
 
   /** Plays a recorded lesson with the same board and voice as a live one. Scenes before `from` are shown but not played, and `from` starts with the tutor. */
   async play(scenes: Scene[], clip: (name: string) => Promise<ArrayBuffer | null>, from = 0) {
@@ -258,7 +283,6 @@ export class Lesson {
       this.#set({ phase: "thinking", hearing: null });
       if (i < from) {
         for (const event of events) if (event.type !== "audio") this.#handle(event);
-        this.#last({ whole: true });
         continue;
       }
       await pause(700);
@@ -269,7 +293,6 @@ export class Lesson {
         if (event.type === "marks") await pause(1200);
         if (gone()) return;
       }
-      this.#last({ whole: true });
       await this.#player.finished();
       if (gone()) return;
     }
@@ -289,7 +312,6 @@ export class Lesson {
       });
       if (turn !== this.#turn) return;
       this.#request = null;
-      this.#last({ whole: true });
       await this.#player.finished();
       if (turn === this.#turn) this.#rest();
     } catch (error) {
@@ -313,19 +335,31 @@ export class Lesson {
         return this.#last({ heard: event.text });
       case "topic": {
         const page = blank(event.topic, { state: event.drawing ? "waiting" : "hidden", inking: true, following: true });
+        if (event.drawing) this.#holdVoice();
         return this.#set({ pages: [...pages, page], shown: pages.length });
       }
       case "board": {
         const page = pages.at(-1);
         // A second try that fails leaves the earlier picture up.
         if (page) this.#page(page.key, event.board ? { board: event.board, state: "ready", inking: true } : { state: page.board ? "ready" : "none" });
+        const go = this.#go;
+        if (!event.board) this.#letGo();
+        // Diagrams and charts say themselves when they are done.
+        else if (event.board.kind === "sketch") setTimeout(() => go === this.#go && this.#letGo(), INKING);
         return;
       }
       case "sources":
         return this.#last({ sources: event.names });
       case "say":
         return this.#last({ said: [...last.said, event.text], cues: [...last.cues, event.cues] });
+      case "cues": {
+        this.#last({ cues: last.cues.with(event.index, event.cues) });
+        // It may come when the sentence has already begun.
+        if (this.room.sentence === event.index) this.#point();
+        return;
+      }
       case "audio":
+        if (this.#go) this.#patience ??= window.setTimeout(() => this.#letGo(), PATIENCE);
         return this.#player.add({ index: event.index, audio: Promise.resolve(event.mp3 ? fromBase64(event.mp3) : null) });
       case "practice":
         return this.#set({ invited: true });
@@ -341,26 +375,33 @@ export class Lesson {
         return this.onMinutes(event.secondsLeft);
       case "error":
         this.#last({ problem: event.code });
+        this.#letGo();
         if (mode === "study") this.#set({ pages: this.room.pages.map((p) => (p.state === "waiting" ? { ...p, state: "none" } : p)) });
     }
   }
 
-  /** A sentence starts: light it up, and follow the parts it names as they are said. */
+  /** A sentence starts: light it up, and point at the parts it is about. */
   #speaking(index: number, seconds: number) {
     // The learner's own recording in a sample.
     if (index < 0) return;
+    this.#saying = { index, seconds, began: performance.now() };
+    this.#set({ phase: "speaking", sentence: index, live: NOTHING });
+    this.#point();
+  }
+  #point() {
     this.#dropCues();
-    this.#set({ phase: "speaking", sentence: index, live: null });
     const { pages, steps } = this.room;
+    const { index, seconds, began } = this.#saying;
     const board = pages.at(-1)?.board;
     if (board?.kind !== "sketch") return;
     const step = steps.at(-1);
     const cues = step?.cues[index] ?? cuesFor(step?.said[index] ?? "", shapesOf(board.drawing));
-    for (const { id, at } of cues) {
+    if (!cues.length) return this.#set({ live: NOTHING });
+    for (const at of new Set(cues.map((c) => c.at))) {
       const timer = window.setTimeout(() => {
         this.#cues.delete(timer);
-        this.#set({ live: id });
-      }, at * seconds * 1000);
+        this.#set({ live: cues.filter((c) => c.at === at).map((c) => c.id) });
+      }, at * seconds * 1000 - (performance.now() - began));
       this.#cues.add(timer);
     }
   }
@@ -378,7 +419,7 @@ export class Lesson {
     // A failed try makes way for the next one.
     const kept = this.room.steps.filter((s) => !s.problem || s.said.length || s.heard);
     const pages = this.room.pages.map((p) => (p.following ? { ...p, following: false } : p));
-    this.#set({ pages, steps: [...kept, { key: ++keys, kind, heard, said: [], cues: [], whole: false, stronger: "", marks: null, since: null, sources: [], problem: null }] });
+    this.#set({ pages, steps: [...kept, { key: ++keys, kind, heard, said: [], cues: [], stronger: "", marks: null, since: null, sources: [], problem: null }] });
   }
   #last(change: Partial<Step>) {
     const { steps } = this.room;

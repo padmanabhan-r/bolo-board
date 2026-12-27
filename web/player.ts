@@ -44,6 +44,11 @@ export class Player {
     });
   }
 
+  /** Nothing added from now on is said until this is done. */
+  wait(until: Promise<void>) {
+    this.#queue = this.#queue.then(() => until);
+  }
+
   /** Resolves when everything added so far has been heard, or was stopped. */
   async finished(): Promise<void> {
     const round = this.#round;

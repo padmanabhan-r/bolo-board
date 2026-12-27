@@ -11,10 +11,12 @@ const BRANCHES = [["#F1ECFF", "#3B2596"], ["#E7F0FF", "#1B418C"], ["#E3F6F2", "#
 let count = 0;
 
 /** Draws Mermaid source. Asks for something else when the source does not work. */
-export function Mermaid({ code, title, onBroken }: { code: string; title: string; onBroken: () => void }) {
+export function Mermaid({ code, title, onDrawn, onBroken }: { code: string; title: string; onDrawn: () => void; onBroken: () => void }) {
   const [svg, setSvg] = useState("");
   const broken = useRef(onBroken);
   broken.current = onBroken;
+  const drawn = useRef(onDrawn);
+  drawn.current = onDrawn;
   useEffect(() => {
     let gone = false;
     void (async () => {
@@ -60,8 +62,10 @@ export function Mermaid({ code, title, onBroken }: { code: string; title: string
         },
       });
       await document.fonts.load(`15px ${FONT}`);
-      const { svg: drawn } = await mermaid.render(`mermaid-${++count}`, code);
-      if (!gone) setSvg(drawn);
+      const { svg: made } = await mermaid.render(`mermaid-${++count}`, code);
+      if (gone) return;
+      setSvg(made);
+      drawn.current();
     })().catch(() => {
       if (!gone) broken.current();
     });
@@ -74,12 +78,14 @@ export function Mermaid({ code, title, onBroken }: { code: string; title: string
 }
 
 /** Plots a chart, with its slider when it has one. */
-export function Chart({ spec, title, onBroken }: { spec: Record<string, unknown>; title: string; onBroken: () => void }) {
+export function Chart({ spec, title, onDrawn, onBroken }: { spec: Record<string, unknown>; title: string; onDrawn: () => void; onBroken: () => void }) {
   const box = useRef<HTMLDivElement>(null);
   const knobs = useRef<HTMLDivElement>(null);
   const [ready, setReady] = useState(false);
   const broken = useRef(onBroken);
   broken.current = onBroken;
+  const drawn = useRef(onDrawn);
+  drawn.current = onDrawn;
   useEffect(() => {
     let gone = false;
     let close = () => {};
@@ -116,6 +122,7 @@ export function Chart({ spec, title, onBroken }: { spec: Record<string, unknown>
       close = () => result.finalize();
       if (gone) return close();
       setReady(true);
+      drawn.current();
     })().catch(() => {
       if (!gone) broken.current();
     });
@@ -166,6 +173,6 @@ export function Sketching({ words = "Drawing it for you…" }: { words?: string 
   );
 }
 
-export function Picture({ board, onBroken }: { board: Exclude<Board, { kind: "sketch" }>; onBroken: () => void }) {
-  return board.kind === "mermaid" ? <Mermaid code={board.code} title={board.title} onBroken={onBroken} /> : <Chart spec={board.spec} title={board.title} onBroken={onBroken} />;
+export function Picture({ board, ...done }: { board: Exclude<Board, { kind: "sketch" }>; onDrawn: () => void; onBroken: () => void }) {
+  return board.kind === "mermaid" ? <Mermaid code={board.code} title={board.title} {...done} /> : <Chart spec={board.spec} title={board.title} {...done} />;
 }

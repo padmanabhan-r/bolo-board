@@ -92,6 +92,7 @@ export function Studio({ me, lesson, id, mode, language }: { me: Me; lesson: Les
           room={room}
           onShow={lesson.show}
           onPick={room.phase === "idle" || room.phase === "speaking" ? (shape) => void lesson.ask(`Tell me more about "${shape.label.replaceAll("\n", " ")}" in this diagram.`) : undefined}
+          onDrawn={lesson.drawn}
           onBroken={(page) => void lesson.redraw(page.key)}
         />
       ) : room.mode === "interview" ? (

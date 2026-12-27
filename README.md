@@ -32,8 +32,8 @@
 
 </div>
 
-**A voice tutor that draws.** Ask about anything in English, Hindi or any of eleven languages. It answers out loud and draws the idea
-as it talks. Then you say it back in English, and the drawing shows you what you left out.
+**A voice tutor that draws.** Ask about anything in English, Hindi or any of eleven languages. It draws the idea, then talks you
+through it, pointing as it goes. Then you say it back in English, and the drawing shows you what you left out.
 
 You know how a vaccine works. You have read it twice. Then somebody across the table says "explain it to me", in English, and the
 words scatter. It happens before a board exam, and it happens in a job interview with something you built yourself.
@@ -63,13 +63,13 @@ Speeds and the rest are in [Real runs](#real-runs).
 ## Try it in 8 seconds
 
 Open **[boloboard.padmanabhan.xyz](https://boloboard.padmanabhan.xyz)** and press **Hear a sample lesson**. No sign-in. Eight
-seconds after opening the page, the tutor is explaining how a vaccine protects you from a virus you have never met, and drawing it.
+seconds after opening the page, the tutor is explaining how a vaccine protects you from a virus you have never met, with a drawing to point at.
 
 It is a real lesson, saved on 26 December: the tutor's words, the drawing, the marks and the advice are what the app gave. The question and the answer
 were read by a computer voice. Short of time? **Skip to the marks**, where the answer gets checked against the drawing. Then press **Now hear it in हिन्दी**.
 
 **Then ask your own, still without signing in.** Press **Ask your own question** and say anything you have been meaning to understand, in any of the eleven languages. Pick
-yours from the strip along the bottom. You hear it explained and watch it drawn. One question a day for each browser, fifteen a day for everyone.
+yours from the strip along the bottom. You get a drawing, and a voice that walks you through it. One question a day for each browser, fifteen a day for everyone.
 
 **Want to be marked?** Press **Answer it yourself** and say what you know about vaccines, in English. Up to half a minute, rough is fine. You get your
 own marks, your own gaps on the drawing, and advice in the language you picked. One try a day for each browser, thirty a day for everyone.
@@ -85,12 +85,12 @@ Three minutes, from the first question to the mock interview, in English and Hin
 ## How it works
 
 1. **Ask.** Tap once and talk. The microphone turns itself off when you stop.
-2. **Listen and watch.** The answer starts within a few seconds. A light pencil sketch appears while it speaks, and each part is
-   inked when the tutor gets to it. The part being explained turns red.
+2. **Listen and watch.** The whole drawing is there before the first word. Then the voice starts, and the board points along with it: the part
+   being explained comes forward, ringed in yellow. Heard enough? **Stop** is there the whole time.
 3. **Dig in.** Tap any part of the drawing to ask about it, or interrupt and ask something else. Ask about a part and the drawing stays. Wander
    off to something it doesn't show, and you get a new page.
 
-![The vaccine lesson in English. The sentence being spoken is highlighted, the part it names is red, and the last parts are still in pencil](assets/screens/study.jpg)
+![The vaccine lesson in English. The whole drawing is on the board. The sentence being spoken is highlighted, and the part it is about is larger and ringed in red and yellow](assets/screens/study.jpg)
 
 <table>
 <tr>
@@ -98,7 +98,7 @@ Three minutes, from the first question to the mock interview, in English and Hin
 <th width="30%">On a phone</th>
 </tr>
 <tr>
-<td valign="top"><img src="assets/screens/hindi.jpg" width="100%" alt="The same question asked and answered in Hindi. The technical words stay in English, and the tutor draws it a different way"></td>
+<td valign="top"><img src="assets/screens/hindi.jpg" width="100%" alt="The same question asked and answered in Hindi. The technical words stay in English, and the tutor draws it a different way. Two parts are ringed while the voice explains them"></td>
 <td valign="top"><img src="assets/screens/phone.jpg" width="100%" alt="The marked answer on a phone: the whole drawing in view, with ticks and dashed parts, above the advice"></td>
 </tr>
 </table>
@@ -144,14 +144,24 @@ looked up in Wikipedia, explained and sketched live, with the pages named under 
 Measured on the live site on 25 December 2026, unless a row says otherwise, with recorded questions played into a real browser's
 microphone. Times are from the moment the question was sent.
 
-| Lesson | Question heard | Voice starts | Drawing appears |
+| Lesson | Question heard | Voice ready | Drawing appears |
 |---|---|---|---|
 | Hindi, on a phone-sized screen | 1.8 s | 3.0 s | 5.9 s |
 | Tamil, on a laptop-sized screen | 1.5 s | 2.5 s | 4.8 s |
 | Typed question about an uploaded resume | not spoken | 2.9 s | 5.8 s |
 
-The slowest voice of the evening, with three lessons going at once, began after 4.8 s. The slowest drawing took 16.4 s, when one
+The slowest voice of the evening, with three lessons going at once, was ready after 4.8 s. The slowest drawing took 16.4 s, when one
 request got stuck; a spare one now starts after 5.5 s. After an English answer, the spoken feedback began in 6.7 s.
+
+The voice now waits for the drawing, for up to six seconds. Measured on 27 December, on a local copy, with typed questions:
+
+| Lesson | Whole drawing on screen | Voice starts |
+|---|---|---|
+| How MCP works, a drawing made in advance | 1.0 s | 1.5 s |
+| Blood pressure, in Hindi, drawn on the spot | 5.8 s | 6.1 s |
+| An air conditioner, on a phone-sized screen, drawn on the spot | 6.3 s | 6.6 s |
+
+In the MCP lesson, the board pointed at something in all ten sentences.
 
 | Check | Result |
 |---|---|
@@ -163,7 +173,7 @@ request got stuck; a spare one now starts after 5.5 s. After an English answer, 
 | An 18-second English clip, from adding it to hearing it in Hindi, on 26 December | 72 s |
 | A planned week, from the tap to seven days on the page, on 26 December | 13 s |
 
-The code has 189 automated tests. They use no key and make no paid calls.
+The code has 203 automated tests. They use no key and make no paid calls.
 
 ## Why each Sarvam product is here
 
@@ -172,7 +182,7 @@ The code has 189 automated tests. They use no key and make no paid calls.
 | Saaras v4 | You mix languages in one sentence and "RAG" is still written "RAG" | It hears "Array", and teaches the wrong thing |
 | Sarvam 105B | An explanation in your language, with the technical words left in English | There is no teacher |
 | Bulbul v4 Flash | A voice within a few seconds, in all eleven languages | You are reading, not listening |
-| Prism | The drawing stays for a follow-up and changes for a new idea. Marks hold steady when the same answer is marked again | Every question wipes the board, and nothing marks your answer |
+| Prism | The board points at what the voice is explaining. The drawing stays for a follow-up and changes for a new idea. Marks hold steady when the same answer is marked again | Nothing points, every question wipes the board, and nothing marks your answer |
 | Embeddings | A question in Hindi finds an answer written in English, or a line in your own notes | It falls back to Wikipedia, and never opens your files |
 | Token Factory | A new drawing for any subject, in about five seconds | Only the 148 drawings made in advance |
 | Document AI | A photo of a page becomes something to be taught from | You type your notes in |
@@ -193,7 +203,7 @@ The code has 189 automated tests. They use no key and make no paid calls.
 | Speaking | Sarvam `bulbul:v4-flash` | One voice for each of the eleven languages |
 | Drawing | `deepseekv4.1-flash-1214` on Sarvam's Token Factory | Writes the sketch, diagram or chart ([`worker/draw.ts`](worker/draw.ts)) |
 | Laying out a sketch | Our own code | Moves crowded parts apart, routes the arrows and repairs small slips ([`shared/sketch.ts`](shared/sketch.ts)) |
-| Following the voice | Our own code | Finds the part being named and when ([`shared/follow.ts`](shared/follow.ts)) |
+| Following the voice | Sarvam Prism, `sarvam-prism`, and our own code | Prism says which parts a sentence is about. Our code picks what to point at and when ([`worker/aim.ts`](worker/aim.ts), [`shared/follow.ts`](shared/follow.ts)) |
 | Marking | Sarvam Prism and `sarvam-105b-conversations` | Prism scores the answer, 105B explains the gap ([`worker/practice.ts`](worker/practice.ts)) |
 | Reading your files | Sarvam Document AI | Turns PDFs, Word files and photos into text ([`worker/files.ts`](worker/files.ts)) |
 | Spoken notes | Sarvam Dictate, `dictate-v1` | Turns up to 28 seconds of talking into a tidy note the tutor can search ([`worker/files.ts`](worker/files.ts)) |
