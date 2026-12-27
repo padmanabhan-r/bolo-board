@@ -2,7 +2,8 @@
 // the diagram it covered; Sarvam 105B says what to fix and how a strong version sounds.
 import { shapesOf, type Shape } from "../shared/drawing";
 import type { Board, Marks, Topic } from "../shared/lesson";
-import { takeSentences } from "../shared/sentences";
+import { sentencesOf } from "../shared/sentences";
+import { voiceOf } from "../shared/voice";
 import { EXPERIENCE } from "./coach";
 import { byId, drawingFor, examplesFor, isAI } from "./knowledge";
 import { Speech, drawPicture, type Before, type Clip, type Learner, type Send } from "./lesson";
@@ -56,12 +57,14 @@ const STRONGER = `You give a learner their own spoken answer back, made stronger
 - It must sound like one person explaining, never like a list of parts.
 - If their main idea is wrong, replace it with the right one.
 - The first sentence answers the question. Plain spoken English, at most 90 words in all.
+- They will say it out loud, so every sentence has at most 18 words, one breath. Split a longer one in two, even one of theirs.
 - No lists, symbols, headings or quotation marks. Reply with the answer only.`;
 
 export async function mark({ learner, clips, topic, board, explanation, earlier }: Practice, sarvam: Sarvam, send: Send): Promise<void> {
   const { language } = learner;
-  const parts = await Promise.all(clips.map((c) => sarvam.transcribe(c.wav, c.seconds, "en-IN", termsFor(board ?? earlier ?? null, isAI(topic.area)))));
-  const said = parts.join(" ").trim();
+  const heard = await Promise.all(clips.map((c) => sarvam.listen(c.wav, c.seconds, "en-IN", termsFor(board ?? earlier ?? null, isAI(topic.area)))));
+  const said = heard.map((h) => h.text).join(" ").trim();
+  const voice = voiceOf(heard.map((h) => h.words));
   if (said.split(/\s+/).length < 5) return send({ type: "error", code: "no_speech" });
   send({ type: "heard", text: said });
 
@@ -76,7 +79,7 @@ export async function mark({ learner, clips, topic, board, explanation, earlier 
   const marks = Promise.all([
     sarvam.decide({ interview_question: topic.question, reference: reference || "Judge by what an expert in the subject would expect.", learner_answer: said }, SCALES),
     covered,
-  ]).then(([scores, parts]) => send({ type: "marks", marks: marksFrom({ correct: scores.correct.score ?? 0, complete: scores.complete.score ?? 0, clear: scores.clear.score ?? 0 }, parts) }));
+  ]).then(([scores, parts]) => send({ type: "marks", marks: { ...marksFrom({ correct: scores.correct.score ?? 0, complete: scores.complete.score ?? 0, clear: scores.clear.score ?? 0 }, parts), ...(voice && { voice }) } }));
   // Their own words come first and the full answer is only for checking, or the model reads that back instead of theirs.
   const stronger = Promise.all([picture, covered])
     .then(([p, parts]) =>
@@ -111,8 +114,7 @@ export async function mark({ learner, clips, topic, board, explanation, earlier 
     (error: unknown) => ({ error }),
   );
   const speech = new Speech(sarvam, language, send, picture.catch(() => null));
-  const { ready, rest } = takeSentences(await advice);
-  for (const sentence of [...ready, rest.trim()].filter(Boolean)) speech.say(sentence);
+  for (const sentence of sentencesOf(await advice)) speech.say(sentence);
   await Promise.all([speech.finished(), stronger]);
   if (failure) throw failure.error;
 }

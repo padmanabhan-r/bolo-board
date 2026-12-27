@@ -2,13 +2,14 @@
 // runs the lessons.
 import { languageFor } from "../shared/languages";
 import { MAX_CALL_SECONDS, MAX_CLIP_SECONDS, MAX_DUB_SECONDS, MAX_FILE_BYTES, MAX_PRACTICE_SECONDS, SAMPLE_RATE, TRY, type ErrorCode, type Exchange, type LessonEvent, type Me, type Mode, type ProgressReport, type Scene, type WeekState } from "../shared/lesson";
+import { sentencesOf } from "../shared/sentences";
 import { finishGoogle, noSession, sameSecret, sessionCookie, startGoogle, subjectFor, whoIs, type Google } from "./auth";
 import sample from "../public/samples/real/en-IN/lesson.json";
 import { Clips } from "./clips";
 import { askAgain, askNext, type Source } from "./coach";
 import { Files } from "./files";
 import { byId, examplesFor, isAI } from "./knowledge";
-import { drawPicture, teach, type Before, type Clip, type Learner, type Send } from "./lesson";
+import { Speech, drawPicture, teach, type Before, type Clip, type Learner, type Send } from "./lesson";
 import { CALLS_AT_ONCE, CALLS_A_DAY, CALL_HOLD, agentFrom, callAddress, callRupees, linesFrom, review } from "./live";
 import { Planner, WEEK_HOLD } from "./planner";
 import { stillMissed } from "./missed";
@@ -67,6 +68,8 @@ class Refusal extends Error {
 
 /** Set aside before each turn. More than a turn has ever cost. */
 const HOLD = { turn: { seconds: 120, rupees: 4 }, practice: { seconds: 150, rupees: 4 }, question: { seconds: 30, rupees: 1 } };
+/** The same for reading a stronger answer aloud. It is about 90 words. */
+const READING = { seconds: 60, rupees: 3 };
 type LessonKind = keyof typeof HOLD;
 const LESSONS: Record<string, LessonKind> = { "POST /api/turn": "turn", "POST /api/practice": "practice", "POST /api/question": "question" };
 const MAX_BODY = 4_000_000;
@@ -174,6 +177,8 @@ async function answer(call: Call, pathname: string): Promise<Response> {
       return planWeek(call, person);
     case "POST /api/meaning":
       return meaning(call, person);
+    case "POST /api/read":
+      return readAloud(call, person);
     case "POST /api/live":
       return startCall(call, person);
     case "POST /api/redraw":
@@ -481,6 +486,27 @@ async function meaning({ request, env, store }: Call, person: Person): Promise<R
     await store.saveMeaning(found.id, language.code, text);
   }
   return json({ text });
+}
+
+/** Reads one of their own stronger answers aloud in English, so they can say it along. It uses their minutes, like any voice. */
+async function readAloud({ request, env, ctx, store }: Call, person: Person): Promise<Response> {
+  const form = await request.formData().catch(() => null);
+  const [session, answer] = [form?.get("session"), form?.get("answer")];
+  if (typeof session !== "string" || typeof answer !== "string" || !answer) throw new Refusal();
+  if (!(await store.answer(person.id, session, answer, "en-IN"))) throw new Refusal("not_found");
+  const hold = await store.hold(person.id, READING.seconds, READING.rupees);
+  if (typeof hold === "string") throw new Refusal(hold);
+  const stopped = new AbortController();
+  const sarvam = new Sarvam(env.SARVAM_API_KEY, undefined, stopped.signal);
+  sarvam.voiceLeft = person.secondsLeft;
+  return streamed(ctx, stopped, async (send) => {
+    const speech = new Speech(sarvam, languageFor("en-IN")!, send);
+    for (const sentence of sentencesOf(answer)) speech.say(sentence);
+    await speech.finished();
+    if (!sarvam.spoken) send({ type: "error", code: "failed" });
+    send({ type: "minutes", secondsLeft: await store.settle(hold, sarvam.spoken, sarvam.rupees) });
+    send({ type: "done" });
+  });
 }
 
 /** Books a live interview. They agree to Sarvam's recording each time, because it cannot be switched off. */

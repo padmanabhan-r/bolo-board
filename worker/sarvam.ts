@@ -1,5 +1,6 @@
 // Every call to Sarvam goes through here, and each one adds what it cost to `rupees`.
 import { languageFor, type LanguageCode } from "../shared/languages";
+import type { Word } from "../shared/voice";
 
 const BASE = "https://api.sarvam.ai";
 
@@ -62,15 +63,21 @@ export class Sarvam {
 
   /** Speech to text. Technical English stays in English letters; the rest stays in the speaker's own script. */
   async transcribe(wav: Uint8Array<ArrayBuffer>, seconds: number, language: LanguageCode, terms: string[] = []): Promise<string> {
+    return (await this.#hear(wav, seconds, language, terms)).text;
+  }
+  /** The same, with the time of every word. */
+  listen = (wav: Uint8Array<ArrayBuffer>, seconds: number, language: LanguageCode, terms: string[] = []) => this.#hear(wav, seconds, language, terms, true);
+  async #hear(wav: Uint8Array<ArrayBuffer>, seconds: number, language: LanguageCode, terms: string[], timed = false): Promise<{ text: string; words: Word[] }> {
     const form = new FormData();
     form.append("file", new Blob([wav], { type: "audio/wav" }), "speech.wav");
     form.append("model", "saaras:v4");
     form.append("mode", language === "en-IN" ? "transcribe" : "codemix");
     form.append("language_code", language);
+    if (timed) form.append("timestamp_granularity", "word");
     if (terms.length) form.append("keyterms", JSON.stringify(terms));
-    const { transcript } = await this.#send<{ transcript: string }>("/speech-to-text", form);
+    const { transcript, words } = await this.#send<{ transcript: string; words?: Word[] }>("/speech-to-text", form);
     this.rupees += seconds * PRICE.hearPerSecond;
-    return transcript.trim();
+    return { text: transcript.trim(), words: words ?? [] };
   }
 
   /** Dictate: what the speaker meant to write, without the "um"s and false starts. */

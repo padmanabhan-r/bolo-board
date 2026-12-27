@@ -227,6 +227,13 @@ test("practice is marked, corrected and shown on the board", async () => {
   expect(run.to("/text-to-speech")[0]!.body.language_code).toBe("ta-IN");
 });
 
+test("how the answer sounded comes with the marks and never changes them", async () => {
+  const words = "um, RAG searches first and then the model writes the answer.".split(" ").map((text, i) => ({ text, start: i * 0.5 + (i > 4 ? 4 : 0), end: i * 0.5 + 0.5 + (i > 4 ? 4 : 0) }));
+  const run = listen({ transcript: "um, RAG searches first and then the model writes the answer.", scores: { correct: 4, complete: 2, clear: 3 }, yes: () => false, words });
+  await mark(answered, run.client, run.send);
+  expect(run.of("marks")).toMatchObject([{ marks: { total: 7.6, voice: { fillers: 1, pause: 4 } } }]);
+});
+
 const spoken = { transcript: "RAG searches first and then the model writes the answer.", yes: (question: string) => question.includes("Search") };
 
 test("the advice is told what the board shows as missing", async () => {

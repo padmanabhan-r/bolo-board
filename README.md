@@ -103,9 +103,11 @@ Three minutes, from the first question to the mock interview, in English and Hin
 </tr>
 </table>
 
-4. **Say it in English.** Up to 90 seconds, out loud. You get marks for being correct, complete and clear.
+4. **Say it in English.** Up to 90 seconds, out loud. You get marks for being correct, complete and clear. Beside them is how you sounded: your pace, your longest pause
+   and how often you said "um", with one thing to try next time. That part never costs you a mark.
 5. **See the gap.** What you covered gets a tick. What you never mentioned goes back to a dashed sketch, and the board names it. The tutor explains the biggest gap in your own language,
    then gives you your own answer back, stronger: your sentences stay, and what was missing is added and highlighted. One tap puts it into your own language, so you know what you are practising.
+   Another reads it aloud, one short sentence at a time, so you can say it along.
    Then **try it again**. Your second try sits beside your first, and the parts you added turn from dashes to ticks.
 
 ![A second try at explaining how rain forms. The first covered 1 of 9 parts and got 5.4 out of 10. This one covered 4 and got 8.5, and a mark on each score bar shows where the first try was](assets/screens/second-try.jpg)
@@ -173,7 +175,7 @@ In the MCP lesson, the board pointed at something in all ten sentences.
 | An 18-second English clip, from adding it to hearing it in Hindi, on 26 December | 72 s |
 | A planned week, from the tap to seven days on the page, on 26 December | 13 s |
 
-The code has 203 automated tests. They use no key and make no paid calls.
+The code has 213 automated tests. They use no key and make no paid calls.
 
 ## Why each Sarvam product is here
 
@@ -205,9 +207,11 @@ The code has 203 automated tests. They use no key and make no paid calls.
 | Laying out a sketch | Our own code | Moves crowded parts apart, routes the arrows and repairs small slips ([`shared/sketch.ts`](shared/sketch.ts)) |
 | Following the voice | Sarvam Prism, `sarvam-prism`, and our own code | Prism says which parts a sentence is about. Our code picks what to point at and when ([`worker/aim.ts`](worker/aim.ts), [`shared/follow.ts`](shared/follow.ts)) |
 | Marking | Sarvam Prism and `sarvam-105b-conversations` | Prism scores the answer, 105B explains the gap ([`worker/practice.ts`](worker/practice.ts)) |
+| How you sounded | Sarvam `saaras:v4` and our own code | Saaras keeps the "um"s and gives the time of every word. Our code counts pace, pauses and fillers ([`shared/voice.ts`](shared/voice.ts)) |
 | Reading your files | Sarvam Document AI | Turns PDFs, Word files and photos into text ([`worker/files.ts`](worker/files.ts)) |
 | Spoken notes | Sarvam Dictate, `dictate-v1` | Turns up to 28 seconds of talking into a tidy note the tutor can search ([`worker/files.ts`](worker/files.ts)) |
 | Reading the stronger answer | Sarvam `mayura:v1` | Puts it into everyday speech in your language, keeping technical terms in English ([`worker/index.ts`](worker/index.ts)) |
+| Hearing the stronger answer | Sarvam Bulbul, `bulbul:v4-flash` | Reads it in English and lights each sentence as it is said ([`worker/index.ts`](worker/index.ts), [`web/room.ts`](web/room.ts)) |
 | Live interviews | Sarvam Voice Agents | Holds a real conversation in English, with follow-up questions and interruptions. 105B then writes the feedback ([`worker/live.ts`](worker/live.ts), [`web/Live.tsx`](web/Live.tsx)) |
 | Lecture clips | Sarvam Content Studio, Dubbing API | Speaks up to 20 seconds of a recording again in your language, in one of Sarvam's own voices. The words join your notes ([`worker/clips.ts`](worker/clips.ts), [`web/Clips.tsx`](web/Clips.tsx)) |
 | Your week | Sarvam Managed Agents, running `deepseekv4.1-flash-1017` | Searches the web for what your goal asks of you and writes seven days. A link is shown only if its own searches found it ([`worker/planner.ts`](worker/planner.ts), [`web/Week.tsx`](web/Week.tsx)) |

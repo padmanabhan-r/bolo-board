@@ -1,8 +1,10 @@
 // What was said, in balloons, and the button to talk.
-import { added } from "../shared/added";
+import { added, bySentence } from "../shared/added";
 import { useEffect, useRef, useState } from "react";
 import { MAX_CLIP_SECONDS, MAX_PRACTICE_SECONDS, WIKIPEDIA, type Marks } from "../shared/lesson";
+import { sentencesOf } from "../shared/sentences";
 import type { Since } from "../shared/tries";
+import { LONG, tipFor, type Voice } from "../shared/voice";
 import { Icon } from "./Icons";
 import type { Lesson, Room, Step } from "./room";
 import { api } from "./api";
@@ -10,20 +12,24 @@ import { languageFor } from "../shared/languages";
 import { PROBLEMS, problemOf } from "./words";
 import { glide } from "./motion";
 
-export function Conversation({ room, language, greeting }: { room: Room; language: string; greeting?: string }) {
+export function Conversation({ room, lesson, language, greeting }: { room: Room; lesson?: Lesson; language: string; greeting?: string }) {
   const box = useRef<HTMLDivElement>(null);
   const last = room.steps.at(-1);
   const speaking = room.sentence !== null;
+  const read = useRef(false);
   // Follows the sentence being spoken. Between sentences it keeps the newest thing in view.
   useEffect(() => {
     const view = box.current;
     if (!view) return;
+    // After a stronger answer was read aloud, the page stays where they are reading.
+    const wasRead = read.current;
+    read.current = room.reading !== null;
     const now = view.querySelector<HTMLElement>(".now");
     if (now) {
       const from = now.getBoundingClientRect();
       const to = view.getBoundingClientRect();
       view.scrollBy({ top: from.top + from.height / 2 - (to.top + to.height * 0.45), behavior: glide() });
-    } else if (!speaking) {
+    } else if (!speaking && !wasRead) {
       // After an answer the marks come first, with the advice below them.
       const marks = last?.marks ? [...view.querySelectorAll<HTMLElement>(".result")].at(-1) : null;
       view.scrollTo({ top: marks ? marks.offsetTop - 8 : view.scrollHeight, behavior: glide() });
@@ -37,13 +43,23 @@ export function Conversation({ room, language, greeting }: { room: Room; languag
         </div>
       )}
       {room.steps.map((step, i) => (
-        <Exchange key={step.key} step={step} session={i < room.steps.length - 1 || room.phase === "idle" ? room.sessionId : null} language={language} speaking={i === room.steps.length - 1 ? room.sentence : null} busy={i === room.steps.length - 1 && room.phase === "thinking"} />
+        <Exchange key={step.key} step={step} lesson={lesson} session={i < room.steps.length - 1 || room.phase === "idle" || room.reading !== null ? room.sessionId : null} language={language} reading={room.reading === step.key ? (room.sentence ?? -1) : null} speaking={i === room.steps.length - 1 && room.reading === null ? room.sentence : null} busy={i === room.steps.length - 1 && room.phase === "thinking"} />
       ))}
     </div>
   );
 }
 
-function Exchange({ step, session, language, speaking, busy }: { step: Step; session: string | null; language: string; speaking: number | null; busy: boolean }) {
+interface ExchangeProps {
+  step: Step;
+  lesson?: Lesson;
+  session: string | null;
+  language: string;
+  speaking: number | null;
+  /** The sentence of the stronger answer being read aloud. -1 while the voice is on its way. */
+  reading: number | null;
+  busy: boolean;
+}
+function Exchange({ step, lesson, session, language, speaking, reading, busy }: ExchangeProps) {
   const { kind, heard, said, marks, since, sources, stronger, problem } = step;
   return (
     <>
@@ -91,8 +107,15 @@ function Exchange({ step, session, language, speaking, busy }: { step: Step; ses
           <summary>
             A stronger answer <Icon name="down" size={18} />
           </summary>
-          <Stronger text={stronger} said={heard} />
-          {session && language !== "en-IN" && <Meaning key={language} session={session} answer={stronger} language={language} />}
+          <Stronger text={stronger} said={heard} reading={reading} />
+          <div className="choices">
+            {session && lesson && (
+              <button className="plain small" onClick={() => (reading === null ? void lesson.readAloud(step) : lesson.stop())}>
+                <Icon name={reading === null ? "play" : "stop"} size={16} /> {reading === null ? "Hear it, and say it along" : "Stop"}
+              </button>
+            )}
+            {session && language !== "en-IN" && <Meaning key={language} session={session} answer={stronger} language={language} />}
+          </div>
         </details>
       )}
       {problem && (
@@ -105,11 +128,17 @@ function Exchange({ step, session, language, speaking, busy }: { step: Step; ses
 }
 
 /** Their own answer, made stronger. What they did not say yet is highlighted. */
-function Stronger({ text, said }: { text: string; said: string }) {
+function Stronger({ text, said, reading }: { text: string; said: string; reading: number | null }) {
   const parts = added(text, said);
   return (
     <>
-      <p lang="en-IN">{parts.map((p, i) => (p.isNew ? <mark key={i}>{p.text}</mark> : p.text))}</p>
+      <p lang="en-IN">
+        {bySentence(parts, sentencesOf(text)).map((runs, i) => (
+          <span key={i} className={reading === i ? "now" : undefined}>
+            {runs.map((p, n) => (p.isNew ? <mark key={n}>{p.text}</mark> : p.text))}
+          </span>
+        ))}
+      </p>
       {parts.some((p) => p.isNew) && <p className="key"><mark>Highlighted</mark> is what to add next time.</p>}
     </>
   );
@@ -188,7 +217,25 @@ function Result({ marks, since }: { marks: Marks; since: Since | null }) {
           </strong>
         </p>
       )}
+      {marks.voice && <Sound voice={marks.voice} />}
     </section>
+  );
+}
+
+/** How it sounded, which is never part of the marks. */
+function Sound({ voice }: { voice: Voice }) {
+  const { pace, pause, fillers } = voice;
+  const tip = tipFor(voice);
+  return (
+    <div className="sound">
+      <h3>How you sounded</h3>
+      <ul>
+        <li>{pace} words a minute</li>
+        <li>{pause >= LONG ? `Longest pause ${mark(pause)} seconds` : "No long pauses"}</li>
+        <li>{fillers ? `“Um” or “ah” ${fillers === 1 ? "once" : `${fillers} times`}` : "No “um”s"}</li>
+      </ul>
+      {tip && <p>{tip}</p>}
+    </div>
   );
 }
 

@@ -113,3 +113,29 @@ test("stopping while the voice waits for the drawing keeps it quiet", async () =
   await vi.advanceTimersByTimeAsync(20_000);
   expect(lesson.room.phase).toBe("idle");
 });
+
+test("a stronger answer is read aloud in place, and Stop silences it", async () => {
+  let give!: (event: LessonEvent) => void;
+  const asked: string[] = [];
+  vi.stubGlobal("fetch", async (url: string) => {
+    asked.push(url);
+    return new Response(new ReadableStream({ start: (c) => void (give = (event) => c.enqueue(new TextEncoder().encode(`${JSON.stringify(event)}\n`))) }));
+  });
+  const lesson = new Lesson();
+  const exchange = { heard: "It looks things up.", said: "You left out the index.", stronger: "It searches an index first.", topic: null, marks: null, sources: [] };
+  lesson.open("s1", "study", [{ ...exchange, kind: "ask", heard: "How does RAG work?", stronger: "", topic: { id: "", question: "How does RAG work?", area: "" }, board }, { ...exchange, kind: "practice", board: null }]);
+  const step = lesson.room.steps[1]!;
+  void lesson.readAloud(step);
+  await vi.advanceTimersByTimeAsync(1);
+  expect(asked.at(-1)).toContain("/api/read");
+  expect(lesson.room).toMatchObject({ phase: "thinking", reading: step.key });
+  give({ type: "say", index: 0, text: step.stronger });
+  give({ type: "audio", index: 0, mp3: "AAAA" });
+  await vi.advanceTimersByTimeAsync(1000);
+  expect(lesson.room).toMatchObject({ phase: "speaking", reading: step.key, sentence: 0, live: [] });
+  // The advice they were given is still what they were given.
+  expect(lesson.room.steps[1]!.said).toEqual([exchange.said]);
+  lesson.stop();
+  expect(silenced).toBe(1);
+  expect(lesson.room).toMatchObject({ phase: "idle", reading: null, sentence: null });
+});

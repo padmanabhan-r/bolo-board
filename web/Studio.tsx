@@ -108,7 +108,7 @@ export function Studio({ me, lesson, id, mode, language }: { me: Me; lesson: Les
             </Link>
           </div>
         )}
-        <Conversation room={room} language={language} greeting={room.mode === "study" && !closed ? GREETINGS[languageFor(language)?.code ?? "en-IN"] : undefined} />
+        <Conversation room={room} lesson={lesson} language={language} greeting={room.mode === "study" && !closed ? GREETINGS[languageFor(language)?.code ?? "en-IN"] : undefined} />
         {!(room.mode === "interview" && !started) && <Dock lesson={lesson} room={room} minutes={me.secondsLeft} open={me.open} />}
       </aside>
     </main>

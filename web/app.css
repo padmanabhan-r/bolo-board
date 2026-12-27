@@ -244,13 +244,19 @@ dialog.large .canvas.zoomed > .drawing, dialog.large .canvas.zoomed > .mermaid {
 .meter i { position: absolute; inset-block: 0; width: 3px; margin-left: -3px; background: var(--ink); }
 .result .since { grid-column: 1 / -1; border-top: 2px solid var(--hair); padding-top: 0.6rem; line-height: 1.4; }
 .since > * { display: inline-block; }
+.sound > * { margin: 0; padding: 0; }
+.sound { grid-column: 1 / -1; border-top: 2px solid var(--hair); padding-top: 0.6rem; line-height: 1.4; }
+.sound h3 { font: inherit; font-weight: 700; line-height: inherit; }
+.sound ul { list-style: none; display: flex; flex-wrap: wrap; gap: 0 1.1rem; font-variant-numeric: tabular-nums; }
+.sound p { color: var(--ink-soft); }
 .stronger { flex: none; background: var(--marigold-pale); border: var(--line); border-radius: 8px; padding: 0.7rem 1.2rem; }
 .stronger summary { display: flex; align-items: center; justify-content: space-between; font-weight: 700; cursor: pointer; list-style: none; min-height: 32px; }
 .stronger summary::-webkit-details-marker { display: none; }
 .stronger[open] summary .icon { rotate: 180deg; }
 .stronger mark, .key mark { background: var(--leaf); color: inherit; border-radius: 3px; padding: 0.05em 0.15em; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
 .stronger .key { font-size: 0.9375rem; padding-top: 0; color: var(--ink-soft); }
-.stronger .plain { margin: 0.2rem 0 0.5rem; }
+.stronger .choices { display: flex; flex-wrap: wrap; gap: 0.5rem 0.6rem; margin: 0.2rem 0 0.5rem; }
+.stronger .choices > :not(button) { flex: 1 0 100%; }
 .stronger .meaning { border-top: 2px solid var(--hair); margin-top: 0.3rem; padding-top: 0.7rem; }
 .stronger p { padding: 0.3rem 0 0.4rem; font-size: 1.125rem; line-height: 1.55; }
 

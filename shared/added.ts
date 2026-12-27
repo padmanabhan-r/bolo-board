@@ -19,3 +19,21 @@ export function added(stronger: string, said: string): { text: string; isNew: bo
   // When everything is new, marking it all would point at nothing.
   return marked.length === 1 ? [{ text: stronger, isNew: false }] : marked;
 }
+
+/** The same runs, cut again where each sentence ends, so one sentence can be lit while it is read aloud. */
+export function bySentence(runs: { text: string; isNew: boolean }[], sentences: string[]): { text: string; isNew: boolean }[][] {
+  const whole = runs.map((r) => r.text).join("");
+  let from = 0;
+  return sentences.map((sentence, i) => {
+    const next = sentences[i + 1];
+    const to = next === undefined ? whole.length : whole.indexOf(next, from + sentence.length);
+    let at = 0;
+    const cut = runs.flatMap(({ text, isNew }) => {
+      const part = text.slice(Math.max(0, from - at), Math.max(0, to - at));
+      at += text.length;
+      return part ? [{ text: part, isNew }] : [];
+    });
+    from = to;
+    return cut;
+  });
+}

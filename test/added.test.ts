@@ -1,5 +1,6 @@
 import { expect, test } from "vitest";
-import { added } from "../shared/added";
+import { added, bySentence } from "../shared/added";
+import { sentencesOf } from "../shared/sentences";
 
 const SAID = "A vaccine shows your immune system a harmless piece of the virus. Your body learns to recognise it and makes antibodies.";
 
@@ -16,4 +17,12 @@ test("an answer that is new from start to end is left unmarked", () => {
 test("a new idea inside one of their own sentences is marked by itself", () => {
   const parts = added("A vaccine shows your immune system a harmless piece of the virus, and antigen-presenting cells carry it to lymphocytes. Your body learns to recognise it because memory stays behind.", SAID);
   expect(parts.filter((p) => p.isNew).map((p) => p.text.trim())).toEqual(["and antigen-presenting cells carry it to lymphocytes.", "because memory stays behind."]);
+});
+
+test("each sentence keeps its own marked parts, so it can be lit while it is read aloud", () => {
+  const text = "A vaccine shows your immune system a harmless piece of the virus. Your body makes antibodies, and memory cells stay for years. That is why a second dose works faster.";
+  const lines = bySentence(added(text, SAID), sentencesOf(text));
+  expect(lines.map((runs) => runs.map((r) => r.text).join(""))).toEqual(["A vaccine shows your immune system a harmless piece of the virus. ", "Your body makes antibodies, and memory cells stay for years. ", "That is why a second dose works faster."]);
+  expect(lines[0]!.some((r) => r.isNew)).toBe(false);
+  expect(lines[1]!.filter((r) => r.isNew).map((r) => r.text)).toEqual(["and memory cells stay for years. "]);
 });

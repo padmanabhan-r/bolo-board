@@ -725,3 +725,38 @@ test("a plan that cannot start gives its money back, and nothing is planned with
   expect((await plan(site, cookie)).status).toBe(400);
   expect((await plan(app(), await app().join())).status).toBe(401);
 });
+
+const readOut = ({ call }: ReturnType<typeof app>, cookie: string, session: string, answer: string) => {
+  const form = new FormData();
+  form.append("session", session);
+  form.append("answer", answer);
+  return call("/api/read", { method: "POST", headers: { cookie }, body: form });
+};
+
+test("a stronger answer is read aloud in English, and uses the learner's minutes", async () => {
+  const service = useSarvam({ transcript: "It finds the right pieces and answers from them" });
+  const site = app();
+  const cookie = await site.join();
+  const { session, answer } = await practised(site, cookie);
+  const left = async () => ((await (await site.call("/api/me", { headers: { cookie } })).json()) as { secondsLeft: number }).secondsLeft;
+  const [before, spoken] = [await left(), service.to("/text-to-speech").length];
+  const heard = await events(await readOut(site, cookie, session, answer));
+  expect(heard.filter((e) => e.type === "audio").every((e) => (e as { mp3: string | null }).mp3)).toBe(true);
+  const said = service.to("/text-to-speech").slice(spoken).map((c) => c.body);
+  expect(said.map((b) => b.text).join(" ")).toBe(answer);
+  expect(said.every((b) => b.language_code === "en-IN")).toBe(true);
+  expect(await left()).toBeLessThan(before);
+  // Hearing it again changes nothing that was saved.
+  expect(((await (await site.call(`/api/sessions/${session}`, { headers: { cookie } })).json()) as { exchanges: unknown[] }).exchanges).toHaveLength(2);
+});
+
+test("nobody can have someone else's answer, or text of their own, read aloud", async () => {
+  const service = useSarvam({ transcript: "It finds the right pieces and answers from them" });
+  const site = app();
+  const cookie = await site.join();
+  const { session, answer } = await practised(site, cookie);
+  const spoken = service.to("/text-to-speech").length;
+  expect((await readOut(site, await site.join(), session, answer)).status).toBe(404);
+  expect((await readOut(site, cookie, session, "Read this for free")).status).toBe(404);
+  expect(service.to("/text-to-speech")).toHaveLength(spoken);
+});

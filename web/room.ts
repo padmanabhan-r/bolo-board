@@ -53,6 +53,8 @@ export interface Room {
   /** The parts of the drawing being talked about, and the sentence being spoken. */
   live: string[];
   sentence: number | null;
+  /** The step whose stronger answer is being read aloud. `sentence` is then a sentence of that. */
+  reading: number | null;
   /** The learner asked to practise by voice. */
   invited: boolean;
   /** Someone signed out is answering the front page's question, or asking one of their own. */
@@ -60,7 +62,7 @@ export interface Room {
 }
 
 const NOTHING: string[] = [];
-const fresh = (mode: Mode): Room => ({ phase: "idle", hearing: null, ready: false, mode, sessionId: null, steps: [], pages: [], shown: 0, live: NOTHING, sentence: null, invited: false, free: null });
+const fresh = (mode: Mode): Room => ({ phase: "idle", hearing: null, ready: false, mode, sessionId: null, steps: [], pages: [], shown: 0, live: NOTHING, sentence: null, reading: null, invited: false, free: null });
 /** A second of quiet ends a question. An answer has room for thinking. */
 const QUIET = { ask: 1.3, practice: 2.8 };
 /** The voice waits this long, in milliseconds, for a drawing that is on its way. It counts from when the first sentence could be said. */
@@ -211,6 +213,33 @@ export class Lesson {
     return this.#run("question", form);
   }
 
+  /** Reads a stronger answer aloud, for saying it along. */
+  async readAloud({ key, stronger }: Step) {
+    const { sessionId } = this.room;
+    if (!sessionId) return;
+    this.stop();
+    this.#player.unlock();
+    const turn = this.#turn;
+    this.#set({ phase: "thinking", reading: key });
+    this.#request = new AbortController();
+    const form = new FormData();
+    form.append("session", sessionId);
+    form.append("answer", stronger);
+    try {
+      await streamLesson("/api/read", form, this.#request.signal, (event) => {
+        // The words are on the page already.
+        if (turn === this.#turn && event.type !== "say") this.#handle(event);
+      });
+      if (turn !== this.#turn) return;
+      this.#request = null;
+      await this.#player.finished();
+    } catch (error) {
+      if (turn !== this.#turn) return;
+      this.#last({ problem: error instanceof ApiError ? error.code : "failed" });
+    }
+    if (turn === this.#turn) this.#rest();
+  }
+
   /** Stops the microphone, the voice and the request. */
   stop = () => {
     this.#turn++;
@@ -226,7 +255,7 @@ export class Lesson {
   };
   /** Nothing is happening any more, so whatever is on the board is shown whole. */
   #rest() {
-    this.#set({ phase: "idle", hearing: null, live: NOTHING, sentence: null, pages: this.room.pages.map((p) => (p.following ? { ...p, following: false } : p)) });
+    this.#set({ phase: "idle", hearing: null, live: NOTHING, sentence: null, reading: null, pages: this.room.pages.map((p) => (p.following ? { ...p, following: false } : p)) });
   }
 
   /** The page could not show a picture, so ask for a plain sketch instead. */
@@ -386,7 +415,8 @@ export class Lesson {
     if (index < 0) return;
     this.#saying = { index, seconds, began: performance.now() };
     this.#set({ phase: "speaking", sentence: index, live: NOTHING });
-    this.#point();
+    // A stronger answer is read for its sound, so the board stays still.
+    if (this.room.reading === null) this.#point();
   }
   #point() {
     this.#dropCues();

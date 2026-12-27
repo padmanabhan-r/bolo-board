@@ -15,9 +15,9 @@
 - **AI models (product):** `saaras:v4`, `bulbul:v4-flash`, `sarvam-105b-conversations`, `sarvam-prism`, `embeddinggemma-2`, `deepseekv4.1-flash-1214`, `deepseekv4.1-flash-1017`
 - **Track:** Learn a New Skill
 - **Sarvam products used:** Saaras v4, Bulbul v4 Flash, Sarvam 105B, Prism, Embeddings, Document AI, Token Factory, Mayura, Dictate, Voice Agents, Content Studio (Dubbing), Managed Agents
-- **Credits spent:** about Rs 299
+- **Credits spent:** about Rs 312
 - **Started:** 2026-12-25T18:15:43+05:30
-- **Last updated:** 2026-12-27T17:50:00+05:30
+- **Last updated:** 2026-12-27T18:15:00+05:30
 
 ## Log
 
@@ -292,3 +292,19 @@ drawing is there before the first word, and the tutor points at it like a teache
 - **Measured:** on a local copy. MCP: whole drawing at 1.0 s, voice at 1.5 s, something pointed at in all ten sentences. Drawn on the spot: voice at 6.1 s and 6.6 s, each about 0.3 s after the drawing.
 - **Credits:** about Rs 9.
 - **Tests:** `npm test` ran, 203 passed. Type checks and build passed.
+
+### 2026-12-27 - how you sounded, and a stronger answer you can say along
+Marks tell you whether you were right. They never told you that you stopped for two seconds in the middle, or said "um" three times. Now every spoken answer comes back with its pace, its longest
+pause and its "um"s, and one thing to try next time (`shared/voice.ts`, `worker/practice.ts`, `web/Talk.tsx`).
+
+- **Never a mark:** speaking slowly or with an accent is not a mistake, so none of this touches the score.
+- **Hear it, and say it along:** the stronger answer could only be read. Now Bulbul reads it in English and each sentence lights up as it is said (`POST /api/read`, `web/room.ts`). It uses your minutes, like any
+  other voice, and Stop ends it.
+- **Fixed on the way:** one stronger answer came back as a single sentence of 75 words, which nobody can say in one breath. Sentences are now short: the longest in six tries had 19 words.
+- **Limit:** the microphone ends an answer after 2.8 seconds of quiet, so no longer pause is ever counted.
+- **Sample lessons:** the two on the front page show it too, counted from the same recordings.
+- **Sarvam endpoints:** no new ones. `/speech-to-text` now also returns the time of each word, at the same price.
+- **Measured:** on a local copy, with a computer voice that said "um" twice and "uh" once and stopped for about two seconds: 124 words a minute, a 2.1 second pause and three fillers, in all three runs. The reading voice
+  started 0.8 s after the tap in the last two.
+- **Credits:** about Rs 13.
+- **Tests:** `npm test` ran, 213 passed. Type checks and build passed.

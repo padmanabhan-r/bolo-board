@@ -72,6 +72,8 @@ export interface Script {
   scores?: { correct: number; complete: number; clear: number };
   /** Which yes or no questions get a yes. */
   yes?: (instructions: string) => boolean;
+  /** The time of each word, for answers that ask for it. */
+  words?: { text: string; start: number; end: number }[];
   /** Pages of a document, or null while it is being read. */
   pages?: string[] | null;
   fail?: Record<string, number>;
@@ -115,7 +117,7 @@ export function sarvam(script: Script = {}) {
     if (path.startsWith("/api/app-runtime/")) return Response.json({ url: "wss://call.test/once", reference_id: "ref-1" });
     switch (path) {
       case "/speech-to-text":
-        return Response.json({ transcript: script.transcript ?? "What is RAG?" });
+        return Response.json({ transcript: script.transcript ?? "What is RAG?", ...(body.timestamp_granularity && script.words && { words: script.words }) });
       case "/v2/dictate":
         return Response.json({ text: script.note ?? "Chunking means cutting a document into pieces." });
       case "/translate":

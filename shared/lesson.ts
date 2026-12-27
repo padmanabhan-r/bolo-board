@@ -1,6 +1,7 @@
 // What the page and the server say to each other. During a lesson the server answers with one JSON object per line.
 import type { Drawing } from "./drawing";
 import type { Cue } from "./follow";
+import type { Voice } from "./voice";
 
 export type Mode = "study" | "interview";
 
@@ -28,6 +29,8 @@ export interface Marks {
   clear: number;
   /** Null when the parts could not be checked, so that none is shown as left out. */
   covered: string[] | null;
+  /** How it sounded. Left out when the words came without their times, and in answers saved before 27 December 2026. */
+  voice?: Voice;
 }
 
 export type LessonEvent =
