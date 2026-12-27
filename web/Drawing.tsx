@@ -41,6 +41,8 @@ export interface DrawingProps {
   /** The part being talked about, and the parts an English answer covered. */
   live?: string | null;
   covered?: string[] | null;
+  /** The parts this answer added. They turn from a sketch to ink one after another. */
+  fresh?: string[];
   /** Ink it stroke by stroke instead of all at once. */
   inking?: boolean;
   /** Ink each part only when the tutor gets to it. */
@@ -49,7 +51,7 @@ export interface DrawingProps {
 }
 type State = "covered" | "missed" | null;
 
-export function Drawing({ drawing: original, live, covered, inking, following, onPick }: DrawingProps) {
+export function Drawing({ drawing: original, live, covered, fresh, inking, following, onPick }: DrawingProps) {
   const drawing = useMemo(() => (original.full ? original : enlarge(original)), [original]);
   const shapes = useMemo(() => shapesOf(drawing), [drawing]);
   const ends = useMemo(() => drawing.items.map((item) => (item.kind === "arrow" ? endsOf(item, shapes) : null)), [drawing, shapes]);
@@ -77,7 +79,7 @@ export function Drawing({ drawing: original, live, covered, inking, following, o
         const now = Boolean(live) && (about ? about === live : ends[i]?.to === live);
         return (
           <g key={i} className={["stroke", item.kind, now && "live"].filter(Boolean).join(" ")} style={{ "--n": inked.current.get(i) } as CSSProperties}>
-            {isShape(item) ? <Part shape={item} live={item.id === live} state={stateOf(item.id)} onPick={onPick} /> : draw(item, now, i)}
+            {isShape(item) ? <Part shape={item} live={item.id === live} state={stateOf(item.id)} added={fresh?.indexOf(item.id)} onPick={onPick} /> : draw(item, now, i)}
           </g>
         );
       })}
@@ -142,7 +144,7 @@ function bodyOf({ kind, id, x, y, w, h }: Shape): string {
   return outline(boxed(x, y, w, h), kind === "pill" ? h / 2 : 11, id);
 }
 
-function Part({ shape, live, state, onPick }: { shape: Shape; live: boolean; state: State; onPick?: (shape: Shape) => void }) {
+function Part({ shape, live, state, added = -1, onPick }: { shape: Shape; live: boolean; state: State; added?: number; onPick?: (shape: Shape) => void }) {
   const { kind, x, y, w, h, role, label, mono } = shape;
   const cx = x + w / 2;
   const all = wordsOf(shape);
@@ -156,7 +158,7 @@ function Part({ shape, live, state, onPick }: { shape: Shape; live: boolean; sta
     onKeyDown: (e: KeyboardEvent) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), onPick(shape)),
   };
   return (
-    <g className={["part", live && "live", state].filter(Boolean).join(" ")} {...button}>
+    <g className={["part", live && "live", state, added >= 0 && "added"].filter(Boolean).join(" ")} style={added >= 0 ? ({ "--a": added } as CSSProperties) : undefined} {...button}>
       <path className="body" d={bodyOf(shape)} fill={fill(role)} />
       {kind === "cylinder" && <ellipse className="body" cx={cx} cy={y + 9} rx={w / 2} ry="9" fill={fill(role)} />}
       <text textAnchor="middle" fill={ink(role)} className={mono ? "mono" : undefined}>

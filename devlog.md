@@ -15,9 +15,9 @@
 - **AI models (product):** `saaras:v4`, `bulbul:v4-flash`, `sarvam-105b-conversations`, `sarvam-prism`, `embeddinggemma-2`, `deepseekv4.1-flash-1214`, `deepseekv4.1-flash-1017`
 - **Track:** Learn a New Skill
 - **Sarvam products used:** Saaras v4, Bulbul v4 Flash, Sarvam 105B, Prism, Embeddings, Document AI, Token Factory, Mayura, Dictate, Voice Agents, Content Studio (Dubbing), Managed Agents
-- **Credits spent:** about Rs 278
+- **Credits spent:** about Rs 282
 - **Started:** 2026-12-25T18:15:43+05:30
-- **Last updated:** 2026-12-26T17:02:00+05:30
+- **Last updated:** 2026-12-27T08:05:00+05:30
 
 ## Log
 
@@ -249,3 +249,15 @@ dashes: "You said 2 of 7 parts" (`web/Moment.tsx`, `web/gaps.ts`, `web/Welcome.t
 - **Also:** a new cover picture for this repository and for shared links (`assets/src/cover.tsx`), drawn by the app's own code.
 - **Checked:** laptop, tablet and phone screens down to 375 by 667, with nothing running off the side.
 - **Tests:** `npm test` ran, 182 passed. Type checks and build passed.
+
+### 2026-12-27 - your second try, beside your first
+Saying it again now shows what changed. The marks box reads "First try: 1 of 9 parts, 5.4 out of 10. Now: 4 of 9, 8.5 out of 10", and a notch on each bar shows where the first try was. On the
+drawing, the parts just added turn from dashes to ink, one after another (`shared/tries.ts`, `web/room.ts`, `web/Talk.tsx`, `web/Drawing.tsx`).
+
+- **Decision:** the words always compare with the first try, however many follow. A lower score is said just as plainly.
+- **When parts can't be compared:** if either answer could not be checked against the drawing, only the marks are set side by side.
+- **Saved sessions:** the comparison is there when an old session is opened again. It uses marks that were already kept, so it adds no call and no cost.
+- **On a phone:** the list of new parts is left out, so the drawing keeps its room. The ticks show them.
+- **Measured:** one question and two answers on a local copy, with a computer voice as the learner. Those are the numbers above.
+- **Credits:** about Rs 4, estimated.
+- **Tests:** `npm test` ran, 187 passed. Type checks and build passed.

@@ -2,6 +2,7 @@
 import { added } from "../shared/added";
 import { useEffect, useRef, useState } from "react";
 import { MAX_CLIP_SECONDS, MAX_PRACTICE_SECONDS, WIKIPEDIA, type Marks } from "../shared/lesson";
+import type { Since } from "../shared/tries";
 import { Icon } from "./Icons";
 import type { Lesson, Room, Step } from "./room";
 import { api } from "./api";
@@ -43,7 +44,7 @@ export function Conversation({ room, language, greeting }: { room: Room; languag
 }
 
 function Exchange({ step, session, language, speaking, busy }: { step: Step; session: string | null; language: string; speaking: number | null; busy: boolean }) {
-  const { kind, heard, said, marks, sources, stronger, problem } = step;
+  const { kind, heard, said, marks, since, sources, stronger, problem } = step;
   return (
     <>
       {kind !== "question" && (heard || busy) && (
@@ -51,7 +52,7 @@ function Exchange({ step, session, language, speaking, busy }: { step: Step; ses
           {heard || "Listening back…"}
         </p>
       )}
-      {marks && <Result marks={marks} />}
+      {marks && <Result marks={marks} since={since} />}
       {said.length > 0 && kind !== "question" && (
         <div className="balloon tutor" lang={language}>
           <p>
@@ -150,11 +151,11 @@ const Thinking = ({ label }: { label: string }) => (
 
 /** Whole marks lose the ".0". */
 const mark = (n: number) => String(Math.round(n * 10) / 10);
-function Result({ marks }: { marks: Marks }) {
+function Result({ marks, since }: { marks: Marks; since: Since | null }) {
   const rows = [
-    ["Correct", marks.correct],
-    ["Complete", marks.complete],
-    ["Clear", marks.clear],
+    ["Correct", "correct"],
+    ["Complete", "complete"],
+    ["Clear", "clear"],
   ] as const;
   return (
     <section className="result" aria-label={`${mark(marks.total)} out of 10`}>
@@ -162,18 +163,31 @@ function Result({ marks }: { marks: Marks }) {
         <strong>{mark(marks.total)}</strong> out of 10
       </p>
       <dl>
-        {rows.map(([name, value]) => (
+        {rows.map(([name, key]) => (
           <div key={name}>
             <dt>{name}</dt>
             <dd>
               <span className="meter">
-                <span style={{ width: `${value * 10}%` }} />
+                <span style={{ width: `${marks[key] * 10}%` }} />
+                {since && <i style={{ left: `${since.first[key] * 10}%` }} />}
               </span>
-              {mark(value)}
+              {mark(marks[key])}
             </dd>
           </div>
         ))}
       </dl>
+      {since && (
+        <p className="since">
+          <span>
+            First try: {since.parts && `${since.parts.before} of ${since.parts.all} parts, `}
+            {mark(since.first.total)} out of 10.
+          </span>{" "}
+          <strong>
+            Now: {since.parts && `${since.parts.now} of ${since.parts.all}, `}
+            {mark(marks.total)} out of 10.
+          </strong>
+        </p>
+      )}
     </section>
   );
 }

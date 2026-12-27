@@ -19,7 +19,7 @@ interface Props {
 export function BoardPanel({ room, onShow, onPick, onBroken }: Props) {
   const { pages, shown, live } = room;
   const page = pages[shown]!;
-  const { board, marks, topic, state } = page;
+  const { board, marks, since, topic, state } = page;
   const [large, setLarge] = useState(false);
   const [zoomed, setZoomed] = useState(false);
   const shell = useRef<HTMLDialogElement>(null);
@@ -32,12 +32,12 @@ export function BoardPanel({ room, onShow, onPick, onBroken }: Props) {
   }, [large]);
 
   const picture = !board ? null : board.kind === "sketch" ? (
-    <Drawing key={page.key} drawing={board.drawing} live={isLast ? live : null} covered={marks?.covered ?? null} inking={page.inking && !marks} following={following} onPick={onPick} />
+    <Drawing key={page.key} drawing={board.drawing} live={isLast ? live : null} covered={marks?.covered ?? null} fresh={page.inking ? page.fresh : undefined} inking={page.inking && !marks} following={following} onPick={onPick} />
   ) : (
     <Picture key={page.key} board={board} onBroken={() => onBroken(page)} />
   );
   const words = board && (board.kind === "sketch" ? board.drawing.caption : board.caption);
-  const caption = marks?.covered && board?.kind === "sketch" ? <Covered shapes={shapesOf(board.drawing)} covered={marks.covered} /> : words && <p className="caption">{words}</p>;
+  const caption = marks?.covered && board?.kind === "sketch" ? <Covered shapes={shapesOf(board.drawing)} covered={marks.covered} added={since?.added ?? []} /> : words && <p className="caption">{words}</p>;
 
   return (
     <section className={`panel board${following ? " following" : ""}${marks ? " marked" : ""}`} aria-label="Board">
@@ -110,17 +110,26 @@ export function BoardPanel({ room, onShow, onPick, onBroken }: Props) {
 }
 
 /** What an English answer talked about, and what to add next time, by name. */
-function Covered({ shapes, covered }: { shapes: Shape[]; covered: string[] }) {
-  const missed = shapes.filter((s) => !covered.includes(s.id)).map((s) => s.label.replaceAll("\n", " ").replace(/\?$/, ""));
+function Covered({ shapes, covered, added }: { shapes: Shape[]; covered: string[]; added: string[] }) {
+  const names = (some: Shape[]) => some.map((s) => s.label.replaceAll("\n", " ").replace(/\?$/, ""));
+  const missed = names(shapes.filter((s) => !covered.includes(s.id)));
+  const gained = names(shapes.filter((s) => added.includes(s.id)));
+  const isNew = gained.length > 0 && (
+    <span className="gained">
+      <strong>New this time:</strong> {gained.slice(0, 3).join(", ")}
+      {gained.length > 3 && ` and ${gained.length - 3} more`}.{" "}
+    </span>
+  );
   const some = missed.slice(0, 3);
   const more = missed.length - some.length;
   return (
     <p className="caption covered">
       {missed.length === 0 ? (
-        "You talked about every part of the drawing."
+        <>You talked about every part of the drawing. {isNew}</>
       ) : (
         <>
-          You covered {shapes.length - missed.length} of {shapes.length} parts. <strong>{shapes.length === missed.length ? "Start with" : "Add"}:</strong> {some.join(", ")}
+          You covered {shapes.length - missed.length} of {shapes.length} parts. {isNew}
+          <strong>{shapes.length === missed.length ? "Start with" : "Add"}:</strong> {some.join(", ")}
           {more > 0 && ` and ${more} more`}.
         </>
       )}

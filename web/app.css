@@ -149,9 +149,13 @@ button:disabled { cursor: default; }
 @media (prefers-reduced-motion: no-preference) {
   .inking .stroke { animation: ink 0.5s var(--ease) calc(var(--n) * 95ms) backwards; }
   .inking .path[pathLength] { stroke-dasharray: 1; animation: trace 0.55s ease-out calc(var(--n) * 95ms) backwards; }
+  .part.added .body { animation: unsketch 0.5s var(--ease) calc(0.5s + var(--a) * 0.28s) backwards; }
+  .part.added .tick > * { transform-origin: 0 0; animation: pop 0.45s var(--ease) calc(0.75s + var(--a) * 0.28s) backwards; }
   .sketching path, .sketching rect { stroke-dasharray: 14 10; animation: pencil 1.6s linear infinite; }
 }
 @keyframes ink { from { opacity: 0; filter: blur(3px); } }
+@keyframes unsketch { from { fill: var(--board); stroke: var(--ink-soft); stroke-width: 2; stroke-dasharray: 7 6; } }
+@keyframes pop { from { opacity: 0; scale: 2.4; } }
 @keyframes trace { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
 @keyframes pencil { to { stroke-dashoffset: -48; } }
 
@@ -221,14 +225,18 @@ dialog.large .canvas.zoomed > .drawing, dialog.large .canvas.zoomed > .mermaid {
 }
 @keyframes think { 0%, 60%, 100% { opacity: 0.25; } 30% { opacity: 1; } }
 .problem { background: #fff; border: 2px solid var(--red-deep); color: var(--red-deep); border-radius: 8px; padding: 0.7rem 1rem; font-weight: 550; flex: none; }
-.result { flex: none; background: #fff; border: var(--line); border-radius: 8px; padding: 0.9rem 1.2rem; display: grid; grid-template-columns: auto 1fr; gap: 1.4rem; align-items: center; }
+.result { flex: none; background: #fff; border: var(--line); border-radius: 8px; padding: 0.9rem 1.2rem; display: grid; grid-template-columns: auto 1fr; gap: 0.7rem 1.4rem; align-items: center; }
 .result .total { display: grid; font-weight: 600; line-height: 1.2; }
 .result .total strong { font: 800 2.75rem/1 var(--title); }
 .result dl { display: grid; gap: 0.3rem; }
 .result dl div { display: grid; grid-template-columns: 5.2rem 1fr; align-items: center; }
 .result dd { display: flex; align-items: center; gap: 0.6rem; font-weight: 600; font-variant-numeric: tabular-nums; }
-.meter { flex: 1; min-width: 3rem; height: 10px; border-radius: 0 5px 5px 0; background: #e6e8f0; overflow: hidden; }
+.meter { position: relative; flex: 1; min-width: 3rem; height: 10px; border-radius: 0 5px 5px 0; background: #e6e8f0; overflow: hidden; }
 .meter span { display: block; height: 100%; background: #2f6fe4; border-radius: 0 5px 5px 0; }
+/* Where the first try was. */
+.meter i { position: absolute; inset-block: 0; width: 3px; margin-left: -3px; background: var(--ink); }
+.result .since { grid-column: 1 / -1; border-top: 2px solid var(--hair); padding-top: 0.6rem; line-height: 1.4; }
+.since > * { display: inline-block; }
 .stronger { flex: none; background: var(--marigold-pale); border: var(--line); border-radius: 8px; padding: 0.7rem 1.2rem; }
 .stronger summary { display: flex; align-items: center; justify-content: space-between; font-weight: 700; cursor: pointer; list-style: none; min-height: 32px; }
 .stronger summary::-webkit-details-marker { display: none; }
@@ -381,6 +389,8 @@ legend small { color: var(--ink-soft); white-space: nowrap; }
   .welcome .dock .other ~ .free { display: none; }
   .caption { font-size: 0.9375rem; padding: 0.3rem 0.65rem; }
   .talk { gap: 0.75rem; }
+  /* The ticks show these, and the drawing needs the room. */
+  .covered .gained { display: none; }
   .balloon { font-size: 1.0625rem; padding: 0.7rem 1rem; border-radius: 20px; }
   .start { padding: 1.25rem; justify-content: flex-start; }
   .start h1 { font-size: 1.75rem; }

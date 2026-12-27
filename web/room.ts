@@ -3,6 +3,7 @@
 import { cuesFor, type Cue } from "../shared/follow";
 import { shapesOf } from "../shared/drawing";
 import { MAX_CLIP_SECONDS, MAX_PRACTICE_SECONDS, TRY, type Board, type ErrorCode, type Exchange, type LessonEvent, type Marks, type Mode, type Scene, type Topic } from "../shared/lesson";
+import { sinceFirst, type Since } from "../shared/tries";
 import { ApiError, api, streamLesson } from "./api";
 import { Player, fromBase64 } from "./player";
 import { MicError, listen, prepare, type Listening, type MicProblem } from "./recorder";
@@ -19,6 +20,8 @@ export interface Step {
   whole: boolean;
   stronger: string;
   marks: Marks | null;
+  /** How it compares with the first answer to the same question. */
+  since: Since | null;
   sources: string[];
   problem: Problem | null;
 }
@@ -29,6 +32,11 @@ export interface Page {
   /** waiting: a picture is on its way. none: nothing could be drawn. hidden: an interview question still to be answered. */
   state: "waiting" | "ready" | "none" | "hidden";
   marks: Marks | null;
+  /** The first marks this question got, and what the latest answer changed. */
+  first: Marks | null;
+  since: Since | null;
+  /** The parts the latest answer covered and the one before it did not. */
+  fresh: string[];
   inking: boolean;
   /** Being drawn along with the voice. */
   following: boolean;
@@ -56,6 +64,15 @@ const fresh = (mode: Mode): Room => ({ phase: "idle", hearing: null, ready: fals
 /** A second of quiet ends a question. An answer has room for thinking. */
 const QUIET = { ask: 1.3, practice: 2.8 };
 let keys = 0;
+
+const blank = (topic: Topic, change: Partial<Page>): Page => ({ key: ++keys, topic, board: null, state: "none", marks: null, first: null, since: null, fresh: [], inking: false, following: false, ...change });
+/** Puts an answer's marks on the page, beside the first ones it got. */
+function marked(page: Page, marks: Marks | null): Page {
+  if (!marks) return { ...page, marks, since: null, fresh: [] };
+  if (!page.first) return { ...page, marks, first: marks, since: null, fresh: [] };
+  const last = page.marks ?? page.first;
+  return { ...page, marks, since: sinceFirst(page.first, marks, page.board), fresh: sinceFirst(last, marks, page.board).added };
+}
 
 export class Lesson {
   room: Room = fresh("study");
@@ -95,14 +112,13 @@ export class Lesson {
     const steps: Step[] = [];
     const pages: Page[] = [];
     for (const e of exchanges) {
-      if (e.topic && e.kind !== "practice") pages.push({ key: ++keys, topic: e.topic, board: e.board, state: e.board ? "ready" : e.kind === "question" ? "hidden" : "none", marks: null, inking: false, following: false });
+      if (e.topic && e.kind !== "practice") pages.push(blank(e.topic, { board: e.board, state: e.board ? "ready" : e.kind === "question" ? "hidden" : "none" }));
       const page = pages.at(-1);
       if (page && e.kind === "practice") {
-        page.marks = e.marks;
-        if (e.board) page.board = e.board;
-        page.state = page.board ? "ready" : "none";
+        const board = e.board ?? page.board;
+        pages[pages.length - 1] = marked({ ...page, board, state: board ? "ready" : "none" }, e.marks);
       }
-      steps.push({ key: ++keys, kind: e.kind, heard: e.heard, said: e.said ? [e.said] : [], cues: [], whole: true, stronger: e.stronger, marks: e.marks, sources: e.sources, problem: null });
+      steps.push({ key: ++keys, kind: e.kind, heard: e.heard, said: e.said ? [e.said] : [], cues: [], whole: true, stronger: e.stronger, marks: e.marks, since: e.marks && e.kind === "practice" ? (pages.at(-1)?.since ?? null) : null, sources: e.sources, problem: null });
     }
     this.#set({ ...fresh(mode), sessionId: id, steps, pages, shown: Math.max(0, pages.length - 1) });
   }
@@ -121,7 +137,7 @@ export class Lesson {
   /** Puts the front page's question on the board. The microphone waits for its own tap. */
   tryIt(language: string) {
     this.begin("interview");
-    this.#set({ free: { kind: "answer", language }, pages: [{ key: ++keys, topic: TRY, board: null, state: "hidden", marks: null, inking: true, following: false }] });
+    this.#set({ free: { kind: "answer", language }, pages: [blank(TRY, { state: "hidden", inking: true })] });
   }
 
   /** A clean board for one question from someone signed out. */
@@ -296,7 +312,7 @@ export class Lesson {
       case "heard":
         return this.#last({ heard: event.text });
       case "topic": {
-        const page: Page = { key: ++keys, topic: event.topic, board: null, state: event.drawing ? "waiting" : "hidden", marks: null, inking: true, following: true };
+        const page = blank(event.topic, { state: event.drawing ? "waiting" : "hidden", inking: true, following: true });
         return this.#set({ pages: [...pages, page], shown: pages.length });
       }
       case "board": {
@@ -314,10 +330,10 @@ export class Lesson {
       case "practice":
         return this.#set({ invited: true });
       case "marks": {
-        const page = pages.at(-1);
-        if (page) this.#page(page.key, { marks: event.marks });
+        const page = pages.at(-1) && marked(pages.at(-1)!, event.marks);
+        if (page) this.#page(page.key, page);
         this.#set({ shown: pages.length - 1 });
-        return this.#last({ marks: event.marks });
+        return this.#last({ marks: event.marks, since: page?.since ?? null });
       }
       case "stronger":
         return this.#last({ stronger: event.text });
@@ -362,7 +378,7 @@ export class Lesson {
     // A failed try makes way for the next one.
     const kept = this.room.steps.filter((s) => !s.problem || s.said.length || s.heard);
     const pages = this.room.pages.map((p) => (p.following ? { ...p, following: false } : p));
-    this.#set({ pages, steps: [...kept, { key: ++keys, kind, heard, said: [], cues: [], whole: false, stronger: "", marks: null, sources: [], problem: null }] });
+    this.#set({ pages, steps: [...kept, { key: ++keys, kind, heard, said: [], cues: [], whole: false, stronger: "", marks: null, since: null, sources: [], problem: null }] });
   }
   #last(change: Partial<Step>) {
     const { steps } = this.room;
