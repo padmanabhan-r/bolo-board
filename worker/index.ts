@@ -9,7 +9,7 @@ import { askAgain, askNext, type Source } from "./coach";
 import { Files } from "./files";
 import { byId, examplesFor, isAI } from "./knowledge";
 import { drawPicture, teach, type Before, type Clip, type Learner, type Send } from "./lesson";
-import { CALLS_AT_ONCE, CALL_HOLD, agentFrom, callAddress, callRupees, linesFrom, review } from "./live";
+import { CALLS_AT_ONCE, CALLS_A_DAY, CALL_HOLD, agentFrom, callAddress, callRupees, linesFrom, review } from "./live";
 import { Planner, WEEK_HOLD } from "./planner";
 import { stillMissed } from "./missed";
 import { mark } from "./practice";
@@ -27,7 +27,7 @@ export interface Env {
   /** Switches on Google sign-in when both are set. */
   GOOGLE_CLIENT_ID?: string;
   GOOGLE_CLIENT_SECRET?: string;
-  /** Switches on a second way in, for people who were given the code. */
+  /** The way in on a copy without Google sign-in. With it, the code does nothing. */
   INVITE_CODE?: string;
   /** Switch on live interviews when both are set. The agent is written org/workspace/app. */
   SARVAM_VOICE_AGENTS_API_KEY?: string;
@@ -53,6 +53,7 @@ const STATUS: Record<ErrorCode, number> = {
   unreadable: 415,
   not_found: 404,
   clip_limit: 409,
+  calls_used_up: 429,
   failed: 500,
 };
 const refuse = (code: ErrorCode) => json({ error: code }, STATUS[code]);
@@ -210,13 +211,16 @@ async function me(call: Call): Promise<Me> {
   const [person, open] = await Promise.all([id ? store.person(id) : null, store.open()]);
   const visitor = person ? "" : await visitorOf(call);
   const [tryOpen, askOpen] = await Promise.all((["answer", "question"] as const).map(async (kind) => !person && (await store.canFree(kind, visitor)))) as [boolean, boolean];
+  const [canCall, dubLeft] = person
+    ? await Promise.all([store.canCall(person.id, Date.now(), CALL_HOLD.rupees, CALLS_A_DAY), new Clips(store, env.FILES, new Sarvam(env.SARVAM_API_KEY), new Files(store, env.FILES, new Sarvam(env.SARVAM_API_KEY))).left(person.id)])
+    : [false, 0];
   const { name = "", email = "", picture = "", language = "", goal = "", agreed = false, secondsLeft = 0 } = person ?? {};
-  return { signedIn: Boolean(person), name, email, picture, language, goal, agreed, secondsLeft, google: googleFrom(call) !== null, invite: Boolean(env.INVITE_CODE), invited: Boolean(person?.invited), planner: Boolean(env.PLANNER_AGENT), live: !agentFrom(env) ? null : person?.invited ? "ready" : "invite", open, tryOpen, askOpen };
+  return { signedIn: Boolean(person), name, email, picture, language, goal, agreed, secondsLeft, google: googleFrom(call) !== null, invite: Boolean(env.INVITE_CODE) && !googleFrom(call), planner: Boolean(env.PLANNER_AGENT), live: !agentFrom(env) ? null : canCall ? "ready" : "full", dubLeft, open, tryOpen, askOpen };
 }
 
 async function invite(call: Call): Promise<Response> {
   const { request, env, store, origin } = call;
-  if (!env.INVITE_CODE) throw new Refusal();
+  if (!env.INVITE_CODE || googleFrom(call)) throw new Refusal();
   const { code } = await body(request);
   const minute = Math.floor(Date.now() / 60_000);
   if (await store.tooManyWrongCodes(minute)) throw new Refusal("busy");
@@ -224,12 +228,7 @@ async function invite(call: Call): Promise<Response> {
     await store.wrongCode(minute);
     throw new Refusal("wrong_code");
   }
-  // With sign-in on, a code opens the extras on the account someone already has. It never makes a new one with fresh minutes.
-  const mine = await whoIs(request, env.SESSION_SECRET);
-  const person = mine ? await store.person(mine) : null;
-  if (googleFrom(call) && !person) throw new Refusal("not_signed_in");
-  const id = person?.id ?? (await store.signIn(await subjectFor(env.SESSION_SECRET, `invite:${crypto.randomUUID()}`)));
-  await store.setInvited(id);
+  const id = await store.signIn(await subjectFor(env.SESSION_SECRET, `invite:${crypto.randomUUID()}`));
   return json({ ok: true }, 200, { "set-cookie": await sessionCookie(env.SESSION_SECRET, id, origin) });
 }
 
@@ -399,7 +398,7 @@ async function spokenNote({ request, env, store }: Call, person: Person, files: 
 
 /** Dubs a clip. The page cuts the sound out of the file first, so its length can be measured here. */
 async function addClip({ request }: Call, person: Person, clips: Clips): Promise<Response> {
-  if (!person.invited || !person.agreed) throw new Refusal();
+  if (!person.agreed) throw new Refusal();
   if (Number(request.headers.get("content-length") ?? 0) > MAX_BODY) throw new Refusal("too_long");
   const form = await request.formData().catch(() => null);
   const language = languageFor(form?.get("language"));
@@ -487,10 +486,11 @@ async function meaning({ request, env, store }: Call, person: Person): Promise<R
 /** Books a live interview. They agree to Sarvam's recording each time, because it cannot be switched off. */
 async function startCall({ request, env, store }: Call, person: Person): Promise<Response> {
   const { recorded } = await body(request);
-  if (!agentFrom(env) || !person.invited || !person.agreed || recorded !== true) throw new Refusal();
+  if (!agentFrom(env) || !person.agreed || recorded !== true) throw new Refusal();
+  if (!(await store.canCall(person.id, Date.now(), CALL_HOLD.rupees, CALLS_A_DAY))) throw new Refusal("calls_used_up");
   const [files, progress] = await Promise.all([store.files(person.id), store.progress(person.id)]);
   const id = crypto.randomUUID();
-  const hold = await store.hold(person.id, CALL_HOLD.seconds, CALL_HOLD.rupees, { id, mode: "interview", language: person.language || "en-IN" });
+  const hold = await store.hold(person.id, CALL_HOLD.seconds, CALL_HOLD.rupees, { id, mode: "interview", language: person.language || "en-IN" }, store.shared);
   if (typeof hold === "string") throw new Refusal(hold);
   if (!(await store.makeCall(id, person.id, Date.now(), (MAX_CALL_SECONDS + 60) * 1000, CALLS_AT_ONCE))) {
     await store.settle(hold, 0, 0);

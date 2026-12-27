@@ -1,4 +1,4 @@
-// Lecture clips: up to a minute of someone teaching, dubbed into the learner's own language by Sarvam. The new words also go
+// Lecture clips: a short piece of someone teaching, dubbed into the learner's own language by Sarvam. The new words also go
 // into the learner's notes, so the tutor can teach from them. The voice is one of Sarvam's own; nobody's voice is copied.
 import { languageFor, type LanguageCode } from "../shared/languages";
 import { MAX_DUB_SECONDS, type DubbedClip, type ErrorCode } from "../shared/lesson";
@@ -6,8 +6,8 @@ import type { Files } from "./files";
 import { DUB_PER_SECOND, type Sarvam } from "./sarvam";
 import type { ClipRow, Store } from "./store";
 
-/** Dubbing is the dearest thing here, so everyone together gets this much. */
-export const DUB_SECONDS_FOR_EVERYONE = 240;
+/** Dubbing is the dearest thing here, so everyone together gets this much a day. */
+export const DUB_SECONDS_A_DAY = 80;
 const GIVE_UP_AFTER = 20 * 60_000;
 
 const where = (personId: string, id: string) => `${personId}/clips/${id}.wav`;
@@ -29,6 +29,12 @@ export class Clips {
     readonly files: Files,
   ) {}
 
+  /** Seconds this person can still have dubbed today. */
+  async left(personId: string): Promise<number> {
+    const { mine, today, rupees } = await this.store.dubbed(personId, Date.now());
+    return Math.max(0, Math.floor(Math.min(MAX_DUB_SECONDS - mine, DUB_SECONDS_A_DAY - today, (this.store.shared - rupees) / DUB_PER_SECOND)));
+  }
+
   async list(personId: string): Promise<DubbedClip[]> {
     const open = (await this.store.clips(personId)).filter((c) => c.status === "dubbing" || c.status === "saving");
     await Promise.all(open.map((c) => this.advance(personId, c).catch((error) => console.error("A clip got stuck:", error instanceof Error ? error.message : error))));
@@ -39,9 +45,9 @@ export class Clips {
     // Sarvam counts whole seconds.
     const seconds = Math.ceil(length);
     const id = crypto.randomUUID();
-    if (!(await this.store.bookClip({ id, personId, name, language: to, seconds }, Date.now(), MAX_DUB_SECONDS, DUB_SECONDS_FOR_EVERYONE))) return "clip_limit";
+    if (!(await this.store.bookClip({ id, personId, name, language: to, seconds }, Date.now(), MAX_DUB_SECONDS, DUB_SECONDS_A_DAY))) return "clip_limit";
     const rupees = seconds * DUB_PER_SECOND;
-    if (!(await this.store.spend(rupees))) {
+    if (!(await this.store.spend(rupees, this.store.shared))) {
       await this.store.dropClip(id);
       return "busy";
     }

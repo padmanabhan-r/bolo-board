@@ -71,6 +71,7 @@ export type ErrorCode =
   | "unreadable"
   | "not_found"
   | "clip_limit"
+  | "calls_used_up"
   | "failed";
 
 export interface Me {
@@ -85,10 +86,10 @@ export interface Me {
   /** Which ways in are switched on. */
   google: boolean;
   invite: boolean;
-  /** Live interviews: ready, only for people with an invite code, or switched off. */
-  live: "ready" | "invite" | null;
-  /** Dubbing a clip costs the most, so it is for people with an invite code. */
-  invited: boolean;
+  /** Live interviews: ready, none left for today, or switched off. */
+  live: "ready" | "full" | null;
+  /** Seconds of a recording this person can still have dubbed today. */
+  dubLeft: number;
   /** Whether the study planner is switched on. */
   planner: boolean;
   /** False when the lesson credits have run out for everyone. */
@@ -186,7 +187,7 @@ export const TRIAL_SECONDS = 5 * 60;
 /** Sarvam transcribes at most 30 seconds at a time, so longer answers are sent in pieces. */
 export const MAX_CLIP_SECONDS = 28;
 /** Dubbing for each person, in all. */
-export const MAX_DUB_SECONDS = 60;
+export const MAX_DUB_SECONDS = 20;
 export const MAX_PRACTICE_SECONDS = 90;
 /** What anyone can answer on the front page. It is the question of the sample lesson, whose drawing is ready. */
 export const TRY: Topic = { id: "", question: "How does a vaccine protect you from a virus you have never met?", area: "Health and medicine" };

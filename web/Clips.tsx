@@ -1,4 +1,4 @@
-// Lecture clips: a minute of someone teaching, heard again in the learner's own language.
+// Lecture clips: a short piece of someone teaching, heard again in the learner's own language.
 import { useEffect, useRef, useState } from "react";
 import { languageFor } from "../shared/languages";
 import { MAX_DUB_SECONDS, type DubbedClip, type Me } from "../shared/lesson";
@@ -40,7 +40,9 @@ export function Clips({ me, onReady }: { me: Me; onReady: () => void }) {
     return () => clearInterval(timer);
   }, [working]);
 
-  const left = MAX_DUB_SECONDS - (clips ?? []).filter((c) => c.status !== "failed").reduce((sum, c) => sum + c.seconds, 0);
+  // What this person has left, or what everyone has left today if that is less.
+  const mine = MAX_DUB_SECONDS - (clips ?? []).filter((c) => c.status !== "failed").reduce((sum, c) => sum + c.seconds, 0);
+  const left = Math.min(mine, me.dubLeft);
   const add = async (file: File | undefined) => {
     if (!file || busy) return;
     setBusy(true);
@@ -56,7 +58,7 @@ export function Clips({ me, onReady }: { me: Me; onReady: () => void }) {
   return (
     <>
       <h2>Lecture clips</h2>
-      <p className="note">Add a recording of someone teaching. Its first minute comes back spoken in {language}, and the words join your notes.</p>
+      <p className="note">Add a recording of someone teaching. Its first {MAX_DUB_SECONDS} seconds come back spoken in {language}, and the words join your notes.</p>
       {problem && (
         <p className="problem" role="alert">
           {problem}
@@ -90,37 +92,35 @@ export function Clips({ me, onReady }: { me: Me; onReady: () => void }) {
           ))}
         </ul>
       )}
-      {!me.invited ? (
+      {clips && left < 5 && mine >= 5 && (
         <>
-          <p className="note">Dubbing is open to people who came in with an invite code. Here is what it does.</p>
+          <p className="note">The dubbing is all used for now. Try again tomorrow. Here is what it does.</p>
           <ClipExample />
         </>
-      ) : (
-        clips &&
-        left >= 5 && (
-          <>
-            <input
-              ref={picker}
-              type="file"
-              className="hidden"
-              tabIndex={-1}
-              aria-label="Recording to add"
-              accept="audio/*,video/mp4,video/quicktime,video/webm"
-              onChange={(e) => {
-                void add(e.target.files?.[0]);
-                e.target.value = "";
-              }}
-            />
-            <button className="plain" disabled={busy || working || !me.open} onClick={() => picker.current?.click()}>
-              <Icon name="upload" size={18} /> {busy ? "Sending it…" : "Add a recording"}
-            </button>
-            <p className="note">
-              {left < MAX_DUB_SECONDS ? `${Math.floor(left)} seconds left. ` : ""}Only add recordings you are allowed to use. The voice you hear is Sarvam's, never a copy of the speaker's.
-            </p>
-          </>
-        )
       )}
-      {me.invited && clips && left < 5 && <p className="note">You have used your minute of dubbing.</p>}
+      {clips && left >= 5 && (
+        <>
+          <input
+            ref={picker}
+            type="file"
+            className="hidden"
+            tabIndex={-1}
+            aria-label="Recording to add"
+            accept="audio/*,video/mp4,video/quicktime,video/webm"
+            onChange={(e) => {
+              void add(e.target.files?.[0]);
+              e.target.value = "";
+            }}
+          />
+          <button className="plain" disabled={busy || working || !me.open} onClick={() => picker.current?.click()}>
+            <Icon name="upload" size={18} /> {busy ? "Sending it…" : "Add a recording"}
+          </button>
+          <p className="note">
+            {left < MAX_DUB_SECONDS ? `${Math.floor(left)} seconds left. ` : ""}Only add recordings you are allowed to use. The voice you hear is Sarvam's, never a copy of the speaker's.
+          </p>
+        </>
+      )}
+      {clips && mine < 5 && <p className="note">You have used your {MAX_DUB_SECONDS} seconds of dubbing.</p>}
     </>
   );
 }

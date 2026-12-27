@@ -12,7 +12,6 @@ export interface Person {
   goal: string;
   agreed: boolean;
   secondsLeft: number;
-  invited: boolean;
 }
 export interface Session {
   id: string;
@@ -52,6 +51,9 @@ export interface Passage {
   score: number;
 }
 
+/** The day turns at midnight UTC, for every daily limit. */
+const dayStart = (now: number) => now - (now % 86_400_000);
+
 /** Less than this is too short for a question and its answer. */
 const SHORTEST_TURN = 15;
 const MISSED = "SELECT id, topic, board, explanation, parts, tries, due_at AS dueAt FROM missed WHERE person_id = ?";
@@ -62,12 +64,11 @@ interface MissedRow extends Pick<Missed, "id" | "explanation" | "tries" | "dueAt
 }
 const missedFrom = (r: MissedRow | null): Missed | null => r && { ...r, topic: JSON.parse(r.topic) as Topic, board: JSON.parse(r.board) as Board, parts: JSON.parse(r.parts) as Part[] };
 const read = <T>(text: string | null): T | null => (text ? (JSON.parse(text) as T) : null);
-const PERSON = "SELECT id, name, email, picture, language, goal, agreed_at, seconds_used, invited FROM people WHERE id = ?";
+const PERSON = "SELECT id, name, email, picture, language, goal, agreed_at, seconds_used FROM people WHERE id = ?";
 const FILES = "SELECT id, name, kind, status, pages, summary, job_id AS jobId FROM files WHERE person_id = ? ORDER BY created_at DESC, rowid DESC";
 const SESSION = "SELECT id, mode, language, title FROM sessions WHERE id = ? AND person_id = ?";
 const EXCHANGES = "SELECT kind, heard, said, stronger, topic, board, marks, sources FROM exchanges WHERE session_id = ? ORDER BY id";
-interface PersonRow extends Omit<Person, "agreed" | "secondsLeft" | "invited"> {
-  invited: number;
+interface PersonRow extends Omit<Person, "agreed" | "secondsLeft"> {
   agreed_at: string | null;
   seconds_used: number;
 }
@@ -77,7 +78,7 @@ interface ExchangeRow extends Pick<Exchange, "kind" | "heard" | "said" | "strong
   marks: string | null;
   sources: string | null;
 }
-/** Trials stop here each day, and once this share of the budget is gone, so people who sign in still have some. */
+/** Trials stop here each day. They, live interviews and dubbing stop once this share of the budget is gone, so ordinary lessons still have some. */
 const TRIALS_A_DAY = 20;
 const TRIALS_EACH = 3;
 const TRIAL_SHARE = 0.75;
@@ -90,7 +91,7 @@ export type Free = keyof typeof FREE;
 /** Each kind is counted beside trials, under its own mark. The codes themselves never hold a colon. */
 const left = ({ mark, day }: (typeof FREE)[Free]) => `(SELECT COALESCE(SUM(count), 0) FROM trials WHERE day = ?1 AND visitor LIKE '${mark}%') < ${day}`;
 
-const personFrom = ({ agreed_at, seconds_used, invited, ...rest }: PersonRow): Person => ({ ...rest, invited: Boolean(invited), agreed: Boolean(agreed_at), secondsLeft: Math.max(0, FREE_SECONDS - seconds_used) });
+const personFrom = ({ agreed_at, seconds_used, ...rest }: PersonRow): Person => ({ ...rest, agreed: Boolean(agreed_at), secondsLeft: Math.max(0, FREE_SECONDS - seconds_used) });
 const exchangeFrom = (r: ExchangeRow): Exchange => ({ ...r, topic: read<Topic>(r.topic), board: read<Board>(r.board), marks: read<Marks>(r.marks), sources: read<string[]>(r.sources) ?? [] });
 const write = (value: unknown) => (value == null ? null : JSON.stringify(value));
 
@@ -99,6 +100,10 @@ export class Store {
     readonly db: D1Database,
     readonly budget: number,
   ) {}
+  /** The part of the budget that everything except ordinary lessons shares. */
+  get shared(): number {
+    return this.budget * TRIAL_SHARE;
+  }
 
   // People
 
@@ -192,7 +197,8 @@ export class Store {
       this.db.prepare("DELETE FROM sessions WHERE person_id = ?").bind(id),
       this.db.prepare("DELETE FROM passages WHERE person_id = ?").bind(id),
       this.db.prepare("DELETE FROM files WHERE person_id = ?").bind(id),
-      this.db.prepare("DELETE FROM calls WHERE person_id = ?").bind(id),
+      // Still counted in the day's calls, but no longer anyone's.
+      this.db.prepare("UPDATE calls SET person_id = '' WHERE person_id = ?").bind(id),
       this.db.prepare("DELETE FROM plans WHERE person_id = ?").bind(id),
       this.db.prepare("UPDATE clips SET person_id = '', name = '', words = '', job_id = NULL, status = 'deleted' WHERE person_id = ?").bind(id),
       // A new id, so that a cookie left in another browser no longer opens anything.
@@ -200,12 +206,19 @@ export class Store {
     ]);
   }
 
-  async setInvited(id: string): Promise<void> {
-    await this.db.prepare("UPDATE people SET invited = 1 WHERE id = ?").bind(id).run();
-  }
-
   // Live interviews
 
+  /** Whether this person, and everyone together, can have another call today. */
+  async canCall(personId: string, now: number, rupees: number, { each, everyone }: { each: number; everyone: number }): Promise<boolean> {
+    const row = await this.db
+      .prepare(
+        `SELECT COUNT(*) AS everyone, COALESCE(SUM(person_id = ?1), 0) AS mine, (SELECT rupees FROM spending WHERE id = 1) AS rupees
+         FROM calls WHERE made_at >= ?2 AND (connected_at IS NOT NULL OR (ended_at IS NULL AND made_at > ?3 - 60000))`,
+      )
+      .bind(personId, dayStart(now), now)
+      .first<{ everyone: number; mine: number; rupees: number }>();
+    return row!.mine < each && row!.everyone < everyone && row!.rupees + rupees <= this.shared;
+  }
   /** Books a call. False when as many are running as Sarvam allows. A call that was never ended stops counting after `longest`. */
   async makeCall(id: string, personId: string, now: number, longest: number, atOnce: number): Promise<boolean> {
     return Boolean(
@@ -249,14 +262,14 @@ export class Store {
    * replaces it in `settle`. A first turn opens its session in the same trip. Each step runs only if the one before it
    * changed something.
    */
-  async hold(personId: string, seconds: number, rupees: number, opening?: Omit<Session, "title">): Promise<Hold | "minutes_used_up" | "busy"> {
+  async hold(personId: string, seconds: number, rupees: number, opening?: Omit<Session, "title">, most = this.budget): Promise<Hold | "minutes_used_up" | "busy"> {
     const [time, money] = await this.db.batch([
       this.db
         .prepare(
           `UPDATE people SET seconds_used = seconds_used + ?1
            WHERE id = ?2 AND seconds_used + ?3 <= ?4 AND (SELECT rupees FROM spending WHERE id = 1) + ?5 <= ?6 RETURNING seconds_used`,
         )
-        .bind(seconds, personId, SHORTEST_TURN, FREE_SECONDS, rupees, this.budget),
+        .bind(seconds, personId, SHORTEST_TURN, FREE_SECONDS, rupees, most),
       this.db.prepare("UPDATE spending SET rupees = rupees + ?1 WHERE id = 1 AND changes() = 1 RETURNING rupees").bind(rupees),
       ...(opening ? [this.db.prepare("INSERT INTO sessions (id, person_id, mode, language) SELECT ?, ?, ?, ? WHERE changes() = 1").bind(opening.id, personId, opening.mode, opening.language)] : []),
     ]);
@@ -275,8 +288,8 @@ export class Store {
   }
 
   /** Takes money from what is left for everyone. False when there is not enough. */
-  async spend(rupees: number): Promise<boolean> {
-    return Boolean(await this.db.prepare("UPDATE spending SET rupees = rupees + ?1 WHERE id = 1 AND rupees + ?1 <= ?2 RETURNING rupees").bind(rupees, this.budget).first());
+  async spend(rupees: number, most = this.budget): Promise<boolean> {
+    return Boolean(await this.db.prepare("UPDATE spending SET rupees = rupees + ?1 WHERE id = 1 AND rupees + ?1 <= ?2 RETURNING rupees").bind(rupees, most).first());
   }
   async refund(rupees: number): Promise<void> {
     await this.#refund(rupees).run();
@@ -453,16 +466,27 @@ export class Store {
       .all<ClipRow>();
     return results;
   }
-  /** False when this person, or everyone together, has had enough. A clip that failed is not held against the person. */
+  /** Seconds dubbed for this person ever and for everyone today, and what has been spent. */
+  async dubbed(personId: string, now: number): Promise<{ mine: number; today: number; rupees: number }> {
+    const row = await this.db
+      .prepare(
+        `SELECT (SELECT COALESCE(SUM(seconds), 0) FROM clips WHERE person_id = ?1 AND status != 'failed') AS mine,
+           (SELECT COALESCE(SUM(seconds), 0) FROM clips WHERE made_at >= ?2) AS today, (SELECT rupees FROM spending WHERE id = 1) AS rupees`,
+      )
+      .bind(personId, dayStart(now))
+      .first<{ mine: number; today: number; rupees: number }>();
+    return row!;
+  }
+  /** False when this person, or everyone together today, has had enough. A clip that failed is not held against the person. */
   async bookClip(clip: { id: string; personId: string; name: string; language: string; seconds: number }, now: number, each: number, everyone: number): Promise<boolean> {
     return Boolean(
       await this.db
         .prepare(
           `INSERT INTO clips (id, person_id, name, language, seconds, status, made_at) SELECT ?1, ?2, ?3, ?4, ?5, 'dubbing', ?6
            WHERE (SELECT COALESCE(SUM(seconds), 0) FROM clips WHERE person_id = ?2 AND status != 'failed') + ?5 <= ?7
-             AND (SELECT COALESCE(SUM(seconds), 0) FROM clips) + ?5 <= ?8 RETURNING id`,
+             AND (SELECT COALESCE(SUM(seconds), 0) FROM clips WHERE made_at >= ?9) + ?5 <= ?8 RETURNING id`,
         )
-        .bind(clip.id, clip.personId, clip.name, clip.language, clip.seconds, now, each, everyone)
+        .bind(clip.id, clip.personId, clip.name, clip.language, clip.seconds, now, each, everyone, dayStart(now))
         .first(),
     );
   }

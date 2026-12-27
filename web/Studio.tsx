@@ -167,11 +167,11 @@ function InterviewStart({ lesson, goal, live, busy }: { lesson: Lesson; goal: st
       <ul className="asks">
         {live && (
           <li>
-            {(live === "ready" && !busy) || live === "invite" ? (
+            {!busy ? (
               <Link href="/interview/live">
                 <span>
                   A live interview
-                  <small>{live === "ready" ? "Five minutes of real back and forth, with follow-up questions" : "Needs an invite code. See an example"}</small>
+                  <small>{live === "ready" ? "Five minutes of real back and forth, with follow-up questions" : "All taken for now. See an example"}</small>
                 </span>
                 <Icon name="chat" size={20} />
               </Link>

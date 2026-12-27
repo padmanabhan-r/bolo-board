@@ -111,8 +111,8 @@ Every test should pass. They need no key and make no paid calls.
 
 1. In [Google Cloud, Clients](https://console.cloud.google.com/auth/clients), create a client of type **Web application**.
 2. Add the redirect addresses `http://localhost:5173/api/auth/callback` and `https://<your address>/api/auth/callback`.
-3. Put the client's ID and secret in `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`. The Google button then replaces the invite code and the signed-out try on the first page, and each email address
-   gets 15 minutes. An invite code then only unlocks live interviews and dubbing.
+3. Put the client's ID and secret in `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`. The Google button then replaces the invite code and the five-minute trial on the first page, and each email address
+   gets 15 minutes.
 4. Under **Audience**, press **Publish app**, so anyone can sign in. A name and an email address need no review by Google.
 
 ## Live interviews (optional)
@@ -133,7 +133,7 @@ These use Sarvam Voice Agents, which cost Rs 3.50 for each started minute. Sarva
 6. Under **Deploy with code**, make an API key and put it in `SARVAM_VOICE_AGENTS_API_KEY`. Open **Agents SDK** there for the organisation and
    workspace IDs, and use **Copy agent ID** in the agent's menu. Put all three in `VOICE_AGENT`, separated by `/`.
 7. In [Data policy](https://indus.sarvam.ai/settings/workspace/data-policy), choose how long Sarvam keeps the recordings.
-8. Restart the server and enter your invite code. **A live interview** is now first on the Interview page. Online, store both values with
+8. Restart the server. **A live interview** is now first on the Interview page. Online, store both values with
    `npx wrangler secret put` as well.
 
 ## The planned week (optional)
@@ -147,8 +147,8 @@ This uses Sarvam Managed Agents with your usual Sarvam key. One plan costs about
 
 To change how it plans, edit the instructions in the script and run it again with `PLANNER_AGENT` set as well.
 
-Lecture clips need no setup. They cost Rs 40 a minute, so they are open only to people with your invite code: one minute each, and four minutes for everyone
-together (`worker/clips.ts`).
+Lecture clips need no setup. They cost Rs 40 a minute, so each person gets 20 seconds and everyone together gets 80 seconds a day (`shared/lesson.ts`, `worker/clips.ts`).
+Live interviews are limited to two a day each and eight a day in all (`worker/live.ts`). Both stop at three quarters of `BUDGET_RUPEES`, so lessons can go on.
 
 ## If something goes wrong
 

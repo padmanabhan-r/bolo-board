@@ -111,15 +111,15 @@ Three minutes, from the first question to the mock interview, in English and Hin
 ![A second try at explaining how rain forms. The first covered 1 of 9 parts and got 5.4 out of 10. This one covered 4 and got 8.5, and a mark on each score bar shows where the first try was](assets/screens/second-try.jpg)
 
 6. **Face an interview.** The interviewer asks first: about the job or exam you are preparing for, your weakest subject, or something from your own
-   resume. Feeling brave? Take a live one, with an invite code: five minutes with an interviewer who listens, follows up on what you just said and lets you interrupt.
-   Feedback and a stronger answer come right after. The front page has a real one to read, no code needed.
+   resume. Feeling brave? Take a live one: five minutes with an interviewer who listens, follows up on what you just said and lets you interrupt.
+   Feedback and a stronger answer come right after. The front page has a real one to read before you sign in.
 7. **Come back.** Every session is saved with its drawings and marks. What you left out of an answer returns a day later, then after three days,
    then a week, until you say it.
 
 **Also in the app**
 
 - **Bring your notes.** Add files, or just talk for 28 seconds. The tutor teaches from them and tells you which file an answer came from.
-- **Bring your lecture**, with an invite code. Add a recording of someone teaching in a language you follow slowly. A minute later you hear it in your own, and the
+- **Bring your lecture.** Add a recording of someone teaching in a language you follow slowly. A minute later you hear it in your own, and the
    tutor can teach from it: ask what the lecturer compared an index to, and it knows.
 - **Know what to do tomorrow.** Say what you are preparing for and get a planned week: one focus a day, a page worth reading, and questions you
    tap to start the lesson.
@@ -163,7 +163,7 @@ request got stuck; a spare one now starts after 5.5 s. After an English answer, 
 | An 18-second English clip, from adding it to hearing it in Hindi, on 26 December | 72 s |
 | A planned week, from the tap to seven days on the page, on 26 December | 13 s |
 
-The code has 187 automated tests. They use no key and make no paid calls.
+The code has 189 automated tests. They use no key and make no paid calls.
 
 ## Why each Sarvam product is here
 
@@ -199,7 +199,7 @@ The code has 187 automated tests. They use no key and make no paid calls.
 | Spoken notes | Sarvam Dictate, `dictate-v1` | Turns up to 28 seconds of talking into a tidy note the tutor can search ([`worker/files.ts`](worker/files.ts)) |
 | Reading the stronger answer | Sarvam `mayura:v1` | Puts it into everyday speech in your language, keeping technical terms in English ([`worker/index.ts`](worker/index.ts)) |
 | Live interviews | Sarvam Voice Agents | Holds a real conversation in English, with follow-up questions and interruptions. 105B then writes the feedback ([`worker/live.ts`](worker/live.ts), [`web/Live.tsx`](web/Live.tsx)) |
-| Lecture clips | Sarvam Content Studio, Dubbing API | Speaks up to a minute of a recording again in your language, in one of Sarvam's own voices. The words join your notes ([`worker/clips.ts`](worker/clips.ts), [`web/Clips.tsx`](web/Clips.tsx)) |
+| Lecture clips | Sarvam Content Studio, Dubbing API | Speaks up to 20 seconds of a recording again in your language, in one of Sarvam's own voices. The words join your notes ([`worker/clips.ts`](worker/clips.ts), [`web/Clips.tsx`](web/Clips.tsx)) |
 | Your week | Sarvam Managed Agents, running `deepseekv4.1-flash-1017` | Searches the web for what your goal asks of you and writes seven days. A link is shown only if its own searches found it ([`worker/planner.ts`](worker/planner.ts), [`web/Week.tsx`](web/Week.tsx)) |
 | Diagrams, charts, formulas | Mermaid 13, Vega-Lite 6, KaTeX | Drawn in the board's own colours ([`web/Picture.tsx`](web/Picture.tsx)) |
 | Server | Cloudflare Workers | Runs beside Sarvam in Mumbai and keeps the key away from the browser ([`worker/index.ts`](worker/index.ts)) |
@@ -220,7 +220,7 @@ npm run build && npm run server  # and in a second terminal: npm run dev
 |---|---|
 | `SARVAM_API_KEY` | Every call to Sarvam |
 | `SESSION_SECRET` | Signing the sign-in cookie |
-| `INVITE_CODE` | Unlocking live interviews and dubbing. Without Google sign-in, it also lets people in |
+| `INVITE_CODE` | Letting people in on a copy without Google sign-in. With it, no code is asked for |
 | `SARVAM_VOICE_AGENTS_API_KEY`, `VOICE_AGENT` | Live interviews (optional) |
 | `PLANNER_AGENT` | The planned week (optional) |
 | `SITE_ORIGIN` | The address you open while developing. Leave it out online |
@@ -240,8 +240,8 @@ Study, English practice, interviews, lecture clips, planned weeks, saved session
 
 - Each person has 15 free minutes in all, counted from what is really heard and spoken. They belong to an email address, so a new browser or a deleted account does not start them again.
 - A question can be up to 28 seconds long, and an answer up to 90.
-- A live interview is in English, lasts up to five minutes and needs an invite code. Four can run at once.
-- Dubbing needs an invite code. Each person has one minute of it, and everyone together has four. Sound only, and it works best with one clear voice.
+- A live interview is in English, lasts up to five minutes and is open to anyone signed in: two a day each, eight a day for everyone. Four can run at once.
+- Dubbing is open to anyone signed in: 20 seconds each, and 80 seconds a day for everyone. Sound only, and it works best with one clear voice.
 - A week can be planned once a day.
 - Files can be up to 8 MB and 20 pages, five at a time.
 - Labels on the drawings are always in English.

@@ -10,14 +10,14 @@
 - **Repo:** https://github.com/padmanabhan-r/bolo-board
 - **Stack:** TypeScript 7, React 19, Vite 8, Mermaid 13, Vega-Lite 6, KaTeX
 - **Hosting:** Cloudflare Workers (placed in Mumbai), D1, R2
-- **Auth:** Google sign-in; an invite code unlocks live interviews and dubbing
+- **Auth:** Google sign-in, which opens everything
 - **External services:** Sarvam AI (speech to text, text to speech, chat, decisions, embeddings, document reading, voice agents, dubbing, managed agents, Token Factory)
 - **AI models (product):** `saaras:v4`, `bulbul:v4-flash`, `sarvam-105b-conversations`, `sarvam-prism`, `embeddinggemma-2`, `deepseekv4.1-flash-1214`, `deepseekv4.1-flash-1017`
 - **Track:** Learn a New Skill
 - **Sarvam products used:** Saaras v4, Bulbul v4 Flash, Sarvam 105B, Prism, Embeddings, Document AI, Token Factory, Mayura, Dictate, Voice Agents, Content Studio (Dubbing), Managed Agents
 - **Credits spent:** about Rs 282
 - **Started:** 2026-12-25T18:15:43+05:30
-- **Last updated:** 2026-12-27T08:05:00+05:30
+- **Last updated:** 2026-12-27T10:30:00+05:30
 
 ## Log
 
@@ -261,3 +261,16 @@ drawing, the parts just added turn from dashes to ink, one after another (`share
 - **Measured:** one question and two answers on a local copy, with a computer voice as the learner. Those are the numbers above.
 - **Credits:** about Rs 4, estimated.
 - **Tests:** `npm test` ran, 187 passed. Type checks and build passed.
+
+### 2026-12-27 - live interviews and dubbing, open to everyone
+The two best parts of the app were behind an invite code. The code is gone: sign in, and you can sit a live interview or hear your own lecture clip in your language straight away
+(`worker/index.ts`, `worker/live.ts`, `worker/clips.ts`, `web/Live.tsx`, `web/Clips.tsx`).
+
+- **Limits instead of a code:** two live interviews a day each and eight for everyone. Twenty seconds of dubbing each and eighty a day for everyone. The day turns at 5:30 AM IST.
+- **Decision:** interviews are counted by the call, not by the minute. The browser talks to the interviewer directly, so its word on when a call ended is not enough to go by.
+- **Decision:** both stop at three quarters of the budget, so ordinary lessons keep running.
+- **When a day's share is gone:** the page says so and shows a real example.
+- **Fixed on the way:** deleting an account used to erase its calls. They now stay in the day's count, with nobody's name on them.
+- **Checked:** both pages opened on a local copy at laptop and phone size. No new call or dub was made for this change.
+- **Credits:** none.
+- **Tests:** `npm test` ran, 189 passed. Type checks and build passed.

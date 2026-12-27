@@ -1,4 +1,4 @@
-// What the two invite-only features really gave back, for people without a code. Every word and sound was saved by the app.
+// What live interviews and dubbing really gave back, for people who have not tried them yet. Every word and sound was saved by the app.
 import { languageFor } from "../shared/languages";
 import type { CallLine } from "../shared/lesson";
 import examples from "./examples.json";

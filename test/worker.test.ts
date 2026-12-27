@@ -156,14 +156,11 @@ test("an email address has 15 minutes in all, even after its account is deleted"
   expect(await site.get(await throughGoogle(site, "ravi@example.com"), "/api/me")).toMatchObject({ secondsLeft: 900 });
 });
 
-test("with sign-in on, a code unlocks extras but never gives new minutes", async () => {
+test("with sign-in on, a code is not asked for and does nothing", async () => {
   const site = app(GOOGLE);
-  expect((await site.enter()).res.status).toBe(401);
+  expect((await site.enter()).res.status).toBe(400);
   expect((await tryIt(site.call, "1.1.1.1")).status).toBe(401);
-  const cookie = await throughGoogle(site, "asha@example.com");
-  await site.env.DB.prepare("UPDATE people SET seconds_used = 600").run();
-  const res = await site.call("/api/invite", { method: "POST", headers: { cookie }, body: JSON.stringify({ code: "neem-kite-1234" }) });
-  expect(await site.get(res.headers.get("set-cookie")!.split(";")[0]!, "/api/me")).toMatchObject({ invited: true, secondsLeft: 300 });
+  expect(await site.get(await throughGoogle(site, "asha@example.com"), "/api/me")).toMatchObject({ invite: false, dubLeft: 20 });
 });
 
 test("the voice stops when the minutes do, and the words still arrive", async () => {
@@ -507,7 +504,7 @@ test("a note needs the privacy note agreed to first", async () => {
   expect(service.calls).toHaveLength(0);
 });
 
-const withAgent = () => app({ SARVAM_VOICE_AGENTS_API_KEY: "voice-key", VOICE_AGENT: "org/space/agent" });
+const withAgent = (settings: Partial<Env> = {}) => app({ SARVAM_VOICE_AGENTS_API_KEY: "voice-key", VOICE_AGENT: "org/space/agent", ...settings });
 const TALK = [
   { who: "interviewer", text: "Tell me about a system you built." },
   { who: "you", text: "I built a search tool for support tickets, and it cut the time to find an answer by half." },
@@ -566,18 +563,58 @@ test("a live interview is kept even when its feedback cannot be written", async 
   expect(JSON.parse(exchanges[0]!.heard)).toEqual(TALK);
 });
 
-test("no call without agreeing to the recording, without an invite, or before it is switched on", async () => {
-  const site = withAgent();
-  const cookie = await site.join();
+const agree = async (site: ReturnType<typeof app>, cookie: string) => {
+  await site.call("/api/me", { method: "PUT", headers: { cookie }, body: JSON.stringify({ language: "ta-IN", goal: "", agreed: true }) });
+  return cookie;
+};
+
+test("anyone signed in can have a live interview, once they agree to the recording and it is switched on", async () => {
+  const site = withAgent(GOOGLE);
+  const cookie = await agree(site, await throughGoogle(site, "asha@example.com"));
+  expect(await site.get(cookie, "/api/me")).toMatchObject({ live: "ready" });
   expect((await calls(site, cookie).book(false)).status).toBe(400);
-  const trial = (await tryIt(site.call, "1.1.1.1")).headers.get("set-cookie")!.split(";")[0]!;
-  await site.call("/api/me", { method: "PUT", headers: { cookie: trial }, body: JSON.stringify({ language: "ta-IN", goal: "", agreed: true }) });
-  expect(await site.get(trial, "/api/me")).toMatchObject({ live: "invite" });
-  expect((await calls(site, trial).book()).status).toBe(400);
+  expect((await calls(site, cookie).book()).status).toBe(200);
   const off = app();
   const other = await off.join();
   expect(await off.get(other, "/api/me")).toMatchObject({ live: null });
   expect((await calls(off, other).book()).status).toBe(400);
+});
+
+test("two live interviews a day each and eight for everyone, even when accounts are deleted", async () => {
+  useSarvam();
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(Date.UTC(2026, 11, 27, 9));
+  const site = withAgent({ BUDGET_RUPEES: "1000" });
+  const call = async (cookie: string) => {
+    const { book, connect, end } = calls(site, cookie);
+    const res = await book();
+    if (res.status !== 200) return res.status;
+    const id = await idOf(res);
+    await connect(id);
+    await end(id);
+    return 200;
+  };
+  const cookie = await site.join();
+  expect([await call(cookie), await call(cookie), await call(cookie)]).toEqual([200, 200, 429]);
+  expect(await site.get(cookie, "/api/me")).toMatchObject({ live: "full" });
+  await site.call("/api/me", { method: "DELETE", headers: { cookie } });
+  for (let i = 0; i < 6; i++) expect(await call(await site.join())).toBe(200);
+  const late = await site.join();
+  expect(await call(late)).toBe(429);
+  vi.setSystemTime(Date.UTC(2026, 11, 28, 0, 1));
+  expect(await site.get(late, "/api/me")).toMatchObject({ live: "ready" });
+  expect(await call(late)).toBe(200);
+});
+
+test("live interviews and dubbing stop at three quarters of the budget, so lessons keep going", async () => {
+  useSarvam();
+  const site = withAgent();
+  const cookie = await site.join();
+  await site.env.DB.prepare("UPDATE spending SET rupees = 74").run();
+  expect(await site.get(cookie, "/api/me")).toMatchObject({ live: "full", dubLeft: 1, open: true });
+  expect((await calls(site, cookie).book()).status).toBe(429);
+  expect((await addClip(site, cookie)).status).toBe(503);
+  expect((await site.turn(cookie, { audio: clip(1) })).status).toBe(200);
 });
 
 test("a call that never opened costs nothing, and someone else cannot use or end it", async () => {
@@ -593,7 +630,7 @@ test("a call that never opened costs nothing, and someone else cannot use or end
 });
 
 test("the fifth caller at once waits, and pays nothing", async () => {
-  const site = withAgent();
+  const site = withAgent({ BUDGET_RUPEES: "400" });
   for (let i = 0; i < 4; i++) expect((await calls(site, await site.join()).book()).status).toBe(200);
   const fifth = await site.join();
   expect((await calls(site, fifth).book()).status).toBe(503);
@@ -619,28 +656,33 @@ test("a lecture clip comes back in the learner's language, plays in parts, and j
   expect((await site.call(`/api/clips/${made.id}`, { headers: { cookie: stranger } })).status).toBe(404);
 });
 
-test("each person gets a minute of dubbing, and deleting a clip does not give it back", async () => {
+test("twenty seconds of dubbing each and eighty a day for everyone, and deleting gives none back", async () => {
   useSarvam();
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(Date.UTC(2026, 11, 27, 9));
   const site = app({ BUDGET_RUPEES: "1000" });
   const cookie = await site.join();
-  const [made] = (await (await addClip(site, cookie, 40)).json()) as any[];
+  const [made] = (await (await addClip(site, cookie, 15)).json()) as any[];
   await site.call(`/api/clips/${made.id}`, { method: "DELETE", headers: { cookie } });
   expect(await site.get(cookie, "/api/clips")).toEqual([]);
   expect([...site.files.kept.keys()].filter((k) => k.includes("/clips/"))).toEqual([]);
-  expect((await addClip(site, cookie, 40)).status).toBe(409);
-  expect((await addClip(site, cookie, 20)).status).toBe(200);
-  // Everyone together: four minutes, even when an account is deleted.
+  expect(await site.get(cookie, "/api/me")).toMatchObject({ dubLeft: 5 });
+  expect((await addClip(site, cookie, 10)).status).toBe(409);
+  expect((await addClip(site, cookie, 5)).status).toBe(200);
+  // Everyone together, even when an account is deleted.
   await site.call("/api/me", { method: "DELETE", headers: { cookie } });
-  for (let i = 0; i < 3; i++) expect((await addClip(site, await site.join(), 60)).status).toBe(200);
-  expect((await addClip(site, await site.join(), 10)).status).toBe(409);
+  for (let i = 0; i < 3; i++) expect((await addClip(site, await site.join(), 20)).status).toBe(200);
+  const late = await site.join();
+  expect(await site.get(late, "/api/me")).toMatchObject({ dubLeft: 0 });
+  expect((await addClip(site, late, 10)).status).toBe(409);
+  vi.setSystemTime(Date.UTC(2026, 11, 28, 0, 1));
+  expect((await addClip(site, late, 10)).status).toBe(200);
 });
 
-test("dubbing needs an invite, and a clip that never started costs nothing", async () => {
+test("dubbing needs the privacy note agreed to, and a clip that never started costs nothing", async () => {
   const service = useSarvam({ fail: { "/upload": 500 } });
   const site = app();
-  const trial = (await tryIt(site.call, "1.1.1.1")).headers.get("set-cookie")!.split(";")[0]!;
-  await site.call("/api/me", { method: "PUT", headers: { cookie: trial }, body: JSON.stringify({ language: "ta-IN", goal: "", agreed: true }) });
-  expect((await addClip(site, trial)).status).toBe(400);
+  expect((await addClip(site, (await site.enter()).cookie)).status).toBe(400);
   expect(service.calls).toHaveLength(0);
   const cookie = await site.join();
   expect((await addClip(site, cookie)).status).toBe(500);

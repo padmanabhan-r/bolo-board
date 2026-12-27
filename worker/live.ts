@@ -9,6 +9,8 @@ const RUPEES_PER_MINUTE = 3.5;
 export const CALL_HOLD = { seconds: MAX_CALL_SECONDS, rupees: 18 };
 /** Sarvam's limit for our account. */
 export const CALLS_AT_ONCE = 4;
+/** Calls are counted, not minutes, so a page that lies about when a call ended gains nothing. */
+export const CALLS_A_DAY = { each: 2, everyone: 8 };
 
 export interface Agent {
   key: string;

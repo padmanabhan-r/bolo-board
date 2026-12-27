@@ -237,9 +237,11 @@ export function Welcome({ me, lesson, onIn }: { me: Me; lesson: Lesson; onIn: ()
       <section className="strip pair" aria-label="Real examples">
         <article>
           <CallExample />
+          <p className="note">Have your own, free, once you sign in.</p>
         </article>
         <article>
           <ClipExample titled />
+          <p className="note">Sign in to add a recording of yours, free.</p>
         </article>
       </section>
       <footer className="foot">
@@ -289,7 +291,7 @@ function SignIn({ me, onIn, quiet }: { me: Me; onIn: () => void; quiet: boolean 
   );
 }
 
-export function InviteCode({ label, onIn }: { label: string; onIn: () => void }) {
+function InviteCode({ label, onIn }: { label: string; onIn: () => void }) {
   const [code, setCode] = useState("");
   const [problem, setProblem] = useState("");
   const [busy, setBusy] = useState(false);
