@@ -6,7 +6,7 @@
 - **Problem:** People who understand a topic still struggle to explain it in English under interview pressure.
 - **Status:** working end to end
 - **Live app:** https://boloboard.padmanabhan.xyz
-- **Demo:** https://youtu.be/b7BV6TqvSoY
+- **Demo:** https://www.youtube.com/watch?v=b7BV6TqvSoY
 - **Repo:** https://github.com/padmanabhan-r/bolo-board
 - **Stack:** TypeScript 7, React 19, Vite 8, Mermaid 13, Vega-Lite 6, KaTeX
 - **Hosting:** Cloudflare Workers (placed in Mumbai), D1, R2
