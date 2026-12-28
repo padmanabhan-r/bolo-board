@@ -100,6 +100,17 @@ test("the parts a sentence is about light up while it is said, one group after a
   await vi.advanceTimersByTimeAsync(5);
   expect(lesson.room.live).toEqual([parts[1]]);
 });
+test("the board goes straight from one part to the next, without a moment of nothing in between", async () => {
+  const { lesson, send } = ask();
+  const shown: string[] = [];
+  // What the page draws is what is there once a step is over.
+  lesson.subscribe(() => queueMicrotask(() => shown.push(`${lesson.room.sentence}: ${lesson.room.live.join()}`)));
+  await send(topic, { type: "board", board }, ...speech, { type: "cues", index: 0, cues: [{ id: parts[0]!, at: 0 }] }, { type: "cues", index: 1, cues: [{ id: parts[1]!, at: 0 }] });
+  await vi.advanceTimersByTimeAsync(6000);
+  expect(shown).toContain(`1: ${parts[1]}`);
+  expect(shown).not.toContain("0: ");
+  expect(shown).not.toContain("1: ");
+});
 test("stopping silences the voice at once, and keeps the drawing and the words", async () => {
   const { lesson, send } = ask();
   await send(topic, { type: "board", board }, ...speech);

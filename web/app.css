@@ -99,6 +99,9 @@ button:disabled { cursor: default; }
 .menu nav { display: grid; }
 .menu nav a { padding: 0.55rem 0; font-weight: 600; text-decoration: none; }
 .menu nav a:hover { text-decoration: underline; }
+.point-by { margin: 0.6rem 0 0.9rem; }
+.point-by legend { font-size: 1rem; margin-bottom: 0.4rem; }
+.point-by .chip span { font-size: 1rem; min-height: 44px; }
 .only-small { display: none; }
 
 /* Panels */
@@ -133,14 +136,23 @@ button:disabled { cursor: default; }
 .drawing .body { stroke: var(--ink); stroke-width: 2.4; stroke-linejoin: round; }
 .drawing .cap { fill: var(--marigold); stroke-width: 2; }
 .drawing .path { stroke: var(--ink); }
+/* The rest comes back a moment late, so nothing blinks between two sentences. What is explained now is clear at once, and the words it covers go first. */
+.stroke, .mermaid :is(g, path, line) { transition: opacity 0.3s ease-out 0.2s; }
+.stroke.aside { transition-delay: 0s; }
+.stroke.beneath { transition: opacity 0.1s; }
+.stroke.live, .mermaid .live { transition: opacity 0.12s; }
 .drawing :is(.body, .path, .frame) { transition: stroke 0.2s, stroke-width 0.2s; }
 .part[role="button"] { cursor: pointer; }
 .part[role="button"]:focus { outline: none; }
 .part[role="button"]:focus-visible .body { stroke-width: 4.5; }
 .stroke.live :is(.body:not(.cap), .path, .frame) { stroke: var(--red); stroke-width: 4.5; }
-/* What the tutor is pointing at: a marker ring, and the part comes forward a little. */
+/* What the tutor is pointing at. Zoom: the part comes forward and the rest fades. Circle: a marker ring round it. */
+[data-pointing="zoom"] .grows.live { scale: var(--pop); }
+[data-pointing="zoom"] .aside { opacity: 0.36; }
+[data-pointing="zoom"] .beneath { opacity: 0; }
+[data-pointing="circle"] .drawing .grows.live { scale: 1.07; }
 .ring { fill: none; stroke: var(--marigold); stroke-width: 17; stroke-linejoin: round; opacity: 0; pointer-events: none; transition: opacity 0.2s; }
-.live > .ring { opacity: 1; }
+[data-pointing="circle"] .live > .ring { opacity: 1; }
 .text text { paint-order: stroke; stroke: transparent; stroke-width: 14; stroke-linejoin: round; transition: stroke 0.2s, fill 0.2s; }
 .text.live text { stroke: var(--marigold); fill: var(--ink); }
 .stroke.live .path { stroke-width: 3.6; }
@@ -153,12 +165,14 @@ button:disabled { cursor: default; }
 @media (prefers-reduced-motion: no-preference) {
   .inking .stroke { animation: ink 0.45s var(--ease) calc(var(--n) / var(--all) * 0.45s) backwards; }
   .inking .path[pathLength] { stroke-dasharray: 1; animation: trace 0.45s ease-out calc(var(--n) / var(--all) * 0.45s) backwards; }
-  .grows { transition: scale 0.2s ease-out; }
-  .grows.live { scale: 1.07; transition: scale 0.35s var(--ease); }
+  .grows.grows { transition: scale 0.25s ease-out, opacity 0.3s ease-out 0.2s; }
+  .grows.aside { transition-delay: 0s; }
+  .grows.live { transition: scale 0.4s var(--ease), opacity 0.12s; }
   .part.added .body { animation: unsketch 0.5s var(--ease) calc(0.5s + var(--a) * 0.28s) backwards; }
   .part.added .tick > * { transform-origin: 0 0; animation: pop 0.45s var(--ease) calc(0.75s + var(--a) * 0.28s) backwards; }
   .sketching path, .sketching rect { stroke-dasharray: 14 10; animation: pencil 1.6s linear infinite; }
 }
+@media (prefers-reduced-motion: reduce) { .stroke.beneath { transition: none; } }
 @keyframes ink { from { opacity: 0; filter: blur(3px); } }
 @keyframes unsketch { from { fill: var(--board); stroke: var(--ink-soft); stroke-width: 2; stroke-dasharray: 7 6; } }
 @keyframes pop { from { opacity: 0; scale: 2.4; } }
@@ -176,7 +190,9 @@ button:disabled { cursor: default; }
 .mermaid :is(rect.actor, .statediagram-state rect) { rx: 10px; ry: 10px; }
 .mermaid :is(.transition, .messageLine0, .messageLine1, .relationshipLine) { stroke: var(--ink) !important; stroke-width: 2.2px !important; }
 .mermaid [class*="node-line-"] { display: none; }
-/* What the tutor is pointing at. */
+/* What the tutor is pointing at. Words on a line are always ringed, because a line cannot come forward. */
+[data-pointing="zoom"] .mermaid.aiming :is(g.actor-top, [class^="note-"], g.message, g.edgeLabel, g.node, g.mindmap-node):not(.live), [data-pointing="zoom"] .mermaid.aiming :is(.edgePaths, path[class*="section-edge"], .actor-line, .fragment) { opacity: 0.36; transition-delay: 0s; }
+.mermaid .live:is(.message, .edgeLabel) > .ring { opacity: 1; }
 .mermaid rect.ring.ring { stroke: var(--marigold) !important; stroke-width: 9px !important; rx: 12px; ry: 12px; }
 .mermaid .live > :is(rect:not(.ring), .node-bkg) { stroke: var(--red) !important; stroke-width: 4px !important; }
 .mermaid .live > :is(.messageLine0, .messageLine1) { stroke: var(--red) !important; stroke-width: 3.4px !important; }

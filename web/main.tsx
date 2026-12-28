@@ -16,6 +16,7 @@ import { LANGUAGES } from "../shared/languages";
 import type { Me } from "../shared/lesson";
 import { api } from "./api";
 import { Icon } from "./Icons";
+import { WAYS, pointBy, pointing, type Pointing } from "./pointing";
 import { Link, usePath } from "./router";
 import { Lesson } from "./room";
 import { Live } from "./Live";
@@ -26,6 +27,7 @@ import { Welcome } from "./Welcome";
 import { minutesLeft, problemOf } from "./words";
 
 const lesson = new Lesson();
+pointBy(pointing());
 const PLACES = [
   { href: "/", name: "Study" },
   { href: "/interview", name: "Interview" },
@@ -155,6 +157,7 @@ const Brand = () => (
 
 function Account({ me, inside, path }: { me: Me; inside: boolean; path: string }) {
   const menu = useRef<HTMLDivElement>(null);
+  const [way, setWay] = useState(pointing);
   useEffect(() => {
     menu.current?.hidePopover();
   }, [path]);
@@ -181,6 +184,17 @@ function Account({ me, inside, path }: { me: Me; inside: boolean; path: string }
             <Link href="/privacy">Privacy</Link>
           </nav>
         )}
+        <fieldset className="point-by">
+          <legend>Point by</legend>
+          <div className="chips">
+            {(Object.keys(WAYS) as Pointing[]).map((w) => (
+              <label key={w} className="chip">
+                <input type="radio" name="pointing" checked={way === w} onChange={() => (pointBy(w), setWay(w))} />
+                <span>{WAYS[w]}</span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
         <button className="link" onClick={() => void api.signOut().finally(() => location.assign("/"))}>
           Sign out
         </button>

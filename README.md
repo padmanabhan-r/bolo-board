@@ -86,12 +86,13 @@ Three minutes, from the first question to the mock interview, in English and Hin
 
 1. **Ask.** Tap once and talk. The microphone turns itself off when you stop.
 2. **Listen and watch.** If the drawing needs a moment, the tutor says so: "Let me draw this for you." The explanation starts when the whole
-   drawing is there, and the board points along with it: the part being explained comes forward, ringed in yellow. On a sequence diagram it is the message being
-   sent. Heard enough? **Stop** is there the whole time.
+   drawing is there, and the board points along with it: the part being explained comes forward and the rest fades back. On a sequence diagram it is the
+   message being sent. Would you rather keep everything in full colour, with a ring round the part? Pick **Circle** in your account menu. Heard enough?
+   **Stop** is there the whole time.
 3. **Dig in.** Tap any part of the drawing to ask about it, or interrupt and ask something else. Ask about a part and the drawing stays. Wander
    off to something it doesn't show, and you get a new page.
 
-![The vaccine lesson in English. The whole drawing is on the board. The sentence being spoken is highlighted, and the part it is about is larger and ringed in red and yellow](assets/screens/study.jpg)
+![The vaccine lesson in English. The whole drawing is on the board. The sentence being spoken is highlighted, and the part it is about is larger, outlined in red, while the rest fades](assets/screens/study.jpg)
 
 <table>
 <tr>
@@ -99,7 +100,7 @@ Three minutes, from the first question to the mock interview, in English and Hin
 <th width="30%">On a phone</th>
 </tr>
 <tr>
-<td valign="top"><img src="assets/screens/hindi.jpg" width="100%" alt="The same question asked and answered in Hindi. The technical words stay in English, and the tutor draws it a different way. Two parts are ringed while the voice explains them"></td>
+<td valign="top"><img src="assets/screens/hindi.jpg" width="100%" alt="The same question asked and answered in Hindi. The technical words stay in English, and the tutor draws it a different way. Two parts come forward while the voice explains them"></td>
 <td valign="top"><img src="assets/screens/phone.jpg" width="100%" alt="The marked answer on a phone: the whole drawing in view, with ticks and dashed parts, above the advice"></td>
 </tr>
 </table>
@@ -179,7 +180,7 @@ two in English and two in Hindi, that came 0.8 to 0.9 s after a typed question. 
 | An 18-second English clip, from adding it to hearing it in Hindi, on 26 December | 72 s |
 | A planned week, from the tap to seven days on the page, on 26 December | 13 s |
 
-The code has 223 automated tests. They use no key and make no paid calls.
+The code has 232 automated tests. They use no key and make no paid calls.
 
 ## Why each Sarvam product is here
 

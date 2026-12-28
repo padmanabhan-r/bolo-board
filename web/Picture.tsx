@@ -1,7 +1,9 @@
 // Pictures that need a library of their own: Mermaid diagrams, charts and formulas. Each library loads on first use.
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { counter } from "../shared/diagram";
+import type { Box } from "../shared/enlarge";
 import type { Board } from "../shared/lesson";
+import { popOf } from "./pointing";
 
 const FONT = '"Anek Latin Variable", sans-serif';
 const INK = "#1b1f4b";
@@ -14,21 +16,39 @@ let count = 0;
 const NOTHING: string[] = [];
 /** The pieces of a sequence diagram, a state diagram and a mind map that carry a label, in the order they were written. */
 const LABELLED = "g.actor-top, [class^='note-'], g.message, g.edgeLabel, g.node, g.mindmap-node";
-/** Finds every label in a finished diagram and puts a ring round it, out of sight until the tutor points there. */
-function withRings(box: HTMLElement): Map<string, SVGGraphicsElement> {
+/** Words on a line between two parts. A line cannot come forward, so these are ringed whichever way the board points. */
+const ON_A_LINE = ".message, .edgeLabel";
+/** Finds every label in a finished diagram. Each gets a ring, out of sight until the tutor points there, and learns how far it can come forward. */
+function readied(box: HTMLElement): Map<string, SVGGraphicsElement> {
   const name = counter();
-  const found = new Map<string, SVGGraphicsElement>();
-  for (const part of box.querySelectorAll<SVGGraphicsElement>(LABELLED)) {
-    if (!part.textContent?.trim()) continue;
-    found.set(name(part.textContent), part);
-    const { x, y, width, height } = part.getBBox();
+  const svg = box.querySelector("svg");
+  const view = svg?.viewBox.baseVal;
+  if (!svg || !view) return new Map();
+  const parts = [...box.querySelectorAll<SVGGraphicsElement>(LABELLED)].filter((part) => part.textContent?.trim()).map((part) => ({ part, own: part.getBBox(), box: placeOf(part, svg) }));
+  for (const { part, own, box } of parts) {
     const ring = document.createElementNS("http://www.w3.org/2000/svg", "rect");
-    const around = { x: x - RING, y: y - RING, width: width + 2 * RING, height: height + 2 * RING, rx: 12 };
+    const around = { x: own.x - RING, y: own.y - RING, width: own.width + 2 * RING, height: own.height + 2 * RING, rx: 12 };
     for (const [key, value] of Object.entries(around)) ring.setAttribute(key, String(value));
     ring.setAttribute("class", "ring");
     part.prepend(ring);
+    if (part.matches(ON_A_LINE)) continue;
+    const pop = popOf(box, { x: view.x, y: view.y, w: view.width, h: view.height }, parts.flatMap((other) => (other.part === part ? [] : [other.box])));
+    // The point it grows from is given in the units of the group it is in.
+    const from = new DOMPoint(pop.x, pop.y).matrixTransform(within(part.parentNode as SVGGraphicsElement, svg).inverse());
+    part.classList.add("grows");
+    part.style.setProperty("--pop", String(pop.scale));
+    part.style.transformOrigin = `${from.x}px ${from.y}px`;
   }
-  return found;
+  return new Map(parts.map(({ part }) => [name(part.textContent!), part]));
+}
+/** From the units of an element to those of the whole picture. */
+const within = (part: SVGGraphicsElement, svg: SVGSVGElement) => svg.getScreenCTM()!.inverse().multiply(part.getScreenCTM()!);
+function placeOf(part: SVGGraphicsElement, svg: SVGSVGElement): Box {
+  const { x, y, width, height } = part.getBBox();
+  const to = within(part, svg);
+  const from = new DOMPoint(x, y).matrixTransform(to);
+  const end = new DOMPoint(x + width, y + height).matrixTransform(to);
+  return { x: from.x, y: from.y, w: end.x - from.x, h: end.y - from.y };
 }
 const RING = 5;
 
@@ -95,9 +115,11 @@ export function Mermaid({ code, title, live = NOTHING, onDrawn, onBroken }: { co
   }, [code]);
   const box = useRef<HTMLDivElement>(null);
   const parts = useRef(new Map<string, SVGGraphicsElement>());
-  useLayoutEffect(() => void (parts.current = box.current ? withRings(box.current) : new Map()), [svg]);
+  useLayoutEffect(() => void (parts.current = box.current ? readied(box.current) : new Map()), [svg]);
   useLayoutEffect(() => {
     for (const [id, part] of parts.current) part.classList.toggle("live", live.includes(id));
+    // The rest only fades when there is something to look at instead.
+    box.current?.classList.toggle("aiming", live.some((id) => parts.current.has(id)));
   }, [svg, live]);
   // A long diagram scrolls before its words get too small to read.
   const [, , wide, high] = svg.match(/viewBox="([^"]+)"/)?.[1]?.split(/[\s,]+/).map(Number) ?? [];

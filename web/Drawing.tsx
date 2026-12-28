@@ -1,10 +1,11 @@
 // Draws a drawing in ink, all of it in under a second, and then points at the parts the tutor is talking about.
 // Colours come from the page's own custom properties, so every diagram belongs to the page around it.
 import { useMemo, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
-import { captionOf, isShape, shapesOf, slantOf, type Arrow, type Drawing as DrawingData, type Item, type Panel, type Region, type Shape, type Words } from "../shared/drawing";
+import { captionOf, isShape, slantOf, type Arrow, type Drawing as DrawingData, type Item, type Panel, type Region, type Shape, type Words } from "../shared/drawing";
 import { TOP, enlarge, panelRows, wordsOf } from "../shared/enlarge";
 import { nameOf } from "../shared/follow";
 import { boxed, outline, trail } from "./pen";
+import { belongsTo, popsOf } from "./pointing";
 
 const line = (role: string) => `var(--${role}-line)`;
 const fill = (role: string) => `var(--${role}-fill)`;
@@ -43,17 +44,24 @@ type State = "covered" | "missed" | null;
 
 export function Drawing({ drawing: original, live = [], covered, fresh, inking, onPick }: DrawingProps) {
   const drawing = useMemo(() => (original.full ? original : enlarge(original)), [original]);
-  const shapes = useMemo(() => shapesOf(drawing), [drawing]);
   const stateOf = (id: string | undefined): State => (!covered || !id ? null : covered.includes(id) ? "covered" : "missed");
 
-  // A part, and anything that belongs to it, grows from the middle of that part.
-  const middles = useMemo(() => new Map(shapes.map((s) => [s.id, `${s.x + s.w / 2}px ${s.y + s.h / 2}px`])), [shapes]);
+  // A part comes forward together with anything that belongs to it.
+  const pops = useMemo(() => popsOf(drawing), [drawing]);
+  const titled = (item: Item, i: number) => belongsTo(item) || nameOf(item, i);
+  const isLive = (item: Item, i: number) => live.includes(titled(item, i));
+  const areas = drawing.items.filter((item, i): item is Region => item.kind === "region" && isLive(item, i));
+  // Marks fade what an answer left out, so nothing else fades on a marked drawing.
+  const aiming = !covered && drawing.items.some(isLive);
+  const beneath = new Set(live.flatMap((name) => pops.get(name)?.covers ?? []));
+  const isAside = (item: Item) => aiming && item.kind !== "region" && !areas.some((area) => isIn(area, item));
 
-  /** What every layer of an item shares: when it is inked, and whether it is being pointed at. */
+  /** What every layer of an item shares: when it is inked, whether it is being pointed at, and how it comes forward. */
   const layer = (item: Item, i: number, kind: string) => {
-    const name = ("with" in item && item.with) || nameOf(item, i);
-    const grows = middles.get(name);
-    return { className: [kind, item.kind, grows && "grows", live.includes(name) && "live"].filter(Boolean).join(" "), style: { "--n": i, transformOrigin: grows } as CSSProperties };
+    const pop = pops.get(titled(item, i));
+    // Only the words on an arrow make way for a part. The arrow itself still leads there.
+    const state = isLive(item, i) ? "live" : beneath.has(i) && kind !== "way" ? "beneath" : isAside(item) && "aside";
+    return { className: [kind === "way" ? "stroke" : kind, item.kind, pop && "grows", state].filter(Boolean).join(" "), style: { "--n": i, ...(pop && { "--pop": pop.scale, transformOrigin: `${pop.x}px ${pop.y}px` }) } as CSSProperties };
   };
   // Areas and backdrops go first, then rings and arrows, then the parts: a part that comes forward covers the ends of its own arrows.
   const lastPart = drawing.items.findLastIndex(isShape);
@@ -69,7 +77,7 @@ export function Drawing({ drawing: original, live = [], covered, fresh, inking, 
     const ring = item.kind !== "region" && ringOf(item);
     return ring && <g key={i} {...layer(item, i, "halo")}><path className="ring" d={ring} /></g>;
   });
-  const arrows = drawing.items.map((item, i) => item.kind === "arrow" && <g key={i} {...layer(item, i, "stroke")}><Line arrow={item} index={i} live={live.includes(nameOf(item, i))} /></g>);
+  const arrows = drawing.items.map((item, i) => item.kind === "arrow" && <g key={i} {...layer(item, i, "way")}><Line arrow={item} index={i} live={live.includes(nameOf(item, i))} /></g>);
   const parts = drawing.items.map((item, i) => !isBehind(item, i) && (
     <g key={i} {...layer(item, i, "stroke")}>
       {isShape(item) ? <Part shape={item} live={live.includes(item.id)} state={stateOf(item.id)} added={fresh?.indexOf(item.id)} onPick={onPick} /> : draw(item)}
@@ -98,6 +106,13 @@ const Head = ({ name, colour }: { name: string; colour: string }) => (
     <path d="M0.5,0.5 L10,5 L0.5,9.5 L2.4,5 z" fill={colour} />
   </marker>
 );
+
+/** Whether an item sits inside an area. A finished piece of SVG does not say where it is, so it counts as inside. */
+function isIn(area: Region, item: Item): boolean {
+  if (item.kind === "raw") return true;
+  const [x, y] = item.kind === "arrow" ? item.points[item.points.length >> 1]! : "w" in item ? [item.x + item.w / 2, item.y + item.h / 2] : [item.x, item.y];
+  return x >= area.x && x <= area.x + area.w && y >= area.y && y <= area.y + area.h;
+}
 
 /** The marker ring round whatever is being pointed at. */
 function ringOf(item: Item): string | undefined {

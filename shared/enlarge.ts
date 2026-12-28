@@ -12,7 +12,7 @@ const SIZES: [name: number, detail: number][] = [[1.3, 1.3], [1.25, 1.27], [1.2,
 /** Below this, matching parts stop keeping one size, and each gets the best it can. */
 const GOOD = 1.2;
 
-interface Box {
+export interface Box {
   x: number;
   y: number;
   w: number;
@@ -75,7 +75,7 @@ const words = (item: Item, by: number, detail = by): Item => {
 };
 
 /** Where free-standing words sit: notes, captions, and names on arrows. */
-function noteBox(item: Item): Box | null {
+export function noteBox(item: Item): Box | null {
   // A caption keeps a little air under it.
   if (item.kind === "region") return item.label ? around(captionOf(item), 5) : null;
   if (item.kind === "text") {
@@ -104,7 +104,7 @@ function rawBox(svg: string, k: number): Box {
   if (svg.includes("<circle") && !svg.includes("scale(")) return { x: Math.min(...xs), y: TOP + (middle(svg) - TOP) * k - r, w: r * 2, h: r * 2 };
   return { x: Math.min(...xs), y: TOP + (top - TOP) * k, w: Math.max(...xs) - Math.min(...xs), h: (Math.max(...ys) - top) * k };
 }
-const solids = (item: Item, k: number): Box[] =>
+export const solids = (item: Item, k: number): Box[] =>
   isShape(item) || item.kind === "panel" || item.kind === "region" || item.kind === "strip"
     ? [item]
     : item.kind === "raw"
@@ -112,7 +112,7 @@ const solids = (item: Item, k: number): Box[] =>
       : item.kind === "cells"
         ? [{ x: item.x, y: item.y, w: (item.rows[0]?.length ?? 0) * item.cell, h: item.rows.length * item.cell }]
         : [];
-const meet = (a: Box, b: Box) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+export const meet = (a: Box, b: Box) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
 const within = (outer: Box, b: Box) => b.x >= outer.x && b.x + b.w <= outer.x + outer.w && b.y >= outer.y && b.y + b.h <= outer.y + outer.h;
 
 const around = ({ x, y, w, h }: Box, pad: number): Box => ({ x: x - pad, y: y - pad, w: w + pad * 2, h: h + pad * 2 });

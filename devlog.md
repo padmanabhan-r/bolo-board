@@ -335,3 +335,20 @@ Now the tutor answers like a person at a whiteboard would: "Let me draw this for
 - **Not solved:** a follow-up that keeps the drawing still took 5.2 s to answer aloud in that same first try.
 - **Credits:** about Rs 15.
 - **Tests:** `npm test` ran, 223 passed. Type checks and build passed.
+
+### 2026-12-28 - the part being explained comes forward
+A full drawing can have twenty things on it. The tutor pointed at the right one, with a ring and a slight swell, and you could still miss it. Now that part comes forward, up to 30% larger, and the rest of the
+drawing fades back until the tutor moves on (`web/pointing.ts`, `web/Drawing.tsx`, `web/Picture.tsx`).
+
+- **Fixed on the way:** between two sentences the board pointed at nothing for an instant, so the next part grew before it was bright. It now takes over at once, and is fully clear within 0.12 seconds (`web/room.ts`).
+- **Your choice:** if you like the whole drawing in full colour, pick **Circle** under **Point by** in your account menu and get the yellow ring back. It takes effect in the middle of a sentence, and the browser remembers.
+- **It keeps clear of the rest:** a part grows from whichever side has room. Under a title it only grows down, in a corner only inwards, and between close neighbours it grows less.
+- **An area** keeps what is inside it bright and fades the rest. Messages in a sequence diagram are still ringed, because a line cannot come forward.
+- **After you answer:** a marked drawing does not fade. Its dashed parts already show what was missed.
+- **Less motion:** if your device asks for it, the size changes without moving.
+- **Measured:** of 1,215 parts in the 148 ready-made drawings, 83% can grow by the full 30% and 98% by at least 10%. In a browser, 245 parts, areas and messages on 16 boards were pointed at one by one, on a laptop and a
+  phone screen: nothing was cut off and no title was covered.
+- **Limit:** on a phone, when two parts far apart are explained together, the board shows the first one.
+- **Sarvam endpoints:** none added or changed.
+- **Credits:** none.
+- **Tests:** `npm test` ran, 232 passed. Type checks and build passed.

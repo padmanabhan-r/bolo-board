@@ -443,11 +443,18 @@ export class Lesson {
     const step = steps.at(-1);
     const cues = step?.cues[index] ?? cuesFor(step?.said[index] ?? "", board.kind === "sketch" ? shapesOf(board.drawing) : labelsOf(board.code).map((t) => ({ id: t.ids[0]!, label: t.label })));
     if (!cues.length) return this.#set({ live: NOTHING });
-    for (const at of new Set(cues.map((c) => c.at))) {
+    const pointAt = (at: number) => this.#set({ live: cues.filter((c) => c.at === at).map((c) => c.id) });
+    const wait = (at: number) => at * seconds * 1000 - (performance.now() - began);
+    const moments = [...new Set(cues.map((c) => c.at))].sort((a, b) => a - b);
+    // What is due is pointed at in the same step as the sentence, so the board never shows a moment of nothing in between.
+    const due = moments.findLast((at) => wait(at) <= 0);
+    if (due !== undefined) pointAt(due);
+    for (const at of moments) {
+      if (due !== undefined && at <= due) continue;
       const timer = window.setTimeout(() => {
         this.#cues.delete(timer);
-        this.#set({ live: cues.filter((c) => c.at === at).map((c) => c.id) });
-      }, at * seconds * 1000 - (performance.now() - began));
+        pointAt(at);
+      }, wait(at));
       this.#cues.add(timer);
     }
   }
