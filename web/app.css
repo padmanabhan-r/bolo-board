@@ -122,6 +122,13 @@ button:disabled { cursor: default; }
 .board > footer { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem 1.5rem; }
 .caption { background: var(--marigold); border: 2px solid var(--ink); border-radius: 4px; padding: 0.45rem 0.9rem; font-weight: 550; line-height: 1.4; }
 .caption.covered { background: var(--leaf); }
+/* While an answer is said from memory, the boxes stay as a prompt and their words are gone. */
+.canvas :is(text, foreignObject) { transition: opacity 0.35s ease-out; }
+.canvas.blank :is(text, foreignObject) { opacity: 0; transition-duration: 0.15s; }
+.caption.memory { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 1rem; }
+.covered-up :is(.tutor:not(.hello) p:not(.sources) > span, .stronger p:not(.key) > span) { color: transparent; background: var(--hair); border-radius: 4px; box-decoration-break: clone; -webkit-box-decoration-break: clone; user-select: none; }
+.covered-up .stronger p:not(.key) mark { background: none; }
+.covered-up .meaning { visibility: hidden; }
 .formula { font-size: 1rem; max-width: 100%; overflow-x: auto; overflow-y: hidden; }
 .formula .katex-display { margin: 0.2rem 0; }
 .blank { flex: 1; display: grid; place-items: center; color: var(--ink-soft); }
@@ -426,6 +433,8 @@ legend small { color: var(--ink-soft); white-space: nowrap; }
   .talk { gap: 0.75rem; }
   /* The ticks show these, and the drawing needs the room. */
   .covered .gained { display: none; }
+  .caption.memory { flex-wrap: nowrap; justify-content: space-between; padding-block: 0.15rem; }
+  .caption.memory .more { display: none; }
   .balloon { font-size: 1.0625rem; padding: 0.7rem 1rem; border-radius: 20px; }
   .start { padding: 1.25rem; justify-content: flex-start; }
   .start h1 { font-size: 1.75rem; }

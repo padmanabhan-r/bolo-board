@@ -128,7 +128,7 @@ export function Welcome({ me, lesson, onIn }: { me: Me; lesson: Lesson; onIn: ()
       ) : (
         <div className={`studio started${room.phase === "idle" ? "" : " sounding"}`}>
           {room.pages.length > 0 ? (
-            <BoardPanel room={room} onShow={lesson.show} onDrawn={lesson.drawn} onBroken={(page) => void lesson.redraw(page.key)} />
+            <BoardPanel room={room} onShow={lesson.show} onDrawn={lesson.drawn} onPeek={lesson.peek} onBroken={(page) => void lesson.redraw(page.key)} />
           ) : free === "question" && (asking || room.phase === "idle") ? (
             <StudyStart lesson={lesson} busy={room.phase !== "idle"} visitor />
           ) : (

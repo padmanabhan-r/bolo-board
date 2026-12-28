@@ -6,7 +6,7 @@ import { sentencesOf } from "../shared/sentences";
 import type { Since } from "../shared/tries";
 import { LONG, tipFor, type Voice } from "../shared/voice";
 import { Icon } from "./Icons";
-import type { Lesson, Room, Step } from "./room";
+import { fromMemory, type Lesson, type Room, type Step } from "./room";
 import { api } from "./api";
 import { languageFor } from "../shared/languages";
 import { PROBLEMS, problemOf } from "./words";
@@ -36,7 +36,7 @@ export function Conversation({ room, lesson, language, greeting }: { room: Room;
     }
   }, [room.sentence, speaking, room.steps.length, last?.heard, last?.marks, last?.problem]);
   return (
-    <div className="talk" role="log" aria-label="Conversation" ref={box}>
+    <div className={`talk${fromMemory(room) ? " covered-up" : ""}`} role="log" aria-label="Conversation" ref={box}>
       {greeting && !room.steps.length && (
         <div className="balloon tutor hello" lang={language}>
           <p>{greeting}</p>

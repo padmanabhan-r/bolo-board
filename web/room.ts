@@ -60,10 +60,17 @@ export interface Room {
   invited: boolean;
   /** Someone signed out is answering the front page's question, or asking one of their own. */
   free: { kind: "answer" | "question"; language: string } | null;
+  /** The learner asked for the words back during this answer. */
+  peeking: boolean;
 }
+/** From the tap until the marks, the answer comes from memory: the words in the drawing and the explanation are covered. */
+export const fromMemory = ({ hearing, phase, steps, peeking }: Room): boolean => {
+  const last = steps.at(-1);
+  return !peeking && (hearing === "practice" || (phase === "thinking" && last?.kind === "practice" && !last.marks));
+};
 
 const NOTHING: string[] = [];
-const fresh = (mode: Mode): Room => ({ phase: "idle", hearing: null, ready: false, mode, sessionId: null, steps: [], pages: [], shown: 0, live: NOTHING, sentence: null, reading: null, invited: false, free: null });
+const fresh = (mode: Mode): Room => ({ phase: "idle", hearing: null, ready: false, mode, sessionId: null, steps: [], pages: [], shown: 0, live: NOTHING, sentence: null, reading: null, invited: false, free: null, peeking: false });
 /** A second of quiet ends a question. An answer has room for thinking. */
 const QUIET = { ask: 1.3, practice: 2.8 };
 /** The voice waits this long, in milliseconds, for a drawing that is on its way. It counts from when the first sentence could be said. */
@@ -139,6 +146,9 @@ export class Lesson {
     this.#set({ ...fresh(mode), sessionId: id, steps, pages, shown: Math.max(0, pages.length - 1) });
   }
 
+  /** Brings the words back while answering. */
+  peek = () => this.#set({ peeking: true });
+
   show = (shown: number) => this.#set({ shown, live: NOTHING });
 
   /** Gets the microphone's parts ready. It stays off until the tap. */
@@ -168,7 +178,7 @@ export class Lesson {
     this.stop();
     this.#player.unlock();
     const turn = this.#turn;
-    this.#set({ phase: "listening", hearing: kind, invited: false, ready: false });
+    this.#set({ phase: "listening", hearing: kind, invited: false, ready: false, peeking: false });
     api.wake();
     try {
       const mic = await listen({ quiet: QUIET[kind], longest: kind === "ask" || this.room.free ? MAX_CLIP_SECONDS : MAX_PRACTICE_SECONDS, onLevel: (level, seconds) => this.#hearing(level, seconds) });
@@ -315,7 +325,7 @@ export class Lesson {
       const { learner, tutor } = voices[i]!;
       this.#step(kind, "");
       if (learner) {
-        this.#set({ phase: "listening", hearing: kind });
+        this.#set({ phase: "listening", hearing: kind, peeking: false });
         this.#player.add({ index: -1, audio: learner });
         await learner.catch(() => null);
         await pause(600);

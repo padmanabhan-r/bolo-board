@@ -89,6 +89,7 @@ export function Studio({ me, lesson, id, mode, language }: { me: Me; lesson: Les
         <section className="panel board" aria-busy="true" />
       ) : started ? (
         <BoardPanel
+          onPeek={lesson.peek}
           room={room}
           onShow={lesson.show}
           onPick={room.phase === "idle" || room.phase === "speaking" ? (shape) => void lesson.ask(`Tell me more about "${shape.label.replaceAll("\n", " ")}" in this diagram.`) : undefined}

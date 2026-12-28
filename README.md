@@ -106,7 +106,8 @@ Three minutes, from the first question to the mock interview, in English and Hin
 </tr>
 </table>
 
-4. **Say it in English.** Up to 90 seconds, out loud. You get marks for being correct, complete and clear. Beside them is how you sounded: your pace, your longest pause
+4. **Say it in English, from memory.** Up to 90 seconds, out loud. The words leave the drawing while you speak, and only its boxes and arrows stay to prompt you. Stuck? One tap brings them back.
+   You get marks for being correct, complete and clear. Beside them is how you sounded: your pace, your longest pause
    and how often you said "um", with one thing to try next time. That part never costs you a mark.
 5. **See the gap.** What you covered gets a tick. What you never mentioned goes back to a dashed sketch, and the board names it. The tutor explains the biggest gap in your own language,
    then gives you your own answer back, stronger: your sentences stay, and what was missing is added and highlighted. One tap puts it into your own language, so you know what you are practising.
@@ -181,7 +182,7 @@ two in English and two in Hindi, that came 0.8 to 0.9 s after a typed question. 
 | An 18-second English clip, from adding it to hearing it in Hindi, on 26 December | 72 s |
 | A planned week, from the tap to seven days on the page, on 26 December | 13 s |
 
-The code has 235 automated tests. They use no key and make no paid calls.
+The code has 236 automated tests. They use no key and make no paid calls.
 
 ## Why each Sarvam product is here
 

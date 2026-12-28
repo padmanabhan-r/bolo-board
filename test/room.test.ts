@@ -2,7 +2,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { shapesOf } from "../shared/drawing";
 import type { Board, LessonEvent, Scene } from "../shared/lesson";
 import { readSketch } from "../shared/sketch";
-import { Lesson } from "../web/room";
+import { Lesson, fromMemory } from "../web/room";
 import { SKETCH } from "./fakes";
 
 const board: Board = { kind: "sketch", drawing: readSketch(SKETCH).drawing! };
@@ -189,6 +189,23 @@ test("Stop also ends the line said while drawing, or keeps it from starting", as
   second.lesson.stop();
   await vi.advanceTimersByTimeAsync(2000);
   expect(second.openers).toEqual([]);
+});
+test("an answer is said from memory: the words are covered until its marks, or until the learner asks for them", async () => {
+  const marks = { correct: 5, complete: 5, clear: 5, covered: [parts[0]!], total: 5 };
+  const answer = (heard: string): Scene => ({ kind: "practice", heard, voice: heard, clips: [], events: [{ type: "marks", marks }] });
+  const lesson = new Lesson();
+  /** The answer being given, and whether the words are covered, whenever either changes. */
+  const seen: string[] = [];
+  lesson.subscribe(() => {
+    const { steps, phase } = lesson.room;
+    const now = `${steps.length} ${fromMemory(lesson.room) ? "covered" : "shown"}`;
+    if (now !== seen.at(-1)) seen.push(now);
+    // Asks for the words in the middle of the second answer only.
+    if (steps.length === 3 && phase === "listening" && steps[2]!.heard && !lesson.room.peeking) lesson.peek();
+  });
+  void lesson.play([{ kind: "ask", heard: "Why?", voice: "q", clips: [], events: [topic, { type: "board", board }] }, answer("One."), answer("Two."), answer("Three.")], async () => new ArrayBuffer(1));
+  await vi.advanceTimersByTimeAsync(60_000);
+  expect(seen.filter((s) => s !== "0 shown")).toEqual(["1 shown", "2 covered", "2 shown", "3 covered", "3 shown", "4 shown", "4 covered", "4 shown"]);
 });
 test("when the learner answers again in a sample, the last thing the tutor said is over", async () => {
   const marks = { correct: 5, complete: 5, clear: 5, covered: [parts[0]!], total: 5 };

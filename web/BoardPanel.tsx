@@ -6,7 +6,7 @@ import { titleOf, type Marks } from "../shared/lesson";
 import { Drawing } from "./Drawing";
 import { Icon } from "./Icons";
 import { Formula, Picture, Sketching } from "./Picture";
-import type { Page, Room } from "./room";
+import { fromMemory, type Page, type Room } from "./room";
 import { glide } from "./motion";
 
 interface Props {
@@ -16,9 +16,11 @@ interface Props {
   /** A diagram or chart is on the page. */
   onDrawn: (page: number) => void;
   onBroken: (page: Page) => void;
+  /** Brings the words back while answering. */
+  onPeek: () => void;
 }
 
-export function BoardPanel({ room, onShow, onPick, onDrawn, onBroken }: Props) {
+export function BoardPanel({ room, onShow, onPick, onDrawn, onBroken, onPeek }: Props) {
   const { pages, shown, live } = room;
   const page = pages[shown]!;
   const { board, marks, since, topic, state } = page;
@@ -27,6 +29,7 @@ export function BoardPanel({ room, onShow, onPick, onDrawn, onBroken }: Props) {
   const shell = useRef<HTMLDialogElement>(null);
   const isLast = shown === pages.length - 1;
   const following = page.following && isLast;
+  const blank = fromMemory(room) && !!board;
 
   useEffect(() => {
     if (large) shell.current?.showModal();
@@ -38,7 +41,16 @@ export function BoardPanel({ room, onShow, onPick, onDrawn, onBroken }: Props) {
     <Picture key={page.key} board={board} live={isLast ? live : undefined} onDrawn={() => onDrawn(page.key)} onBroken={() => onBroken(page)} />
   );
   const words = board && (board.kind === "sketch" ? board.drawing.caption : board.caption);
-  const caption = marks?.covered && board?.kind === "sketch" ? <Covered shapes={shapesOf(board.drawing)} covered={marks.covered} added={since?.added ?? []} /> : words && <p className="caption">{words}</p>;
+  const caption = blank ? (
+    <p className="caption memory">
+      <span>
+        Say it from memory.<span className="more"> The words come back with your marks.</span>
+      </span>
+      <button className="plain small" onClick={onPeek}>
+        Show the words
+      </button>
+    </p>
+  ) : marks?.covered && board?.kind === "sketch" ? <Covered shapes={shapesOf(board.drawing)} covered={marks.covered} added={since?.added ?? []} /> : words && <p className="caption">{words}</p>;
 
   return (
     <section className={`panel board${following ? " following" : ""}${marks ? " marked" : ""}`} aria-label="Board">
@@ -78,12 +90,12 @@ export function BoardPanel({ room, onShow, onPick, onDrawn, onBroken }: Props) {
           <p>There is no drawing for this one. The explanation is beside it. Ask for a picture, and the tutor will try again.</p>
         </div>
       )}
-      {state === "ready" && !large && <Canvas live={isLast ? live : undefined} marks={marks}>{picture}</Canvas>}
+      {state === "ready" && !large && <Canvas live={isLast ? live : undefined} marks={marks} blank={blank}>{picture}</Canvas>}
 
       {state === "ready" && (
         <footer>
           {caption}
-          {topic.formulas?.map((tex) => <Formula key={tex} tex={tex} />)}
+          {!blank && topic.formulas?.map((tex) => <Formula key={tex} tex={tex} />)}
         </footer>
       )}
 
@@ -102,7 +114,7 @@ export function BoardPanel({ room, onShow, onPick, onDrawn, onBroken }: Props) {
               </button>
             </div>
           </header>
-          <Canvas live={live} marks={marks} zoomed={zoomed}>{picture}</Canvas>
+          <Canvas live={live} marks={marks} zoomed={zoomed} blank={blank}>{picture}</Canvas>
           {caption}
         </dialog>
       )}
@@ -139,7 +151,7 @@ function Covered({ shapes, covered, added }: { shapes: Shape[]; covered: string[
 }
 
 /** On a small screen the drawing keeps a readable size, and slides so that the part being explained, or the first one missed, stays in view. */
-function Canvas({ live, marks, zoomed, children }: { live?: string[]; marks: Marks | null; zoomed?: boolean; children: ReactNode }) {
+function Canvas({ live, marks, zoomed, blank, children }: { live?: string[]; marks: Marks | null; zoomed?: boolean; blank: boolean; children: ReactNode }) {
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const view = box.current;
@@ -169,7 +181,7 @@ function Canvas({ live, marks, zoomed, children }: { live?: string[]; marks: Mar
     };
   }, []);
   return (
-    <div className={`canvas${more ? " more" : ""}${zoomed ? " zoomed" : ""}`} ref={box} tabIndex={-1}>
+    <div className={`canvas${more ? " more" : ""}${zoomed ? " zoomed" : ""}${blank ? " blank" : ""}`} ref={box} tabIndex={-1}>
       {children}
     </div>
   );

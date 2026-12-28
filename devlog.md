@@ -17,7 +17,7 @@
 - **Sarvam products used:** Saaras v4, Bulbul v4 Flash, Sarvam 105B, Prism, Embeddings, Document AI, Token Factory, Mayura, Dictate, Voice Agents, Content Studio (Dubbing), Managed Agents
 - **Credits spent:** about Rs 333
 - **Started:** 2026-12-25T18:15:43+05:30
-- **Last updated:** 2026-12-28T08:15:50+05:30
+- **Last updated:** 2026-12-28T08:23:07+05:30
 
 ## Log
 
@@ -366,3 +366,16 @@ needed (`public/samples/real/`, `scripts/record-lesson.ts`).
 - **Sarvam endpoints:** none added. The recording used text to speech, speech to text, Prism and Sarvam 105B.
 - **Credits:** Rs 2.48 for both languages.
 - **Tests:** `npm test` ran, 235 passed. Type checks and build passed. Both lessons were played to the end in a browser, on a laptop and a phone screen.
+
+### 2026-12-28 - answer from memory
+After a lesson the drawing stayed up while you answered, labels and all, so you could read your answer off it. Now the words leave the drawing the moment you start to speak. The boxes and arrows stay as a prompt, and the words come back
+with your ticks (`web/room.ts`, `web/BoardPanel.tsx`).
+
+- **The conversation too:** the tutor's explanation and earlier stronger answers are covered with bars for the same time (`web/Talk.tsx`).
+- **Stuck?** **Show the words** brings them back for that answer. The next answer covers them again.
+- **A second try** keeps the ticks and dashes from the last one, so you can see which boxes are still to be explained.
+- **If you stop,** or an answer can't be marked, the words return at once.
+- **See it without signing in:** the sample lesson does the same while its learner answers.
+- **Sarvam endpoints:** none added or changed.
+- **Credits:** none.
+- **Tests:** `npm test` ran, 236 passed. Type checks and build passed. Played in a browser on a laptop and a phone screen.
