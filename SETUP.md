@@ -69,13 +69,12 @@ The first time, it asks to set up the local database: answer yes. Leave it runni
 npm run dev
 ```
 
-Open <http://localhost:5173>. You should see a drawing on a white board and **Ask in your language. Watch it get drawn. Say it in
-English.**
+Open <http://localhost:5173>. You should see a drawing on a white board and the words **Say it out loud. See what you left out.**
 
 ## 4. Try it
 
 1. Press **Hear a sample lesson**. It plays without a key or a sign-in. **Ask your own question** teaches one question a day, and **Answer it yourself** marks your own answer. Neither needs a sign-in, only the Sarvam key.
-2. Type your invite code and press **Start learning**.
+2. Press **I have an invite code**, type yours and press **Start learning**.
 3. Pick your language, tick the box about your voice, and continue.
 4. Press **Tap and ask**, allow the microphone, and ask: "RAG kya hota hai?" The answer starts within a few seconds and the
    drawing follows.
