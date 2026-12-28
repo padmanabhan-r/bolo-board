@@ -2,6 +2,7 @@
 // draws and marks is kept as it came. Only the learner's two lines are written here, and spoken by Sarvam's voices.
 // Run it with: npx tsx --tsconfig worker/tsconfig.json scripts/record-lesson.ts [en-IN hi-IN]
 // It costs about Rs 4 a language and stops at MOST rupees.
+// Add --again to keep a saved lesson and only record its second try: the learner says the stronger answer they were given.
 import { execFileSync } from "node:child_process";
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { languageFor, type LanguageCode } from "../shared/languages";
@@ -11,7 +12,7 @@ import { mark } from "../worker/practice";
 import { Sarvam } from "../worker/sarvam";
 import { ANSWER_VOICE, WORDS } from "./sample-words";
 
-const MOST = 10;
+const MOST = 8;
 const ROOT = "public/samples/real";
 const ASK: Partial<Record<LanguageCode, string>> = {
   "en-IN": TRY.question,
@@ -29,14 +30,10 @@ const clipOf = (mp3: string) => {
   return { wav, seconds: wav.length / 32_000 };
 };
 
-async function record(code: LanguageCode) {
-  if (spent > MOST / 2) throw new Error("The limit is reached");
-  const sarvam = new Sarvam(key!);
-  rmSync(`${ROOT}/${code}`, { recursive: true, force: true });
-  mkdirSync(`${ROOT}/${code}`, { recursive: true });
-  const learner: Learner = { language: languageFor(code)!, goal: "", background: "", search: async () => [] };
-
-  const scene = async (kind: Scene["kind"], voice: string, run: (send: (event: LessonEvent) => void) => Promise<void>) => {
+/** Runs one part of a lesson and keeps everything it sends. Its clips are saved as `name` and a number. */
+const sceneIn =
+  (code: LanguageCode) =>
+  async (kind: Scene["kind"], voice: string, run: (send: (event: LessonEvent) => void) => Promise<void>, name: string = kind) => {
     const began = Date.now();
     const at: Record<string, number> = {};
     const made: Scene = { kind, heard: "", voice, clips: [], events: [] };
@@ -46,34 +43,72 @@ async function record(code: LanguageCode) {
       if (event.type === "heard") made.heard = event.text;
       else if (event.type === "audio") {
         if (!event.mp3) throw new Error("A sentence has no voice");
-        made.clips[event.index] = `real/${code}/${kind}${event.index}`;
-        save(`${code}/${kind}${event.index}`, event.mp3);
+        made.clips[event.index] = `real/${code}/${name}${event.index}`;
+        save(`${code}/${name}${event.index}`, event.mp3);
         made.events.push({ ...event, mp3: null });
       } else made.events.push(event);
     });
-    console.log(code, kind, "seconds:", JSON.stringify(Object.fromEntries(["heard", "audio", "board", "marks", "stronger"].flatMap((k) => (k in at ? [[k, Math.round(at[k]! * 10) / 10]] : [])))));
+    console.log(code, name, "seconds:", JSON.stringify(Object.fromEntries(["heard", "audio", "board", "marks", "stronger"].flatMap((k) => (k in at ? [[k, Math.round(at[k]! * 10) / 10]] : [])))));
     return made;
   };
+
+/** What the marks are checked against. */
+const lessonOf = (asked: Scene) => ({
+  topic: (asked.events.find((e) => e.type === "topic") as { topic: Topic }).topic,
+  board: (asked.events.findLast((e) => e.type === "board") as { board: Board } | undefined)?.board ?? null,
+  explanation: asked.events.flatMap((e) => (e.type === "say" ? [e.text] : [])).join(" "),
+});
+/** The page shows the marks first, then the words, then the stronger answer. */
+const inOrder = (scene: Scene) => scene.events.sort((a, b) => Number(b.type === "marks") - Number(a.type === "marks") || Number(a.type === "stronger") - Number(b.type === "stronger"));
+const print = (scene: Scene) => {
+  for (const e of scene.events) if (e.type === "marks" || e.type === "say" || e.type === "stronger") console.log(e.type.toUpperCase(), e.type === "marks" ? JSON.stringify(e.marks) : e.text);
+};
+const learnerOf = (code: LanguageCode): Learner => ({ language: languageFor(code)!, goal: "", background: "", search: async () => [] });
+
+async function recordAgain(code: LanguageCode) {
+  if (spent > MOST / 2) throw new Error("The limit is reached");
+  const sarvam = new Sarvam(key!);
+  const file = `${ROOT}/${code}/lesson.json`;
+  const [asked, first] = JSON.parse(readFileSync(file, "utf8")) as Scene[];
+  const stronger = first!.events.find((e) => e.type === "stronger");
+  if (stronger?.type !== "stronger") throw new Error("The first try has no stronger answer");
+  const answer = await sarvam.speak(stronger.text, "en-IN", ANSWER_VOICE);
+  save(`${code}/answer-again`, answer);
+  const again = await sceneIn(code)("practice", `real/${code}/answer-again`, (send) => mark({ ...lessonOf(asked!), history: [], learner: learnerOf(code), clips: [clipOf(answer)] }, sarvam, send), "again");
+  inOrder(again);
+  writeFileSync(file, JSON.stringify([asked, first, again]));
+  spent += sarvam.rupees;
+  console.log(code, `Rs ${sarvam.rupees.toFixed(2)}\nHEARD ${again.heard}`);
+  print(again);
+}
+
+async function record(code: LanguageCode) {
+  if (spent > MOST / 2) throw new Error("The limit is reached");
+  const sarvam = new Sarvam(key!);
+  rmSync(`${ROOT}/${code}`, { recursive: true, force: true });
+  mkdirSync(`${ROOT}/${code}`, { recursive: true });
+  const learner = learnerOf(code);
+  const scene = sceneIn(code);
 
   const question = await sarvam.speak(ASK[code]!, code, WORDS[code].learner);
   save(`${code}/ask`, question);
   const asked = await scene("ask", `real/${code}/ask`, (send) => teach({ topic: null, board: null, explanation: "", history: [], learner, clip: clipOf(question) }, sarvam, send));
-  const topic = (asked.events.find((e) => e.type === "topic") as { topic: Topic }).topic;
-  const board = (asked.events.findLast((e) => e.type === "board") as { board: Board } | undefined)?.board ?? null;
-  const explanation = asked.events.flatMap((e) => (e.type === "say" ? [e.text] : [])).join(" ");
+  const { topic, board, explanation } = lessonOf(asked);
 
   const answer = await sarvam.speak(ANSWER, "en-IN", ANSWER_VOICE);
   save(`${code}/answer`, answer);
   const practised = await scene("practice", `real/${code}/answer`, (send) => mark({ topic, board, explanation, history: [], learner, clips: [clipOf(answer)] }, sarvam, send));
   // The page shows a lesson in the order it is heard: the board first, then the words.
   asked.events.sort((a, b) => Number(b.type === "board" || b.type === "topic" || b.type === "sources") - Number(a.type === "board" || a.type === "topic" || a.type === "sources"));
-  practised.events.sort((a, b) => Number(b.type === "marks") - Number(a.type === "marks") || Number(a.type === "stronger") - Number(b.type === "stronger"));
+  inOrder(practised);
   writeFileSync(`${ROOT}/${code}/lesson.json`, JSON.stringify([asked, practised]));
   // The first page opens on the English lesson's drawing.
   spent += sarvam.rupees;
   console.log(code, `Rs ${sarvam.rupees.toFixed(2)}\nASKED ${asked.heard}\nSAID ${explanation}\nBOARD ${board?.kind === "sketch" ? board.drawing.items.flatMap((i) => ("label" in i && i.label ? [i.label] : [])).join(" | ") : board?.kind}`);
-  for (const e of practised.events) if (e.type === "marks" || e.type === "say" || e.type === "stronger") console.log(e.type.toUpperCase(), e.type === "marks" ? JSON.stringify(e.marks) : e.text);
+  print(practised);
 }
 
-for (const code of (process.argv.slice(2) as LanguageCode[]).length ? (process.argv.slice(2) as LanguageCode[]) : (["en-IN", "hi-IN"] as const)) await record(code);
+const asked = process.argv.slice(2);
+const codes = asked.filter((a) => a !== "--again") as LanguageCode[];
+for (const code of codes.length ? codes : (["en-IN", "hi-IN"] as const)) await (asked.includes("--again") ? recordAgain : record)(code);
 console.log(`Spent Rs ${spent.toFixed(2)}`);

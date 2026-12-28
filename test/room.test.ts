@@ -190,3 +190,23 @@ test("Stop also ends the line said while drawing, or keeps it from starting", as
   await vi.advanceTimersByTimeAsync(2000);
   expect(second.openers).toEqual([]);
 });
+test("when the learner answers again in a sample, the last thing the tutor said is over", async () => {
+  const marks = { correct: 5, complete: 5, clear: 5, covered: [parts[0]!], total: 5 };
+  const advice = (marks: LessonEvent): LessonEvent[] => [marks, { type: "say", index: 0, text: said[0]!, cues: [{ id: parts[0]!, at: 0 }] }, { type: "audio", index: 0, mp3: null }];
+  const scenes: Scene[] = [
+    { kind: "ask", heard: "Why?", voice: "q", clips: ["a"], events: [topic, { type: "board", board }, { type: "say", index: 0, text: said[0]! }, { type: "audio", index: 0, mp3: null }] },
+    { kind: "practice", heard: "One.", voice: "one", clips: ["b"], events: advice({ type: "marks", marks }) },
+    { kind: "practice", heard: "Two.", voice: "two", clips: ["c"], events: advice({ type: "marks", marks }) },
+  ];
+  const lesson = new Lesson();
+  /** The sentence and the pointing, each time a new answer appears. */
+  const seen: unknown[] = [];
+  let steps = 0;
+  lesson.subscribe(() => {
+    if (lesson.room.steps.length > steps) seen.push([(steps = lesson.room.steps.length), lesson.room.sentence, lesson.room.live]);
+  });
+  void lesson.play(scenes, async () => new ArrayBuffer(1));
+  await vi.advanceTimersByTimeAsync(60_000);
+  expect(seen).toEqual([[1, null, []], [2, null, []], [3, null, []]]);
+  expect(lesson.room.phase).toBe("idle");
+});

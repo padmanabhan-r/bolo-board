@@ -218,7 +218,7 @@ export function Welcome({ me, lesson, onIn }: { me: Me; lesson: Lesson; onIn: ()
                       : free
                         ? "We kept nothing you said. Sign in for 15 free minutes of your own."
                         : isReal
-                          ? "A real lesson, saved on 26 December."
+                          ? "A real lesson, saved on 26 December. The second try is from the 28th."
                           : "Words written by hand. Real voices and marks."}
                 </p>
                 {canAsk && (

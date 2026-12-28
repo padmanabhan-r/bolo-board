@@ -472,7 +472,9 @@ export class Lesson {
     // A failed try makes way for the next one.
     const kept = this.room.steps.filter((s) => !s.problem || s.said.length || s.heard);
     const pages = this.room.pages.map((p) => (p.following ? { ...p, following: false } : p));
-    this.#set({ pages, steps: [...kept, { key: ++keys, kind, heard, said: [], cues: [], stronger: "", marks: null, since: null, sources: [], problem: null }] });
+    // Whatever was being said is over, or the page would go on following that sentence.
+    this.#dropCues();
+    this.#set({ live: NOTHING, sentence: null, pages, steps: [...kept, { key: ++keys, kind, heard, said: [], cues: [], stronger: "", marks: null, since: null, sources: [], problem: null }] });
   }
   #last(change: Partial<Step>) {
     const { steps } = this.room;

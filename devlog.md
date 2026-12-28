@@ -15,9 +15,9 @@
 - **AI models (product):** `saaras:v4`, `bulbul:v4-flash`, `sarvam-105b-conversations`, `sarvam-prism`, `embeddinggemma-2`, `deepseekv4.1-flash-1214`, `deepseekv4.1-flash-1017`
 - **Track:** Learn a New Skill
 - **Sarvam products used:** Saaras v4, Bulbul v4 Flash, Sarvam 105B, Prism, Embeddings, Document AI, Token Factory, Mayura, Dictate, Voice Agents, Content Studio (Dubbing), Managed Agents
-- **Credits spent:** about Rs 330
+- **Credits spent:** about Rs 333
 - **Started:** 2026-12-25T18:15:43+05:30
-- **Last updated:** 2026-12-27T18:53:00+05:30
+- **Last updated:** 2026-12-28T08:15:50+05:30
 
 ## Log
 
@@ -352,3 +352,17 @@ drawing fades back until the tutor moves on (`web/pointing.ts`, `web/Drawing.tsx
 - **Sarvam endpoints:** none added or changed.
 - **Credits:** none.
 - **Tests:** `npm test` ran, 232 passed. Type checks and build passed.
+
+### 2026-12-28 - the sample lesson gets a second try
+Press **Hear a sample lesson** and you used to hear one answer, its marks and a stronger version, and then it ended. Now the learner tries again, and you watch the dashed parts of the drawing fill in one after another. No sign-in
+needed (`public/samples/real/`, `scripts/record-lesson.ts`).
+
+- **What it is:** the learner says the stronger answer the app gave them, read by a computer voice, and it is marked by the same code as anyone's answer. The marks are kept as they came.
+- **Measured, English:** 2 of 7 parts and 7.8 out of 10, then 6 of 7 and 8.3.
+- **Measured, Hindi lesson:** 3 of 9 parts and 7.8 out of 10, then 9 of 9 and 8.4.
+- **Fixed on the way:** in the sample, the page went on following the tutor's last sentence while the learner was speaking, so the learner's words were out of view for over 20 seconds. A new answer now ends whatever was being said
+  before it (`web/room.ts`).
+- **Skip to the marks** still lands on the first marks, and plays on into the second try.
+- **Sarvam endpoints:** none added. The recording used text to speech, speech to text, Prism and Sarvam 105B.
+- **Credits:** Rs 2.48 for both languages.
+- **Tests:** `npm test` ran, 235 passed. Type checks and build passed. Both lessons were played to the end in a browser, on a laptop and a phone screen.

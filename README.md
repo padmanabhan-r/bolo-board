@@ -66,7 +66,8 @@ Open **[boloboard.padmanabhan.xyz](https://boloboard.padmanabhan.xyz)** and pres
 seconds after opening the page, the tutor is explaining how a vaccine protects you from a virus you have never met, with a drawing to point at.
 
 It is a real lesson, saved on 26 December: the tutor's words, the drawing, the marks and the advice are what the app gave. The question and the answer
-were read by a computer voice. Short of time? **Skip to the marks**, where the answer gets checked against the drawing. Then press **Now hear it in हिन्दी**.
+were read by a computer voice. Then the learner tries again, saying the stronger answer they were given, and the drawing fills in: 2 of 7 parts the first time, 6 of 7 the second. That try was
+saved on 28 December. Short of time? **Skip to the marks**, where the answer gets checked against the drawing. Then press **Now hear it in हिन्दी**.
 
 **Then ask your own, still without signing in.** Press **Ask your own question** and say anything you have been meaning to understand, in any of the eleven languages. Pick
 yours from the strip along the bottom. You get a drawing, and a voice that walks you through it. One question a day for each browser, fifteen a day for everyone.
@@ -180,7 +181,7 @@ two in English and two in Hindi, that came 0.8 to 0.9 s after a typed question. 
 | An 18-second English clip, from adding it to hearing it in Hindi, on 26 December | 72 s |
 | A planned week, from the tap to seven days on the page, on 26 December | 13 s |
 
-The code has 232 automated tests. They use no key and make no paid calls.
+The code has 235 automated tests. They use no key and make no paid calls.
 
 ## Why each Sarvam product is here
 
