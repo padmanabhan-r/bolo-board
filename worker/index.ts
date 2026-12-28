@@ -1,5 +1,6 @@
 // The server half of Bolo Board. It holds the Sarvam key, keeps everyone's sessions and files, counts their minutes, and
 // runs the lessons.
+import { isPage } from "../shared/places";
 import { languageFor } from "../shared/languages";
 import { MAX_CALL_SECONDS, MAX_CLIP_SECONDS, MAX_DUB_SECONDS, MAX_FILE_BYTES, MAX_PRACTICE_SECONDS, SAMPLE_RATE, TRY, type ErrorCode, type Exchange, type LessonEvent, type Me, type Mode, type ProgressReport, type Scene, type WeekState } from "../shared/lesson";
 import { sentencesOf } from "../shared/sentences";
@@ -18,6 +19,7 @@ import { Sarvam, SarvamError, type Message } from "./sarvam";
 import { FREE, Store, type Free, type Person, type PlanRow } from "./store";
 
 export interface Env {
+  ASSETS: Fetcher;
   DB: D1Database;
   FILES: R2Bucket;
   SARVAM_API_KEY: string;
@@ -90,6 +92,7 @@ export default {
   async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     const { pathname, origin: own } = new URL(request.url);
     if (pathname === "/api/health") return json({ ok: true });
+    if (!pathname.startsWith("/api/")) return page(request, env, pathname);
     const origin = env.SITE_ORIGIN || own;
     // Only our own page may change anything.
     if (request.method !== "GET" && request.headers.get("origin") !== origin) return refuse("bad_request");
@@ -103,6 +106,15 @@ export default {
     }
   },
 } satisfies ExportedHandler<Env>;
+
+/** Files are served before this runs, so what is left is a page of the app or an address that leads nowhere. */
+async function page(request: Request, env: Env, pathname: string): Promise<Response> {
+  if (request.method !== "GET" && request.method !== "HEAD") return new Response(null, { status: 405, headers: { allow: "GET, HEAD" } });
+  const home = new URL("/", request.url);
+  if (isPage(pathname)) return env.ASSETS.fetch(new Request(home, request));
+  const { body, headers } = await env.ASSETS.fetch(new Request(home, { method: request.method }));
+  return new Response(body, { status: 404, headers });
+}
 
 /** Out of credit, or too many people at once. */
 const isFull = (error: SarvamError) => [402, 403, 429].includes(error.status);

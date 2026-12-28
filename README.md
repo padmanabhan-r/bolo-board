@@ -111,7 +111,7 @@ Three minutes, from the first question to the mock interview, in English and Hin
 </tr>
 <tr>
 <td valign="top"><img src="assets/screens/hindi.jpg" width="100%" alt="The same question asked and answered in Hindi. The technical words stay in English, and the tutor draws it a different way. Two parts come forward while the voice explains them"></td>
-<td valign="top"><img src="assets/screens/phone.jpg" width="100%" alt="The marked answer on a phone: the whole drawing in view, with ticks and dashed parts, above the advice"></td>
+<td valign="top"><img src="assets/screens/phone.jpg" width="100%" alt="The marked answer on a phone. The drawing runs down the screen, one part under another, and the part being explained is outlined in red above the marks and the advice"></td>
 </tr>
 </table>
 
@@ -191,7 +191,7 @@ two in English and two in Hindi, that came 0.8 to 0.9 s after a typed question. 
 | An 18-second English clip, from adding it to hearing it in Hindi, on 26 December | 72 s |
 | A planned week, from the tap to seven days on the page, on 26 December | 13 s |
 
-The code has 241 automated tests. They use no key and make no paid calls.
+The code has 249 automated tests. They use no key and make no paid calls.
 
 ## Why each Sarvam product is here
 

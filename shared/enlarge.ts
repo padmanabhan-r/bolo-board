@@ -1,6 +1,6 @@
 // Makes a drawing fill the board. Drawings are wide and low, so there is room above and below: the parts grow taller. Then
 // the words are set to a size that is easy to read, and a part grows into the free space around it when they need the room.
-import { captionOf, isShape, roomIn, widthOf, wrap, type Arrow, type Drawing, type Item, type Panel, type Point, type Shape, type Strip } from "./drawing";
+import { captionOf, isShape, roomIn, widthOf, wrap, type Arrow, type Drawing, type Item, type Panel, type Point, type Raw, type Shape, type Strip } from "./drawing";
 import { rowsOf } from "./sketch";
 
 /** Where the drawing starts: above this is its title, which the page shows itself. */
@@ -86,13 +86,29 @@ export function noteBox(item: Item): Box | null {
   }
   if (item.kind === "arrow" && item.label && item.labelAt) {
     const size = 11.5 * (item.scale ?? 1);
-    const w = widthOf(item.label, size, true);
-    return { x: item.labelAt[0] - (item.labelAnchor === "start" ? 0 : item.labelAnchor === "end" ? w : w / 2), y: item.labelAt[1] - size * 0.6, w, h: size * 1.2 };
+    const lines = item.label.split("\n");
+    const w = Math.max(...lines.map((l) => widthOf(l, size, true)));
+    return { x: item.labelAt[0] - (item.labelAnchor === "start" ? 0 : item.labelAnchor === "end" ? w : w / 2), y: item.labelAt[1] - size * 0.6, w, h: size * (1.2 + (lines.length - 1) * LINE) };
   }
   return null;
 }
+/** Where the picture of a ready-made part stands. Its outline is the element marked as the frame. */
+export function frameOf({ svg }: Raw): Box[] {
+  const frame = svg.match(/<(?:rect|path) class="frame"[^>]*>/)?.[0];
+  if (!frame) return [];
+  const [x, y, w, h] = ["x", "y", "width", "height"].map((name) => Number(frame.match(new RegExp(` ${name}="([\\d.]+)"`))?.[1]));
+  if (h) return [{ x: x!, y: y!, w: w!, h }];
+  const points = [...(frame.match(/ d="([^"]+)"/)?.[1] ?? "").matchAll(/([\d.]+),([\d.]+)/g)].map(([, px, py]) => ({ x: Number(px), y: Number(py), w: 0, h: 0 }));
+  return points.length ? [allOf(points)] : [];
+}
+/** The space several boxes take up together. */
+export function allOf(boxes: Box[]): Box {
+  const x = Math.min(...boxes.map((b) => b.x));
+  const y = Math.min(...boxes.map((b) => b.y));
+  return { x, y, w: Math.max(...boxes.map((b) => b.x + b.w)) - x, h: Math.max(...boxes.map((b) => b.y + b.h)) - y };
+}
 /** The space a finished piece of SVG takes up, after the stretch. */
-function rawBox(svg: string, k: number): Box {
+export function rawBox(svg: string, k: number): Box {
   const read = (name: string) => [...svg.matchAll(new RegExp(`\\s${name}="(-?[\\d.]+)"`, "g"))].map((m) => Number(m[1]));
   const pairs = [...svg.matchAll(/(-?[\d.]+),(-?[\d.]+)/g)].map((m) => [Number(m[1]), Number(m[2])] as Point);
   const [r = 0] = read("r");

@@ -230,10 +230,11 @@ dialog.large .canvas.zoomed > .drawing, dialog.large .canvas.zoomed > .mermaid {
 .start { justify-content: center; gap: 1.1rem; padding: 2rem clamp(1.25rem, 5vw, 4.5rem); overflow: auto; }
 .start h1 { font-size: clamp(1.9rem, 3.2vw, 2.75rem); }
 .lead { font-size: 1.1875rem; max-width: 58ch; }
-.asks { display: grid; margin: 0.6rem 0; border-top: 2px solid var(--hair); max-width: 46rem; }
+.asks { display: grid; grid-template-columns: minmax(0, 1fr); margin: 0.6rem 0; border-top: 2px solid var(--hair); max-width: 46rem; }
 .asks li { border-bottom: 2px solid var(--hair); }
 .asks button, .asks a { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 1rem; min-height: 56px; padding: 0.7rem 0.75rem; border: 0; background: none; font-size: 1.1875rem; font-weight: 600; text-align: left; text-decoration: none; border-radius: 6px; transition: background 0.18s; }
-.asks small { display: block; font-size: 1rem; color: var(--ink-soft); }
+.asks span { min-width: 0; }
+.asks small { overflow-wrap: anywhere; display: block; font-size: 1rem; color: var(--ink-soft); }
 .asks button:disabled { color: var(--ink-soft); }
 .asks button:disabled .icon { opacity: 0.35; }
 @media (hover: hover) { .asks button:not(:disabled):hover, .asks a:hover { background: var(--marigold-pale); } }
@@ -408,9 +409,12 @@ legend small { color: var(--ink-soft); white-space: nowrap; }
   /* The places get a row of their own, except in a lesson, where the board needs the room and the menu still has them. */
   :root { --bar: 60px; }
   :root:has(.places):not(:has(.studio.started)) { --bar: 106px; }
-  .bar { height: var(--bar); padding: 0 1rem; gap: 0 0.7rem; flex-wrap: wrap; align-content: center; }
+  /* A grid cannot wrap: when room runs out the language box gives way, and nothing is pushed out of the bar. */
+  .bar { display: grid; grid-template-columns: auto 1fr minmax(0, auto) auto auto; align-content: center; height: var(--bar); padding: 0 1rem; gap: 0 0.7rem; }
+  .bar .select, .bar .select select { min-width: 0; max-width: 100%; }
+  .bar > .plain { grid-column: 3 / -1; justify-self: end; }
   .brand { font-size: 1.45rem; }
-  .places { order: 1; width: 100%; gap: 0.25rem; overflow-x: auto; scrollbar-width: none; padding-top: 5px; }
+  .places { order: 1; grid-column: 1 / -1; gap: 0.25rem; overflow-x: auto; scrollbar-width: none; padding-top: 5px; }
   .places a { padding: 0.4rem 0.6rem; font-size: 0.9375rem; white-space: nowrap; }
   :root:has(.studio.started) .places { display: none; }
   .only-small { display: block; }
@@ -460,6 +464,7 @@ legend small { color: var(--ink-soft); white-space: nowrap; }
   .bar .minutes { font-size: 0.9375rem; }
   .minutes .long { display: none; }
   .bar .select select { max-width: 6.8rem; }
+  .brand { font-size: 1.3rem; }
   .places { justify-content: space-between; gap: 0; }
   .places a { padding-inline: 0.33rem; }
   .pitch h1 { font-size: 1.7rem; }
@@ -480,6 +485,7 @@ legend small { color: var(--ink-soft); white-space: nowrap; }
 @media (max-width: 340px) {
   .brand { font-size: 1.05rem; }
   .bar { gap: 0 0.15rem; }
+  .places a { padding-inline: 0.15rem; font-size: 0.8125rem; }
 }
 /* On a short screen the questions to start from matter more than the greeting. */
 @media (max-width: 960px) and (max-height: 700px) {
@@ -563,4 +569,69 @@ legend small { color: var(--ink-soft); white-space: nowrap; }
   .moment .balloon { font-size: 0.9375rem; padding-block: 0.45rem; }
   .moment .drawing { max-height: 33dvh; }
   .moment .sheet { padding: 1.3rem 0.5rem 1.2rem; }
+}
+
+/* Phones. Pages scroll as one, with the talk button always under the thumb. A lesson fills the screen: the drawing has most
+   of it while it is explained, and the words have most of it afterwards. */
+@media (max-width: 760px) {
+  :root { font-size: 1rem; }
+  .studio:not(.started) { display: flex; flex-direction: column; height: auto; min-height: calc(100dvh - var(--bar)); padding-bottom: 0; }
+  .studio:not(.started) .start { flex: 1; overflow: visible; }
+  .studio:not(.started) aside { position: sticky; bottom: 0; z-index: 1; margin: 0 -0.75rem; padding: 0.6rem 0.75rem max(0.75rem, env(safe-area-inset-bottom)); background: linear-gradient(transparent, var(--sky) 1.2rem); }
+  .studio:not(.started) .hello { display: none; }
+  .start { gap: 0.7rem; padding: 1.1rem 1rem; }
+  .start h1 { font-size: 1.6rem; }
+  .lead, .shelf .lead { font-size: 1.0625rem; }
+  .asks { margin: 0.2rem 0 0; }
+  .asks button, .asks a { font-size: 1.0625rem; min-height: 52px; padding: 0.55rem 0.25rem; }
+  .asks small { font-size: 0.9375rem; }
+
+  .studio.started { grid-template-rows: minmax(0, 1fr) minmax(0, 1.05fr); gap: 0.6rem; padding: 0 0.5rem 0.6rem; }
+  .studio.started:has(.board.following) { grid-template-rows: minmax(0, 1.35fr) minmax(0, 1fr); }
+  .studio aside { gap: 0.6rem; }
+  .board { padding: 0.6rem 0.7rem; }
+  .board.start { padding: 1.1rem 1rem; }
+  .board > header h1, .board > header h2, .marked > header h1 { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; font-size: 1.0625rem; line-height: 1.2; padding-top: 0.1rem; text-wrap: pretty; }
+  .board > header { align-items: center; }
+  .canvas { margin: 0.35rem 0 0; }
+  .board > footer { padding-top: 0.4rem; gap: 0.4rem; }
+  .marked .caption.covered { white-space: normal; }
+  .caption { line-height: 1.3; }
+  .talk { gap: 0.5rem; }
+  .balloon { max-width: 100%; font-size: 1.0625rem; line-height: 1.5; padding: 0.6rem 0.9rem; }
+  .result { padding: 0.7rem 0.9rem; gap: 0.5rem 1rem; }
+  .stronger { padding: 0.5rem 0.9rem; }
+  .stronger p { font-size: 1.0625rem; line-height: 1.5; }
+  .dock { gap: 0.5rem; }
+  .dock .main .go { min-height: 56px; }
+  .round.big { width: 56px; height: 56px; }
+  .plain { min-height: 46px; }
+  /* A finished sample offers five ways on. Two of them share a line, which leaves room for what was said. */
+  .welcome .started:not(.sounding) .dock:has(.select) { grid-template-columns: 1fr 1fr; }
+  .welcome .started:not(.sounding) .dock:has(.select) > :not(.row, button.plain) { grid-column: 1 / -1; }
+  .welcome .started:not(.sounding) .dock .select, .welcome .started:not(.sounding) .dock:has(.select) :is(.row, button.plain) .icon { display: none; }
+  .welcome .started:not(.sounding) .dock:has(.select) :is(.row .plain, button.plain) { padding-inline: 0.5rem; gap: 0.35rem; font-size: 0.9375rem; }
+  .welcome .started:not(.sounding) .dock .go { min-height: 54px; }
+  .welcome .started:not(.sounding) .dock .link { padding: 0.1rem 0; }
+  /* Asking a first question: the card says it all, so the greeting beside it goes. */
+  .welcome .studio:has(.start) { grid-template-rows: minmax(0, 1fr) auto; }
+  .welcome .studio:has(.start) .pitch { display: none; }
+  .welcome .dock .free { font-size: 0.9375rem; }
+
+  .page { padding: 0.5rem 0.75rem 2rem; }
+  .shelf, .setup, .message, .prose { padding: 1.1rem 1rem; }
+  .rows li { gap: 0.5rem; }
+  .rows strong { font-size: 1.0625rem; }
+  .empty, .drop { font-size: 1.0625rem; }
+}
+
+/* Phones, and tablets on their side, where the board is about as narrow. web/narrow.ts has the same widths. */
+@media (max-width: 760px), (min-width: 961px) and (max-width: 1180px) {
+  /* A drawing laid out for a phone is as wide as the screen and scrolls down, also once it is marked. One that cannot be laid out again keeps a readable size and slides. */
+  .canvas > .drawing.tall, .marked .canvas > .drawing.tall, dialog.large .canvas > .drawing.tall { min-width: 0; width: 100%; max-width: 30rem; height: auto; min-height: 0; margin-inline: auto; }
+  .marked .canvas > .drawing:not(.tall) { min-width: 46rem; height: auto; min-height: 100%; }
+  dialog.large .canvas > .drawing:not(.tall) { min-width: 58rem; height: auto; }
+  dialog.large .canvas.zoomed > .drawing.tall { width: 160%; max-width: none; }
+  .canvas > .mermaid, dialog.large .canvas > .mermaid { min-width: 0; height: auto; min-height: 100%; }
+  .mermaid svg { min-width: var(--wide); height: auto; }
 }

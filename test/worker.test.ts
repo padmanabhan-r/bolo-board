@@ -11,7 +11,8 @@ afterEach(() => {
 
 function app(settings: Partial<Env> = {}) {
   const files = bucket();
-  const env: Env = { DB: database(), FILES: files as unknown as R2Bucket, SARVAM_API_KEY: "sarvam-key", SESSION_SECRET: "secret", BUDGET_RUPEES: "100", INVITE_CODE: "neem-kite-1234", ...settings };
+  const ASSETS = { fetch: async (request: Request) => new Response(new URL(request.url).pathname === "/" ? "the app" : "a file", { headers: { "content-type": "text/html" } }) } as unknown as Fetcher;
+  const env: Env = { ASSETS, DB: database(), FILES: files as unknown as R2Bucket, SARVAM_API_KEY: "sarvam-key", SESSION_SECRET: "secret", BUDGET_RUPEES: "100", INVITE_CODE: "neem-kite-1234", ...settings };
   const waiting: Promise<unknown>[] = [];
   const ctx = { waitUntil: (p: Promise<unknown>) => void waiting.push(p), passThroughOnException() {} } as unknown as ExecutionContext;
   const call = (path: string, init: RequestInit = {}) =>
@@ -743,7 +744,7 @@ test("a stronger answer is read aloud in English, and uses the learner's minutes
   const heard = await events(await readOut(site, cookie, session, answer));
   expect(heard.filter((e) => e.type === "audio").every((e) => (e as { mp3: string | null }).mp3)).toBe(true);
   const said = service.to("/text-to-speech").slice(spoken).map((c) => c.body);
-  expect(said.map((b) => b.text).join(" ")).toBe(answer);
+  expect(said.map((b) => b.text).join(" ")).toBe(answer.replace("RAG", "Rag"));
   expect(said.every((b) => b.language_code === "en-IN")).toBe(true);
   expect(await left()).toBeLessThan(before);
   // Hearing it again changes nothing that was saved.
@@ -803,4 +804,17 @@ test("nobody can use up everyone's credit by uploading and deleting, or by drawi
   for (let i = 0; i < 22; i++) redraws.push((await call("/api/redraw", { method: "POST", headers: { cookie }, body: JSON.stringify({ session }) })).status);
   expect(redraws.filter((s) => s === 200)).toHaveLength(20);
   expect((await get(cookie, "/api/me")).open).toBe(true);
+});
+
+test("a page of the app opens, and an address that leads nowhere says so", async () => {
+  const { call } = app();
+  for (const path of ["/", "/interview", "/interview/live", "/sessions", "/progress", "/files", "/you", "/privacy", `/s/${crypto.randomUUID()}`]) {
+    const res = await call(path);
+    expect([path, res.status, await res.text()]).toEqual([path, 200, "the app"]);
+  }
+  for (const path of ["/nowhere", "/s/short", "/privacy/more", "/assets/old-build.js", "/Interview"]) {
+    const res = await call(path);
+    expect([path, res.status, await res.text()]).toEqual([path, 404, "the app"]);
+  }
+  expect((await call("/", { method: "POST" })).status).toBe(405);
 });

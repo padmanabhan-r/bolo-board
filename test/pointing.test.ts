@@ -68,3 +68,19 @@ test("when a whole area is explained, what is inside it stays", () => {
 test("a marked drawing does not fade: its sketched parts already say what was missed", () => {
   expect(drawn({ live: ["search"], covered: ["search"] })).not.toContain("aside");
 });
+
+test("a part with a picture of its own stays whole on the board when it comes forward", () => {
+  const scenes = JSON.parse(readFileSync("public/samples/en-IN/lesson.json", "utf8")) as { events: { type: string; board?: { drawing: Drawing } }[] }[];
+  const drawing = scenes[0]!.events.find((e) => e.type === "board")!.board!.drawing;
+  const pops = popsOf(drawing);
+  // The left, top, right and bottom of each picture with its title and its label.
+  for (const [id, left, top, right, bottom] of [["chunks", 34, 84, 151, 376], ["index", 222, 84, 458, 380], ["prompt", 530, 84, 658, 376]] as const) {
+    const { scale, x, y } = pops.get(id)!;
+    expect(scale, id).toBeGreaterThan(1.07);
+    expect(x + (left - x) * scale, id).toBeGreaterThanOrEqual(0);
+    expect(y + (top - y) * scale, id).toBeGreaterThanOrEqual(TOP);
+    expect(x + (right - x) * scale, id).toBeLessThanOrEqual(drawing.width);
+    const now = { x: x + (left - x) * scale, y: y + (top - y) * scale, w: (right - left) * scale, h: (bottom - top) * scale };
+    expect(drawing.items.some((i) => i.kind === "region" && meet(captionOf(i), now)), id).toBe(false);
+  }
+});

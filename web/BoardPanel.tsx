@@ -1,13 +1,15 @@
 // The board: the picture, its caption and formulas, and the way back to earlier ones.
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { Shape } from "../shared/drawing";
 import { shapesOf } from "../shared/drawing";
 import { titleOf, type Marks } from "../shared/lesson";
+import { tall } from "../shared/tall";
 import { Drawing } from "./Drawing";
 import { Icon } from "./Icons";
 import { Formula, Picture, Sketching } from "./Picture";
 import { fromMemory, type Page, type Room } from "./room";
 import { glide } from "./motion";
+import { useNarrow } from "./narrow";
 
 interface Props {
   room: Room;
@@ -38,8 +40,14 @@ export function BoardPanel({ room, onShow, onPick, onDrawn, onBroken, onPeek }: 
     else setLarge(false);
   }, [large, !board]);
 
+  // A phone gets the drawing laid out again for its shape, and the tutor points at the same parts there.
+  const narrow = useNarrow();
+  const sketch = board?.kind === "sketch" ? board.drawing : null;
+  const drawing = useMemo(() => sketch && ((narrow && tall(sketch)) || sketch), [sketch, narrow]);
+  const pointed = useMemo(() => live.map((name) => drawing?.moved?.[name] ?? name), [live, drawing]);
+
   const picture = !board ? null : board.kind === "sketch" ? (
-    <Drawing key={page.key} drawing={board.drawing} live={isLast ? live : undefined} covered={marks?.covered ?? null} fresh={page.inking ? page.fresh : undefined} inking={page.inking && !marks} onPick={onPick} />
+    <Drawing key={page.key} drawing={drawing!} live={isLast ? pointed : undefined} covered={marks?.covered ?? null} fresh={page.inking ? page.fresh : undefined} inking={page.inking && !marks} onPick={blank ? undefined : onPick} />
   ) : (
     <Picture key={page.key} board={board} live={isLast ? live : undefined} onDrawn={() => onDrawn(page.key)} onBroken={() => onBroken(page)} />
   );
@@ -184,7 +192,7 @@ function Canvas({ live, marks, zoomed, blank, children }: { live?: string[]; mar
     };
   }, []);
   return (
-    <div className={`canvas${more ? " more" : ""}${zoomed ? " zoomed" : ""}${blank ? " blank" : ""}`} ref={box} tabIndex={-1}>
+    <div className={`canvas${more ? " more" : ""}${zoomed ? " zoomed" : ""}${blank ? " blank" : ""}`} ref={box} tabIndex={-1} aria-hidden={blank || undefined}>
       {children}
     </div>
   );

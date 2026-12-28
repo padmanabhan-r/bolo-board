@@ -116,6 +116,8 @@ export interface Drawing {
   items: Item[];
   /** Already made at the size of the board. */
   full?: boolean;
+  /** On a phone, loose words move into the part they are about. This says where the tutor finds each of them now. */
+  moved?: Record<string, string>;
 }
 
 export const isShape = (item: Item): item is Shape => (SHAPES as readonly string[]).includes(item.kind);

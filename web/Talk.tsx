@@ -1,6 +1,6 @@
 // What was said, in balloons, and the button to talk.
-import { added, bySentence } from "../shared/added";
-import { useEffect, useRef, useState } from "react";
+import { added, bySentence, withoutLastSpace } from "../shared/added";
+import { Fragment, useEffect, useRef, useState } from "react";
 import { MAX_CLIP_SECONDS, MAX_PRACTICE_SECONDS, WIKIPEDIA, type Marks } from "../shared/lesson";
 import { sentencesOf } from "../shared/sentences";
 import type { Since } from "../shared/tries";
@@ -9,12 +9,13 @@ import { Icon } from "./Icons";
 import { fromMemory, type Lesson, type Room, type Step } from "./room";
 import { api } from "./api";
 import { languageFor } from "../shared/languages";
-import { PROBLEMS, problemOf } from "./words";
+import { PROBLEMS, SPEAK_ONLY, problemOf } from "./words";
 import { glide } from "./motion";
 
 export function Conversation({ room, lesson, language, greeting }: { room: Room; lesson?: Lesson; language: string; greeting?: string }) {
   const box = useRef<HTMLDivElement>(null);
   const last = room.steps.at(-1);
+  const covered = fromMemory(room);
   const speaking = room.sentence !== null;
   const read = useRef(false);
   // Follows the sentence being spoken. Between sentences it keeps the newest thing in view.
@@ -38,14 +39,14 @@ export function Conversation({ room, lesson, language, greeting }: { room: Room;
     }
   }, [room.sentence, speaking, room.steps.length, last?.heard, last?.marks, last?.problem]);
   return (
-    <div className={`talk${fromMemory(room) ? " covered-up" : ""}`} role="log" aria-label="Conversation" ref={box}>
+    <div className={`talk${covered ? " covered-up" : ""}`} role="log" aria-label="Conversation" ref={box}>
       {greeting && !room.steps.length && (
         <div className="balloon tutor hello" lang={language}>
           <p>{greeting}</p>
         </div>
       )}
       {room.steps.map((step, i) => (
-        <Exchange key={step.key} step={step} lesson={lesson} session={i < room.steps.length - 1 || room.phase === "idle" || room.reading !== null ? room.sessionId : null} language={language} reading={room.reading === step.key ? (room.sentence ?? -1) : null} speaking={i === room.steps.length - 1 && room.reading === null ? room.sentence : null} busy={i === room.steps.length - 1 && room.phase === "thinking"} />
+        <Exchange key={step.key} step={step} covered={covered} lesson={lesson} session={i < room.steps.length - 1 || room.phase === "idle" || room.reading !== null ? room.sessionId : null} language={language} reading={room.reading === step.key ? (room.sentence ?? -1) : null} speaking={i === room.steps.length - 1 && room.reading === null ? room.sentence : null} busy={i === room.steps.length - 1 && room.phase === "thinking"} />
       ))}
     </div>
   );
@@ -53,6 +54,8 @@ export function Conversation({ room, lesson, language, greeting }: { room: Room;
 
 interface ExchangeProps {
   step: Step;
+  /** The words are hidden while an answer is said from memory, from a screen reader too. */
+  covered: boolean;
   lesson?: Lesson;
   session: string | null;
   language: string;
@@ -61,7 +64,7 @@ interface ExchangeProps {
   reading: number | null;
   busy: boolean;
 }
-function Exchange({ step, lesson, session, language, speaking, reading, busy }: ExchangeProps) {
+function Exchange({ step, covered, lesson, session, language, speaking, reading, busy }: ExchangeProps) {
   const { kind, heard, said, marks, since, sources, stronger, problem } = step;
   return (
     <>
@@ -73,11 +76,11 @@ function Exchange({ step, lesson, session, language, speaking, reading, busy }: 
       {marks && <Result marks={marks} since={since} />}
       {said.length > 0 && kind !== "question" && (
         <div className="balloon tutor" lang={language}>
-          <p>
+          <p aria-hidden={covered || undefined}>
             {said.map((sentence, i) => (
-              <span key={i} className={speaking === i ? "now" : undefined}>
-                {sentence}{" "}
-              </span>
+              <Fragment key={i}>
+                <span className={speaking === i ? "now" : undefined}>{sentence.trimEnd()}</span>{" "}
+              </Fragment>
             ))}
           </p>
           {sources.length > 0 && (
@@ -109,7 +112,7 @@ function Exchange({ step, lesson, session, language, speaking, reading, busy }: 
           <summary>
             A stronger answer <Icon name="down" size={18} />
           </summary>
-          <Stronger text={stronger} said={heard} reading={reading} />
+          <Stronger text={stronger} said={heard} reading={reading} covered={covered} />
           <div className="choices">
             {session && lesson && (
               <button className="plain small" onClick={() => (reading === null ? void lesson.readAloud(step) : lesson.stop())}>
@@ -122,7 +125,7 @@ function Exchange({ step, lesson, session, language, speaking, reading, busy }: 
       )}
       {problem && (
         <p className="problem" role="alert">
-          {PROBLEMS[problem]}
+          {kind !== "ask" && (problem === "blocked" || problem === "missing") ? SPEAK_ONLY[problem] : PROBLEMS[problem]}
         </p>
       )}
     </>
@@ -130,15 +133,15 @@ function Exchange({ step, lesson, session, language, speaking, reading, busy }: 
 }
 
 /** Their own answer, made stronger. What they did not say yet is highlighted. */
-function Stronger({ text, said, reading }: { text: string; said: string; reading: number | null }) {
+function Stronger({ text, said, reading, covered }: { text: string; said: string; reading: number | null; covered: boolean }) {
   const parts = added(text, said);
   return (
     <>
-      <p lang="en-IN">
+      <p lang="en-IN" aria-hidden={covered || undefined}>
         {bySentence(parts, sentencesOf(text)).map((runs, i) => (
-          <span key={i} className={reading === i ? "now" : undefined}>
-            {runs.map((p, n) => (p.isNew ? <mark key={n}>{p.text}</mark> : p.text))}
-          </span>
+          <Fragment key={i}>
+            <span className={reading === i ? "now" : undefined}>{withoutLastSpace(runs).map((p, n) => (p.isNew ? <mark key={n}>{p.text}</mark> : p.text))}</span>{" "}
+          </Fragment>
         ))}
       </p>
       {parts.some((p) => p.isNew) && <p className="key"><mark>Highlighted</mark> is what to add next time.</p>}
@@ -249,8 +252,9 @@ export function Dock({ lesson, room, minutes, open }: { lesson: Lesson; room: Ro
   const button = useRef<HTMLButtonElement>(null);
   const time = useRef<HTMLSpanElement>(null);
   const page = room.pages.at(-1);
-  const problem = room.steps.at(-1)?.problem;
-  const micProblem = problem === "blocked" || problem === "missing";
+  const { kind, problem } = room.steps.at(-1) ?? {};
+  // A question can be typed instead. An answer has to be spoken.
+  const micProblem = kind === "ask" && (problem === "blocked" || problem === "missing");
   useEffect(() => {
     if (micProblem) setTyping(true);
   }, [micProblem]);

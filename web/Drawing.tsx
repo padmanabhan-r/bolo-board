@@ -85,7 +85,7 @@ export function Drawing({ drawing: original, live = [], covered, fresh, inking, 
   ));
 
   return (
-    <svg className={`drawing${inking ? " inking" : ""}`} style={{ "--all": drawing.items.length } as CSSProperties} viewBox={`0 ${TOP} ${drawing.width} ${drawing.height - TOP}`} role="group" aria-label={drawing.title}>
+    <svg className={`drawing${inking ? " inking" : ""}${drawing.moved ? " tall" : ""}`} style={{ "--all": drawing.items.length } as CSSProperties} viewBox={`0 ${TOP} ${drawing.width} ${drawing.height - TOP}`} role="group" aria-label={drawing.title}>
       <defs>
         {["model", "data", "compute", "amber", "output", "human", "fail", "slate", "pink"].map((role) => (
           <Head key={role} name={role} colour={line(role)} />
@@ -266,8 +266,12 @@ function Tag({ role, label, labelAt, labelAnchor = "middle", scale = 1 }: Arrow)
   const size = 11.5 * scale;
   return (
     label && labelAt && (
-      <text className="tag" x={labelAt[0]} y={labelAt[1] + size * 0.35} textAnchor={labelAnchor} fontSize={size} fontWeight="600" fill={ink(role)}>
-        {label}
+      <text className="tag" textAnchor={labelAnchor} fontSize={size} fontWeight="600" fill={ink(role)}>
+        {label.split("\n").map((l, i) => (
+          <tspan key={i} x={labelAt[0]} y={labelAt[1] + size * (0.35 + i * 1.28)}>
+            {l}
+          </tspan>
+        ))}
       </text>
     )
   );

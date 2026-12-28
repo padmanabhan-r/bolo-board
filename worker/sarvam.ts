@@ -109,7 +109,8 @@ export class Sarvam {
   /** Text to speech, as a base64 MP3. */
   async speak(text: string, language: LanguageCode, voice: string = languageFor(language)!.voice): Promise<string> {
     const { audios } = await this.#send<{ audios: string[] }>("/text-to-speech", {
-      text,
+      // In capitals the voice spells it out. People say it as a word.
+      text: text.replace(/\bRAG\b/g, "Rag"),
       language_code: language,
       model: "bulbul:v4-flash",
       speaker: voice,

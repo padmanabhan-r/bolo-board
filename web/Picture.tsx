@@ -3,12 +3,18 @@ import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from
 import { counter } from "../shared/diagram";
 import type { Box } from "../shared/enlarge";
 import type { Board } from "../shared/lesson";
+import { useNarrow } from "./narrow";
 import { popOf } from "./pointing";
 
 const FONT = '"Anek Latin Variable", sans-serif';
 const INK = "#1b1f4b";
-/** How far a Mermaid diagram may shrink. */
+/** How far a Mermaid diagram may shrink. A phone is held closer. */
 const SMALLEST = 0.95;
+const SMALLEST_NARROW = 0.86;
+/** On a phone a diagram reads from top to bottom. */
+const downwards = (code: string) => code.replace(/^(\s*(?:flowchart|graph|direction)\s+)(?:LR|RL)\b/gm, "$1TB");
+/** On a phone the people in a sequence stand closer together, and what they send is broken over lines. */
+const CLOSE = { width: 84, height: 48, actorMargin: 14, boxMargin: 6, diagramMarginX: 4, diagramMarginY: 4, messageMargin: 30, noteMargin: 8, wrap: true, wrapPadding: 4 };
 /** The branches of a mind map: pale fills and dark words, like the parts of a sketch. */
 const BRANCHES = [["#F1ECFF", "#3B2596"], ["#E7F0FF", "#1B418C"], ["#E3F6F2", "#0A5A51"], ["#FFF4D6", "#7A5300"], ["#E8F5E1", "#275C1C"], ["#FDE8E6", "#8E2A23"], ["#FDE9F3", "#8A1F58"], ["#F2F4F7", "#344054"]] as const;
 let count = 0;
@@ -59,6 +65,7 @@ export function Mermaid({ code, title, live = NOTHING, onDrawn, onBroken }: { co
   broken.current = onBroken;
   const drawn = useRef(onDrawn);
   drawn.current = onDrawn;
+  const narrow = useNarrow();
   useEffect(() => {
     let gone = false;
     void (async () => {
@@ -69,7 +76,7 @@ export function Mermaid({ code, title, live = NOTHING, onDrawn, onBroken }: { co
         theme: "base",
         fontFamily: FONT,
         flowchart: { curve: "basis" },
-        sequence: { mirrorActors: false, actorFontFamily: FONT, noteFontFamily: FONT, messageFontFamily: FONT },
+        sequence: { mirrorActors: false, actorFontFamily: FONT, noteFontFamily: FONT, messageFontFamily: FONT, ...(narrow && CLOSE) },
         themeVariables: {
           fontSize: "15px",
           background: "#ffffff",
@@ -104,7 +111,7 @@ export function Mermaid({ code, title, live = NOTHING, onDrawn, onBroken }: { co
         },
       });
       await document.fonts.load(`15px ${FONT}`);
-      const { svg: made } = await mermaid.render(`mermaid-${++count}`, code);
+      const { svg: made } = await mermaid.render(`mermaid-${++count}`, narrow ? downwards(code) : code);
       if (gone) return;
       setSvg(made);
       drawn.current();
@@ -112,7 +119,7 @@ export function Mermaid({ code, title, live = NOTHING, onDrawn, onBroken }: { co
       if (!gone) broken.current();
     });
     return () => void (gone = true);
-  }, [code]);
+  }, [code, narrow]);
   const box = useRef<HTMLDivElement>(null);
   const parts = useRef(new Map<string, SVGGraphicsElement>());
   useLayoutEffect(() => void (parts.current = box.current ? readied(box.current) : new Map()), [svg]);
@@ -123,7 +130,8 @@ export function Mermaid({ code, title, live = NOTHING, onDrawn, onBroken }: { co
   }, [svg, live]);
   // A long diagram scrolls before its words get too small to read.
   const [, , wide, high] = svg.match(/viewBox="([^"]+)"/)?.[1]?.split(/[\s,]+/).map(Number) ?? [];
-  const least = { "--wide": `${(wide ?? 0) * SMALLEST}px`, "--high": `${(high ?? 0) * SMALLEST}px` } as CSSProperties;
+  const smallest = narrow ? SMALLEST_NARROW : SMALLEST;
+  const least = { "--wide": `${(wide ?? 0) * smallest}px`, "--high": `${(high ?? 0) * smallest}px` } as CSSProperties;
   return svg ? <div className="mermaid" ref={box} style={least} role="img" aria-label={title} dangerouslySetInnerHTML={{ __html: svg }} /> : <Sketching />;
 }
 

@@ -402,3 +402,27 @@ In our own sample lesson, the learner said "when the real virus comes" and the b
 - **Sarvam endpoints:** none added.
 - **Credits:** about Rs 6.
 - **Tests:** `npm test` ran, 241 passed. Type checks and build passed.
+
+### 2026-12-29 - made for a phone, nothing given away
+On a phone, a wide drawing used to shrink until its words were 3 to 5 pixels high. It is now laid out again for the screen: one part under another, in the order the arrows go, with words of 11 pixels and up on most phones. It
+scrolls along with the voice (`shared/tall.ts`, `web/BoardPanel.tsx`).
+
+- **Header:** on some phones the name, the language box and the account button no longer fitted on one line and spilled over the board. Nothing can be pushed out of the bar now (`web/app.css`).
+- **Lists and buttons:** long questions and file names wrap instead of running off the side, and pages scroll as one with the talk button always in reach.
+- **Flowcharts and sequence diagrams** run from top to bottom on a phone (`web/Picture.tsx`). Tablets held sideways get the tall drawings too.
+- **Highlight:** the marker behind the sentence being read stops at the full stop (`web/Talk.tsx`).
+- **Known limit:** about 80 of the 148 ready-made drawings hold artwork that only makes sense where it was put. They keep a readable size on a phone and slide to the part being explained.
+- **Checked in a browser:** 19 screens at six phone widths from 320 to 430 pixels, and lessons at tablet and laptop size.
+
+- **Answering from memory:** the words on the board disappear while you answer. They were still there for anyone using a screen reader, which read the answers out. Now they are gone for everyone until the marks come
+  (`web/BoardPanel.tsx`, `web/Talk.tsx`).
+- **Not found:** an address that leads nowhere now says so and offers the way back. It used to show the front page as if all was well. The server answers 404 (`worker/index.ts`, `shared/places.ts`).
+- **Microphone blocked or missing:** the message no longer offers typing where only a spoken answer will do. For a question it still does, and opens the box (`web/words.ts`).
+- **Parts with a picture stay whole:** in the RAG lesson, the document, the vector index and the prompt lost their top edge when they came forward. They now grow only as far as the board has room for the
+  whole picture (`web/pointing.ts`).
+- **"RAG" is said as a word:** the voice was spelling it out, letter by letter, in most languages. It now reads it the way people say it, and 20 lines of the RAG lesson were recorded again
+  (`worker/sarvam.ts`, `public/samples/`).
+- **Checked in a browser:** a part's name was in what a screen reader is given before and after the answer, and not during it. The new page fits at laptop and phone size.
+- **Sarvam endpoints:** none added.
+- **Credits:** Rs 3.38, for the new recordings.
+- **Tests:** `npm test` ran, 249 passed. Type checks and build passed.

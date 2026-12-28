@@ -88,6 +88,15 @@ test("a question on another subject is taught, and kept apart from the AI set", 
   expect(drawing(run)).not.toContain("Example 1, on a nearby subject");
 });
 
+test("RAG is said as a word, and written in capitals", async () => {
+  const sent: string[] = [];
+  const service = async (_url: unknown, init?: RequestInit) => {
+    sent.push((JSON.parse(String(init?.body)) as { text: string }).text);
+    return Response.json({ audios: ["AAAA"] });
+  };
+  await new Sarvam("k", service as typeof fetch).speak("RAG में LLM पहले देखता है। Storage isn't RAG.", "hi-IN");
+  expect(sent).toEqual(["Rag में LLM पहले देखता है। Storage isn't Rag."]);
+});
 test("the tutor speaks the learner's language in its own voice", async () => {
   const run = await lesson();
   expect(run.to("/speech-to-text")[0]!.body).toMatchObject({ mode: "codemix", language_code: "ta-IN" });

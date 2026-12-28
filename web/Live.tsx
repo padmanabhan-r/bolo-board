@@ -8,7 +8,7 @@ import { Icon } from "./Icons";
 import type { Lesson, Step } from "./room";
 import { Link, go } from "./router";
 import { Meaning } from "./Talk";
-import { PROBLEMS, problemOf } from "./words";
+import { PROBLEMS, SPEAK_ONLY, problemOf } from "./words";
 import { resampler } from "./resample";
 
 const clock = (seconds: number) => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
@@ -77,7 +77,7 @@ export function Live({ me, lesson, onMinutes }: { me: Me; lesson: Lesson; onMinu
     try {
       // Asked for first, so that a blocked microphone never starts a call.
       const mic = await navigator.mediaDevices.getUserMedia({ audio: true }).catch((error: DOMException) => {
-        setProblem(error.name === "NotFoundError" ? "No microphone was found. Plug one in and try again." : "Your browser is blocking the microphone. Allow it from the icon beside the address.");
+        setProblem(error.name === "NotFoundError" ? SPEAK_ONLY.missing : SPEAK_ONLY.blocked);
         return null;
       });
       if (!mic) return setPhase("ready");

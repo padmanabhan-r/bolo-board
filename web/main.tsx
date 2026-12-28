@@ -14,6 +14,7 @@ import "@fontsource-variable/anek-telugu/index.css";
 import "./app.css";
 import { LANGUAGES } from "../shared/languages";
 import type { Me } from "../shared/lesson";
+import { isPage } from "../shared/places";
 import { api } from "./api";
 import { Icon } from "./Icons";
 import { WAYS, pointBy, pointing, type Pointing } from "./pointing";
@@ -77,6 +78,8 @@ function App() {
   const page =
     path === "/privacy" ? (
       <Privacy />
+    ) : !isPage(path) ? (
+      <Nowhere />
     ) : !me.signedIn ? (
       <Welcome me={me} lesson={lesson} onIn={load} />
     ) : !me.agreed ? (
@@ -148,6 +151,18 @@ function App() {
     </>
   );
 }
+
+const Nowhere = () => (
+  <main className="page">
+    <section className="panel message">
+      <h1>There is nothing at this address.</h1>
+      <p>The link may be old, or a letter may be missing.</p>
+      <Link className="go" href="/">
+        Go to Bolo Board
+      </Link>
+    </section>
+  </main>
+);
 
 const Brand = () => (
   <Link className="brand" href="/" aria-label="Bolo Board, home">

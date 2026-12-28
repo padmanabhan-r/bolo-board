@@ -21,6 +21,11 @@ export const PROBLEMS: Record<Problem, string> = {
   blocked: "Your browser is blocking the microphone. Allow it from the icon beside the address, or type your question.",
   missing: "No microphone was found. Plug one in, or type your question.",
 };
+/** Where only speaking will do, typing is not offered. */
+export const SPEAK_ONLY = {
+  blocked: "Your browser is blocking the microphone. Allow it from the icon beside the address, then try again.",
+  missing: "No microphone was found. Plug one in and try again.",
+};
 export const problemOf = (error: unknown) => PROBLEMS[(error as { code?: Problem }).code ?? "failed"] ?? PROBLEMS.failed;
 
 /** Short enough for a phone's top bar. The page adds "left" where there is room. */

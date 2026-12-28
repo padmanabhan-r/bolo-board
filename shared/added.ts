@@ -37,3 +37,9 @@ export function bySentence(runs: { text: string; isNew: boolean }[], sentences: 
     return cut;
   });
 }
+
+/** A sentence is highlighted up to its full stop. The space after it is left alone. */
+export function withoutLastSpace<T extends { text: string }>(runs: T[]): T[] {
+  const last = runs.at(-1);
+  return last ? [...runs.slice(0, -1), { ...last, text: last.text.trimEnd() }] : runs;
+}

@@ -1,7 +1,7 @@
 // How the board shows what the tutor is explaining. Zoom brings the part forward and lets the rest fade; Circle puts a marker
 // ring round it. The learner chooses in the account menu, and this browser remembers.
 import { captionOf, isShape, type Drawing, type Item } from "../shared/drawing";
-import { TOP, meet, noteBox, solids, type Box } from "../shared/enlarge";
+import { TOP, allOf, frameOf, meet, noteBox, solids, type Box } from "../shared/enlarge";
 import { nameOf } from "../shared/follow";
 
 export const WAYS = { zoom: "Zoom", circle: "Circle" } as const;
@@ -61,16 +61,20 @@ export function popOf(part: Box, board: Box, others: Box[]): Pop {
 export function popsOf({ items, width, height }: Drawing): Map<string, Pop & { covers: number[] }> {
   const board = { x: 0, y: TOP, w: width, h: height - TOP };
   const captions = items.flatMap((item) => (item.kind === "region" && item.label ? [captionOf(item)] : []));
-  const boxes = items.map((item) => (item.kind === "region" || item.kind === "raw" ? [] : solids(item, 1)));
+  const boxes = items.map((item) => (item.kind === "region" ? [] : item.kind === "raw" ? frameOf(item) : solids(item, 1)));
   return new Map(
     items.flatMap((item, i) => {
       if (!isShape(item) && item.kind !== "panel" && item.kind !== "strip") return [];
       const name = nameOf(item, i);
-      const pop = popOf(item, board, [...captions, ...boxes.filter((_, n) => n !== i).flat()]);
-      const now = grown(item, pop);
+      // A part with a picture of its own comes forward with it, and with the words on it, so all of that has to fit.
+      const own = items.flatMap((other, n) => (belongsTo(other) === name ? [{ n, box: other.kind === "raw" ? frameOf(other) : other.kind === "text" ? [noteBox(other)!] : [] }] : []));
+      const whole = own.some(({ n }) => items[n]!.kind === "raw" && boxes[n]!.length) ? allOf([item, ...own.flatMap(({ box }) => box)]) : item;
+      const mine = new Set([i, ...own.map(({ n }) => n)]);
+      const pop = popOf(whole, board, [...captions, ...boxes.filter((_, n) => !mine.has(n)).flat()]);
+      const now = grown(whole, pop);
       const covers = items.flatMap((other, n) => {
         const words = belongsTo(other) === name ? null : noteBox(other);
-        return words && meet(words, now) && !meet(words, item) ? [n] : [];
+        return words && meet(words, now) && !meet(words, whole) ? [n] : [];
       });
       return [[name, { ...pop, covers }] as const];
     }),

@@ -11,7 +11,7 @@ import { Link, go } from "./router";
 import { SetUp } from "./SetUp";
 import { MicError, listen, prepare, type Listening } from "./recorder";
 import { WeekPlan } from "./Week";
-import { PROBLEMS, problemOf, whenWas } from "./words";
+import { PROBLEMS, SPEAK_ONLY, problemOf, whenWas } from "./words";
 
 function useLoad<T>(load: () => Promise<T>) {
   const [data, setData] = useState<T | null>(null);
@@ -246,7 +246,7 @@ function SpokenNote({ me, off, onSaved }: { me: Me; off: boolean; onSaved: (file
         setText(note.text);
       }
     } catch (error) {
-      setProblem(error instanceof MicError ? (error.problem === "blocked" ? "Your browser is blocking the microphone. Allow it from the icon beside the address." : "No microphone was found. Plug one in and try again.") : problemOf(error));
+      setProblem(error instanceof MicError ? SPEAK_ONLY[error.problem] : problemOf(error));
     }
     setPhase("idle");
   };
