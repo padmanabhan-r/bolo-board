@@ -428,6 +428,8 @@ legend small { color: var(--ink-soft); white-space: nowrap; }
   .canvas > .drawing, .canvas > .mermaid { min-width: 46rem; height: auto; min-height: 100%; }
   /* Once the marks are in, every part that was left out is in view. The big view has the detail. */
   .marked .canvas > .drawing { min-width: 0; height: 100%; min-height: 0; }
+  .marked > header h1 { font-size: 1.05rem; line-height: 1.25; }
+  .marked .caption.covered { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
   .welcome .dock .other ~ .free { display: none; }
   .caption { font-size: 0.9375rem; padding: 0.3rem 0.65rem; }
   .talk { gap: 0.75rem; }

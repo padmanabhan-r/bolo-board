@@ -13,7 +13,7 @@ const names = (drawing: Drawing) => shapesOf(drawing).map((s) => `${s.id}: ${s.l
 test("the front page tells the truth about the sample lesson", () => {
   expect(SAID.map((s) => s.words).join("")).toBe(answered!.heard);
   const marks = answered!.events.find((e) => e.type === "marks");
-  expect(marks).toMatchObject({ marks: { covered: COVERED } });
+  expect([...marks!.marks!.covered!].sort()).toEqual([...COVERED].sort());
   const board = asked!.events.findLast((e) => e.type === "board");
   if (board?.type !== "board" || board.board?.kind !== "sketch") throw new Error("The sample has no drawing");
   expect(names(WIDE)).toEqual(names(board.board.drawing));

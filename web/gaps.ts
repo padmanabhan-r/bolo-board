@@ -1,13 +1,15 @@
 // The moment the front page opens on: the sample lesson's answer, and what it left out. A test keeps it true to the lesson.
 import type { Arrow, Drawing, Point, Role, Shape } from "../shared/drawing";
 
-/** The learner's words. A part of the drawing lights up when the words about it are said. */
-export const SAID: { words: string; part?: string }[] = [
-  { words: "The vaccine shows your immune system " },
-  { words: "a harmless piece of the virus.", part: "antigen" },
-  { words: " Your body learns to recognize it and " },
-  { words: "makes antibodies,", part: "antibodies" },
-  { words: " so when the real virus comes, you can fight it off quickly." },
+/** The learner's words, each group after a wait in milliseconds. A part of the drawing lights up when the words about it are said. */
+export const SAID: { words: string; wait: number; part?: string }[] = [
+  { words: "The vaccine shows your immune system ", wait: 900 },
+  { words: "a harmless piece of the virus.", wait: 1500, part: "antigen" },
+  { words: " Your body learns to recognize it and ", wait: 1200 },
+  { words: "makes antibodies,", wait: 1500, part: "antibodies" },
+  { words: " so ", wait: 900 },
+  { words: "when the real virus comes,", wait: 300, part: "virus" },
+  { words: " you can fight it off quickly.", wait: 1300 },
 ];
 export const COVERED = SAID.flatMap((s) => s.part ?? []);
 

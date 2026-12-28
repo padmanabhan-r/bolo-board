@@ -227,3 +227,29 @@ test("when the learner answers again in a sample, the last thing the tutor said 
   expect(seen).toEqual([[1, null, []], [2, null, []], [3, null, []]]);
   expect(lesson.room.phase).toBe("idle");
 });
+
+/** A microphone whose permission is given when the test says so. */
+function microphone() {
+  let allow!: () => void;
+  const stopped: string[] = [];
+  const stream = { getTracks: () => [{ stop: () => stopped.push("track") }] };
+  vi.stubGlobal("navigator", { mediaDevices: { getUserMedia: () => new Promise((yes) => (allow = () => yes(stream))) } });
+  return { allow: () => allow(), stopped };
+}
+test("a tap while the browser asks about the microphone takes the question back", async () => {
+  microphone();
+  const lesson = new Lesson();
+  void lesson.talk("ask");
+  expect(lesson.room.phase).toBe("listening");
+  void lesson.talk("ask");
+  expect(lesson.room.phase).toBe("idle");
+});
+test("an answer is said from the latest drawing, even when an earlier one was open", async () => {
+  microphone();
+  const lesson = new Lesson();
+  const exchange = (question: string) => ({ kind: "ask" as const, heard: question, said: "", stronger: "", topic: { id: "", question, area: "" }, board, marks: null, sources: [] });
+  lesson.open("s", "study", [exchange("What is RAG?"), exchange("Why do volcanoes erupt?")]);
+  lesson.show(0);
+  void lesson.talk("practice");
+  expect(lesson.room.shown).toBe(1);
+});

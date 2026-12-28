@@ -15,9 +15,9 @@
 - **AI models (product):** `saaras:v4`, `bulbul:v4-flash`, `sarvam-105b-conversations`, `sarvam-prism`, `embeddinggemma-2`, `deepseekv4.1-flash-1214`, `deepseekv4.1-flash-1017`
 - **Track:** Learn a New Skill
 - **Sarvam products used:** Saaras v4, Bulbul v4 Flash, Sarvam 105B, Prism, Embeddings, Document AI, Token Factory, Mayura, Dictate, Voice Agents, Content Studio (Dubbing), Managed Agents
-- **Credits spent:** about Rs 333
+- **Credits spent:** about Rs 339
 - **Started:** 2026-12-25T18:15:43+05:30
-- **Last updated:** 2026-12-28T08:23:07+05:30
+- **Last updated:** 2026-12-28T13:56:18+05:30
 
 ## Log
 
@@ -135,7 +135,7 @@ Feedback, a stronger answer and the whole conversation are saved with the learne
 
 ## Known limitations
 
-- The board follows the voice on sketches, not yet on diagrams and charts.
+- The board follows the voice on sketches and most diagrams, not yet on charts.
 - In a live interview, a misheard word can be repeated in the feedback.
 - The eleven voices have not yet been checked by a fluent speaker of each language.
 
@@ -379,3 +379,26 @@ with your ticks (`web/room.ts`, `web/BoardPanel.tsx`).
 - **Sarvam endpoints:** none added or changed.
 - **Credits:** none.
 - **Tests:** `npm test` ran, 236 passed. Type checks and build passed. Played in a browser on a laptop and a phone screen.
+
+### 2026-12-28 - fairer ticks
+In our own sample lesson, the learner said "when the real virus comes" and the box called "Live virus" still turned to dashes. That is the one mistake a marker must not make: telling someone they missed what they just said
+(`worker/practice.ts`).
+
+- **What changed:** Prism now sees every part of the drawing while it judges each one, and the heading a part sits under. Each part is asked about in two ways, and the two answers are averaged.
+- **How we know:** 63 answers written the way people talk, about 32 drawings, each with its parts noted before it was ever checked (`test/marking/cases.json`, `scripts/check-marking.ts`).
+- **Measured on the last 19, which were never used to improve it:** 52 of 66 parts that were said got their tick, and 8 of 81 that were not said got one by mistake. The old way got 51 and 10 on the same answers.
+- **Measured on the other 44:** 145 of 157, and 8 of 213. The old way got 137 and 16.
+- **What did not work:** a wording that looked best on the first 24 answers found fewer parts than the old one on the next 20, so it was dropped.
+- **Limit:** about one part in five that was said still got no tick in the fair test.
+- **When you cover everything,** the tutor now says so, and offers one example to add. It used to look for something you left out.
+- **The sample lessons** were marked again. English: 3 of 7 parts, then all 7. Hindi: 3 of 9, then all 9.
+- **The score stays in view** while the advice is read out, and on a phone the marked drawing is about a third larger (`web/Talk.tsx`, `web/app.css`).
+- **Fixed:** opening the drawing large while a new question was being answered could hide the next drawing (`web/BoardPanel.tsx`).
+- **Fixed:** a question stopped before the tutor spoke was forgotten, so the next answer was marked against the one before it (`worker/index.ts`).
+- **Fixed:** answering while an earlier drawing was open. The board now goes to the question being answered (`web/room.ts`).
+- **Fixed:** the Stop button stays until the voice ends, even when the free minutes run out. A tap while the browser asks about the microphone takes the question back.
+- **Limits:** 15 files read and 20 drawings redone a day for each person, so nobody can use up the credit everyone shares.
+- **Privacy page:** it said a recording is cut to its first minute. It is cut to 20 seconds.
+- **Sarvam endpoints:** none added.
+- **Credits:** about Rs 6.
+- **Tests:** `npm test` ran, 241 passed. Type checks and build passed.

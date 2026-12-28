@@ -1,6 +1,6 @@
 // The learner answers in English, as they would in the interview. Sarvam Prism marks the answer and checks which parts of
 // the diagram it covered; Sarvam 105B says what to fix and how a strong version sounds.
-import { shapesOf, type Shape } from "../shared/drawing";
+import { shapesOf, type Drawing, type Shape } from "../shared/drawing";
 import type { Board, Marks, Topic } from "../shared/lesson";
 import { sentencesOf } from "../shared/sentences";
 import { voiceOf } from "../shared/voice";
@@ -20,8 +20,8 @@ export interface Practice extends Before {
 }
 
 const LEVELS = 4;
-/** How sure Prism must be that a part was mentioned. Parts nobody mentioned score under 0.2, so this errs towards the learner. */
-const SAID = 0.35;
+/** How sure Prism must be that a part was mentioned. Parts nobody mentioned score well under this, so it errs towards the learner. */
+const SAID = 0.3;
 const SCALES = {
   correct: {
     type: "score",
@@ -59,6 +59,11 @@ const STRONGER = `You give a learner their own spoken answer back, made stronger
 - The first sentence answers the question. Plain spoken English, at most 90 words in all.
 - They will say it out loud, so every sentence has at most 18 words, one breath. Split a longer one in two, even one of theirs.
 - No lists, symbols, headings or quotation marks. Reply with the answer only.`;
+
+const GAP =
+  "Tell them the one thing that would improve their answer most: something wrong if there is something wrong, otherwise the most important thing they left out. The first sentence names it. The second says what they could have said about it. No praise.";
+const WHOLE =
+  "They covered every part of the diagram. If something they said is wrong, name it first and then put it right. If nothing is wrong, the first sentence tells them they covered every part, and the second offers one short example they could add next time. Never say they left anything out.";
 
 export async function mark({ learner, clips, topic, board, explanation, earlier }: Practice, sarvam: Sarvam, send: Send): Promise<void> {
   const { language } = learner;
@@ -100,7 +105,7 @@ export async function mark({ learner, clips, topic, board, explanation, earlier 
         [
           {
             role: "system",
-            content: `You coach someone who has to explain things well in English, in an interview, an exam or at work. They just answered out loud in English. Tell them, in ${language.name === "English" ? "plain English" : `everyday spoken ${language.name} in ${language.script} script with technical terms kept in English letters`}, the one thing that would improve their answer most: something wrong if there is something wrong, otherwise the most important thing they left out. The first sentence names it. The second says what they could have said about it. Two sentences of under 20 words each. This is speech: no lists, symbols or headings. No praise and no greeting. Speak to them directly.`,
+            content: `You coach someone who has to explain things well in English, in an interview, an exam or at work. They just answered out loud in English. ${coveredAll(p, parts) ? WHOLE : GAP} Two sentences of under 20 words each, in ${language.name === "English" ? "plain English" : `everyday spoken ${language.name} in ${language.script} script with technical terms kept in English letters`}. This is speech: no lists, symbols or headings. No greeting. Speak to them directly.`,
           },
           { role: "user", content: about + gapOn(p, parts) },
         ],
@@ -125,6 +130,11 @@ function missing(board: Board | null, covered: string[] | null): string {
   return shapes.length ? `\nWhat they left out: ${shapes.map((s) => s.label.replaceAll("\n", " ")).join("; ")}\n` : "";
 }
 
+function coveredAll(board: Board | null, covered: string[] | null): boolean {
+  const shapes = board?.kind === "sketch" ? shapesOf(board.drawing).filter((s) => s.label.trim()) : [];
+  return Boolean(covered && shapes.length) && shapes.every((s) => covered!.includes(s.id));
+}
+
 /** What the board is about to show as covered and as missing, for the coach. */
 function gapOn(board: Board | null, covered: string[] | null): string {
   const shapes = board?.kind === "sketch" ? shapesOf(board.drawing) : [];
@@ -132,7 +142,7 @@ function gapOn(board: Board | null, covered: string[] | null): string {
   const names = (some: Shape[]) => some.map((s) => s.label.replaceAll("\n", " ")).join("; ") || "none";
   const missed = shapes.filter((s) => !covered.includes(s.id));
   return `\n\nThe learner is looking at a diagram of the full answer.\nParts they covered, shown with a tick: ${names(shapes.filter((s) => covered.includes(s.id)))}\nParts they left out, shown as missing: ${names(missed)}\n${
-    missed.length ? "If you name something they left out, it must be one of the parts shown as missing. Never say they left out a ticked part or its details." : "They left out no part. If nothing they said is wrong, name one example or trade-off that would make the answer stronger."
+    missed.length ? "If you name something they left out, it must be one of the parts shown as missing. Never say they left out a ticked part or its details." : "They left out no part."
   }`;
 }
 
@@ -150,16 +160,27 @@ async function firstPicture(topic: Topic, reference: string, sarvam: Sarvam, sen
   return board;
 }
 
-/** Which parts of the diagram the learner brought up themselves. */
-async function partsCovered(board: Board | null, said: string, sarvam: Sarvam): Promise<string[]> {
-  const shapes = board?.kind === "sketch" ? shapesOf(board.drawing) : [];
+/** The heading a part sits under. "Live virus" says more under "Second meeting: the real virus". */
+function headingOf(drawing: Drawing, { x, y, w, h }: Shape): string {
+  const across = x + w / 2;
+  const down = y + h / 2;
+  const around = drawing.items.flatMap((i) => (i.kind === "region" && i.label && across > i.x && across < i.x + i.w && down > i.y && down < i.y + i.h ? [i] : []));
+  return around.sort((a, b) => a.w * a.h - b.w * b.h)[0]?.label.replaceAll("\n", " ") ?? "";
+}
+
+/** Which parts of the diagram the learner brought up themselves. Each is asked about in two ways, with the other parts in view, and the two are averaged. */
+export async function partsCovered(board: Board | null, said: string, sarvam: Sarvam): Promise<string[]> {
+  if (board?.kind !== "sketch") return [];
+  const shapes = shapesOf(board.drawing).filter((s) => s.label.trim());
   if (!shapes.length) return [];
-  const questions = Object.fromEntries(
-    shapes.map((s, i): [string, Question] => {
-      const smallPrint = s.lines?.length ? ` (small print: ${s.lines.join(", ")})` : "";
-      return [`part${i}`, { type: "noul", instructions: `A diagram has a part called "${s.label}"${smallPrint}. Does the learner's answer talk about that idea? Other words for it count, and the small print does not have to be said.` }];
-    }),
-  );
-  const answers = await sarvam.decide<Record<string, Question>>({ learner_answer: said }, questions);
-  return shapes.filter((_, i) => (answers[`part${i}`]?.noul ?? 0) >= SAID).map((s) => s.id);
+  const questions: Record<string, Question> = {};
+  for (const [i, s] of shapes.entries()) {
+    const smallPrint = s.lines?.length ? ` (small print: ${s.lines.join(", ")})` : "";
+    const heading = headingOf(board.drawing, s);
+    questions[`idea${i}`] = { type: "noul", instructions: `A diagram has a part called "${s.label}"${smallPrint}. Does the learner's answer talk about that idea? Other words for it count, and the small print does not have to be said.` };
+    questions[`step${i}`] = { type: "noul", instructions: `This is about the part "${s.label}"${smallPrint}${heading && `, under the heading "${heading}"`}. Does the learner's answer include this thing or step? It counts under any other name, and naming it briefly is enough.` };
+  }
+  const answers = await sarvam.decide<Record<string, Question>>({ learner_answer: said, all_parts_of_the_diagram: shapes.map((s) => s.label.replaceAll("\n", " ")) }, questions);
+  const sure = (i: number) => ((answers[`idea${i}`]?.noul ?? 0) + (answers[`step${i}`]?.noul ?? 0)) / 2;
+  return shapes.filter((_, i) => sure(i) >= SAID).map((s) => s.id);
 }

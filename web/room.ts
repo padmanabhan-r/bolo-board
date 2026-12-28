@@ -174,11 +174,14 @@ export class Lesson {
 
   /** One tap on the talk button: start, finish, or interrupt. */
   async talk(kind: "ask" | "practice") {
-    if (this.room.phase === "listening") return this.#mic?.stop();
+    // While the browser still asks about the microphone there is nothing to finish, so a tap takes the question back.
+    if (this.room.phase === "listening") return this.#mic ? this.#mic.stop() : this.stop();
     this.stop();
     this.#player.unlock();
     const turn = this.#turn;
     this.#set({ phase: "listening", hearing: kind, invited: false, ready: false, peeking: false });
+    // An answer is always about the latest question, so that is the drawing to say it from.
+    if (kind === "practice") this.#set({ shown: Math.max(0, this.room.pages.length - 1) });
     api.wake();
     try {
       const mic = await listen({ quiet: QUIET[kind], longest: kind === "ask" || this.room.free ? MAX_CLIP_SECONDS : MAX_PRACTICE_SECONDS, onLevel: (level, seconds) => this.#hearing(level, seconds) });
@@ -376,7 +379,7 @@ export class Lesson {
   }
 
   #handle(event: LessonEvent) {
-    const { pages, steps, mode } = this.room;
+    const { pages, steps } = this.room;
     const last = steps.at(-1)!;
     switch (event.type) {
       case "session":
@@ -431,7 +434,7 @@ export class Lesson {
       case "error":
         this.#last({ problem: event.code });
         this.#letGo();
-        if (mode === "study") this.#set({ pages: this.room.pages.map((p) => (p.state === "waiting" ? { ...p, state: "none" } : p)) });
+        this.#set({ pages: this.room.pages.map((p) => (p.state === "waiting" ? { ...p, state: "none" } : p)) });
     }
   }
 

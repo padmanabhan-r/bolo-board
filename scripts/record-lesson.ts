@@ -3,6 +3,7 @@
 // Run it with: npx tsx --tsconfig worker/tsconfig.json scripts/record-lesson.ts [en-IN hi-IN]
 // It costs about Rs 4 a language and stops at MOST rupees.
 // Add --again to keep a saved lesson and only record its second try: the learner says the stronger answer they were given.
+// Add --answers to keep the lesson and have its first try marked afresh.
 import { execFileSync } from "node:child_process";
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { languageFor, type LanguageCode } from "../shared/languages";
@@ -82,6 +83,21 @@ async function recordAgain(code: LanguageCode) {
   print(again);
 }
 
+/** Marks the learner's saved first answer again. */
+async function recordAnswer(code: LanguageCode) {
+  if (spent > MOST / 2) throw new Error("The limit is reached");
+  const sarvam = new Sarvam(key!);
+  const file = `${ROOT}/${code}/lesson.json`;
+  const [asked] = JSON.parse(readFileSync(file, "utf8")) as Scene[];
+  const answer = readFileSync(`${ROOT}/${code}/answer.mp3`).toString("base64");
+  const practised = await sceneIn(code)("practice", `real/${code}/answer`, (send) => mark({ ...lessonOf(asked!), history: [], learner: learnerOf(code), clips: [clipOf(answer)] }, sarvam, send));
+  inOrder(practised);
+  writeFileSync(file, JSON.stringify([asked, practised]));
+  spent += sarvam.rupees;
+  console.log(code, `Rs ${sarvam.rupees.toFixed(2)}`);
+  print(practised);
+}
+
 async function record(code: LanguageCode) {
   if (spent > MOST / 2) throw new Error("The limit is reached");
   const sarvam = new Sarvam(key!);
@@ -109,6 +125,6 @@ async function record(code: LanguageCode) {
 }
 
 const asked = process.argv.slice(2);
-const codes = asked.filter((a) => a !== "--again") as LanguageCode[];
-for (const code of codes.length ? codes : (["en-IN", "hi-IN"] as const)) await (asked.includes("--again") ? recordAgain : record)(code);
+const codes = asked.filter((a) => !a.startsWith("--")) as LanguageCode[];
+for (const code of codes.length ? codes : (["en-IN", "hi-IN"] as const)) await (asked.includes("--again") ? recordAgain : asked.includes("--answers") ? recordAnswer : record)(code);
 console.log(`Spent Rs ${spent.toFixed(2)}`);

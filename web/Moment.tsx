@@ -6,7 +6,7 @@ import { COVERED, SAID, TALL, WIDE } from "./gaps";
 import { shapesOf } from "../shared/drawing";
 
 /** How long to wait before each group of words, and then before the marks. */
-const WAITS = [900, 1500, 1200, 1700, 1300, 2000];
+const WAITS = [...SAID.map((s) => s.wait), 1700];
 const phone = matchMedia("(max-width: 760px)");
 const watch = (change: () => void) => {
   phone.addEventListener("change", change);

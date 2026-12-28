@@ -10,6 +10,7 @@ export const PROBLEMS: Record<Problem, string> = {
   bad_request: "That didn't work. Refresh the page and try again.",
   no_trials: "Today's free tries are all taken. Hear the sample lesson, or come back tomorrow.",
   wrong_code: "That code isn't right. Check it and try again.",
+  files_today: "That is all the files the tutor can read for you today. Add more tomorrow.",
   too_many_files: "You have reached the limit of 5 files or 40 pages. Remove one to make room.",
   unreadable: "That file type can't be read. Use a PDF, Word file, photo, .txt or .md.",
   not_found: "That session is no longer here.",

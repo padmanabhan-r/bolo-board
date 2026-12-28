@@ -760,3 +760,47 @@ test("nobody can have someone else's answer, or text of their own, read aloud", 
   expect((await readOut(site, cookie, session, "Read this for free")).status).toBe(404);
   expect(service.to("/text-to-speech")).toHaveLength(spoken);
 });
+
+test("a question stopped before the tutor spoke is still the one the next answer is about", async () => {
+  const service = useSarvam({ kind: "new_question", subject: "Science", transcript: "Hot rock rises and pushes through a crack in the ground." });
+  const { join, turn, settled } = app();
+  const cookie = await join();
+  const first = await events(await turn(cookie, { text: "What is RAG?" }));
+  const session = (first[0] as { id: string }).id;
+  const real = globalThis.fetch;
+  // The tutor is still thinking when the learner taps Stop.
+  vi.stubGlobal("fetch", (url: string, init: RequestInit) =>
+    url.includes("/v2/chat/completions") ? new Promise((_, no) => (init.signal!.aborted ? no(init.signal!.reason) : init.signal!.addEventListener("abort", () => no(init.signal!.reason)))) : real(url, init),
+  );
+  const reader = (await turn(cookie, { text: "Why do volcanoes erupt?", session })).body!.getReader();
+  for (let got = ""; !got.includes('"topic"'); ) got += new TextDecoder().decode((await reader.read()).value);
+  await reader.cancel();
+  await settled();
+  vi.stubGlobal("fetch", real);
+  await events(await turn(cookie, { audio: clip(5), session }, "/api/practice"));
+  const asked = service.to("/v2/systemone").map((c) => c.body.state.interview_question).filter(Boolean);
+  expect(asked).toEqual(["Why do volcanoes erupt?"]);
+});
+test("nobody can use up everyone's credit by uploading and deleting, or by drawing again and again", async () => {
+  useSarvam({ pages: null });
+  vi.useFakeTimers({ toFake: ["setTimeout"] });
+  const { call, get, join, turn } = app({ BUDGET_RUPEES: "800" });
+  const cookie = await join();
+  const upload = async () => {
+    const body = new FormData();
+    body.append("kind", "notes");
+    body.append("file", new File(["%PDF"], "a.pdf"));
+    const res = await call("/api/files", { method: "POST", body, headers: { cookie } });
+    if (res.ok) for (const f of (await res.json()) as { id: string }[]) await call(`/api/files/${f.id}`, { method: "DELETE", headers: { cookie } });
+    return res.status;
+  };
+  const uploads: number[] = [];
+  for (let i = 0; i < 17; i++) uploads.push(await upload());
+  expect(uploads.filter((s) => s === 200)).toHaveLength(15);
+  expect(uploads.at(-1)).toBe(429);
+  const session = ((await events(await turn(cookie, { text: "What is RAG?" })))[0] as { id: string }).id;
+  const redraws: number[] = [];
+  for (let i = 0; i < 22; i++) redraws.push((await call("/api/redraw", { method: "POST", headers: { cookie }, body: JSON.stringify({ session }) })).status);
+  expect(redraws.filter((s) => s === 200)).toHaveLength(20);
+  expect((await get(cookie, "/api/me")).open).toBe(true);
+});

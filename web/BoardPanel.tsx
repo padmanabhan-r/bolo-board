@@ -31,9 +31,12 @@ export function BoardPanel({ room, onShow, onPick, onDrawn, onBroken, onPeek }: 
   const following = page.following && isLast;
   const blank = fromMemory(room) && !!board;
 
+  // A new question takes the drawing away, and the large view with it, so the next one opens in its usual place.
   useEffect(() => {
-    if (large) shell.current?.showModal();
-  }, [large]);
+    if (!large) return;
+    if (board) shell.current?.showModal();
+    else setLarge(false);
+  }, [large, !board]);
 
   const picture = !board ? null : board.kind === "sketch" ? (
     <Drawing key={page.key} drawing={board.drawing} live={isLast ? live : undefined} covered={marks?.covered ?? null} fresh={page.inking ? page.fresh : undefined} inking={page.inking && !marks} onPick={onPick} />

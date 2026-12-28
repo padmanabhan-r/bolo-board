@@ -1,0 +1,666 @@
+[
+ {
+  "drawing": "07-q02",
+  "said": "You collect a huge amount of text from the web and clean it up. Then you train a big base model on it across many GPUs. After that you teach it to follow instructions and prefer good answers. Before release you check how capable and how safe it is.",
+  "covers": [
+   "s2",
+   "s4",
+   "s6",
+   "s8"
+  ],
+  "set": 1
+ },
+ {
+  "drawing": "07-q02",
+  "said": "When people send a message it first hits a gateway that checks for abuse. Then something in the middle puts the chat history together and decides whether to call a tool. The request goes to a group of GPU servers that batch many users together. Thumbs up and thumbs down are saved for later.",
+  "covers": [
+   "s15",
+   "s17",
+   "s19",
+   "s22",
+   "s12"
+  ],
+  "set": 1
+ },
+ {
+  "drawing": "05-q20",
+  "said": "First I would build a test set with experts from that field. Then I would try a strong general model with retrieval, because often that is already enough. Only then do I ask what kind of gap is left.",
+  "covers": [
+   "s0",
+   "s2",
+   "s4"
+  ],
+  "set": 1
+ },
+ {
+  "drawing": "05-q20",
+  "said": "If the model does not know the language of the field, I keep training it on a large pile of domain text. If the problem is how it answers, I fine-tune on examples that experts have checked. If it needs exact citations, I would look them up in documents instead of training.",
+  "covers": [
+   "s7",
+   "s10",
+   "s17"
+  ],
+  "set": 1
+ },
+ {
+  "drawing": "07-q12",
+  "said": "The person types a prompt, and we check it for anything unsafe. It then waits in one of two queues, a fast one for paying people and a slow one that uses spare GPUs. Requests for the same model and size are grouped together.",
+  "covers": [
+   "s0",
+   "s4",
+   "s7",
+   "s8",
+   "s11"
+  ],
+  "set": 1
+ },
+ {
+  "drawing": "07-q12",
+  "said": "The words are turned into numbers by a text encoder. Then the model starts from noise and cleans it up over about twenty five steps. A decoder turns that into the real picture. We check the picture, add a watermark, and save it where it can be served quickly.",
+  "covers": [
+   "s14",
+   "s16",
+   "s18",
+   "s22",
+   "s24"
+  ],
+  "set": 1
+ },
+ {
+  "drawing": "03-q19",
+  "said": "A question comes in and we decide if it needs documents or the database. For the database the model writes a query. We check that the query is safe before we run it with the permissions of the person asking.",
+  "covers": [
+   "s0",
+   "s2",
+   "s14",
+   "s16",
+   "s19"
+  ],
+  "set": 1
+ },
+ {
+  "drawing": "03-q19",
+  "said": "You split the documents into pieces and search them by meaning and by keyword. The model then writes the reply from the pieces it found.",
+  "covers": [
+   "s5",
+   "s7"
+  ],
+  "set": 1
+ },
+ {
+  "drawing": "07-q44",
+  "said": "We take in what other shops charge, and our own sales and stock. One model predicts how much people will buy. Another works out how sensitive people are to a price change. Then we pick the price that makes the most money.",
+  "covers": [
+   "s1",
+   "s2",
+   "s5",
+   "s7",
+   "s9"
+  ],
+  "set": 1
+ },
+ {
+  "drawing": "07-q44",
+  "said": "The chosen price cannot go below a floor or jump too much in a day, and we never use things like religion or gender. If it looks strange, a person checks it. Otherwise the new price goes live.",
+  "covers": [
+   "s11",
+   "s20",
+   "s15"
+  ],
+  "set": 1
+ },
+ {
+  "drawing": "03-q21",
+  "said": "When a file changes in the source, an event goes into a queue. We compare a hash of the content, and if it is the same we do nothing. If it is different we split only the changed pieces and embed them again.",
+  "covers": [
+   "s0",
+   "s2",
+   "s4",
+   "s7",
+   "s9"
+  ],
+  "set": 1
+ },
+ {
+  "drawing": "03-q21",
+  "said": "We write the new version first, switch over to it, and only then delete the old one, so search never has a hole. Old cached answers are cleared. Every night a job compares the two sides to find anything that was missed.",
+  "covers": [
+   "s11",
+   "s15",
+   "s16"
+  ],
+  "set": 1
+ },
+ {
+  "drawing": "07-q13",
+  "said": "You give it a style and some lyrics. We block copyrighted or harmful requests. Then it plans the song, like verse, chorus and bridge, with how long each one is.",
+  "covers": [
+   "s0",
+   "s2",
+   "s5"
+  ],
+  "set": 1
+ },
+ {
+  "drawing": "07-q13",
+  "said": "The model produces sound tokens, and a decoder turns the tokens back into real audio. You can start listening before it is finished. At the end we compare it with known songs and add a hidden mark.",
+  "covers": [
+   "s129",
+   "s131",
+   "s134"
+  ],
+  "set": 1
+ },
+ {
+  "drawing": "08-q45",
+  "said": "All our calls go through one layer of our own, so the rest of the code does not know which company is behind it. The prompts have to be adjusted for the new model. We run our test set on it before any user sees it.",
+  "covers": [
+   "s0",
+   "s1",
+   "s2"
+  ],
+  "set": 1
+ },
+ {
+  "drawing": "08-q45",
+  "said": "First we copy real requests to the new model in the background and compare the answers. Then we send five percent of the users there. If that goes well we move everyone. We keep the old company ready in case something breaks.",
+  "covers": [
+   "s4",
+   "s8",
+   "s10",
+   "s12"
+  ],
+  "set": 1
+ },
+ {
+  "drawing": "07-q10",
+  "said": "Different teams send requests through one gateway. A router sends each request to the copy that already has the start of that prompt in memory. There is one group of machines for the large model.",
+  "covers": [
+   "s0",
+   "s2",
+   "s6",
+   "s10"
+  ],
+  "set": 1
+ },
+ {
+  "drawing": "07-q10",
+  "said": "The small model is shared, and each team adds its own light fine-tune on top. We watch how long requests wait and how full the memory is. When it gets busy we add more copies, and we remove them when it is quiet.",
+  "covers": [
+   "s11",
+   "s13",
+   "s16"
+  ],
+  "set": 1
+ },
+ {
+  "drawing": "04-q38",
+  "said": "You send one question to one API, and an orchestrator that has learned how to route decides what to do. In the fast version it scores every model it could use and picks one. That model writes the answer.",
+  "covers": [
+   "s0",
+   "s2",
+   "s9",
+   "s3",
+   "s32"
+  ],
+  "set": 1
+ },
+ {
+  "drawing": "04-q38",
+  "said": "In the bigger version it writes a plan. It breaks the job into smaller tasks and gives each one to a different model.",
+  "covers": [
+   "s19"
+  ],
+  "set": 1
+ },
+ {
+  "drawing": "07-q25",
+  "said": "We first scan the whole code base and list every place that uses the old API. We start with the files nothing else depends on. Simple cases are changed by a script.",
+  "covers": [
+   "s0",
+   "s2",
+   "s4"
+  ],
+  "set": 1
+ },
+ {
+  "drawing": "07-q25",
+  "said": "For the hard cases we use a language model, with examples from our own repository. Everything has to compile and pass the tests. Then we check that the old and the new code give the same output. The changes go out as small pull requests to the team that owns the code.",
+  "covers": [
+   "s9",
+   "s6",
+   "s17",
+   "s19"
+  ],
+  "set": 1
+ },
+ {
+  "drawing": "07-q07",
+  "said": "When a customer writes in, we first make sure they are who they say they are. Then one agent reads the problem and sends it to the right place. For example, one agent can give money back, but only up to a limit.",
+  "covers": [
+   "s0",
+   "s2",
+   "s6",
+   "s9"
+  ],
+  "set": 1
+ },
+ {
+  "drawing": "07-q07",
+  "said": "One agent deals with deliveries and orders. Another helps when something is not working and can search the help pages. If they cannot solve it, a real person takes over and gets a short summary.",
+  "covers": [
+   "s11",
+   "s13",
+   "s23"
+  ],
+  "set": 1
+ },
+ {
+  "drawing": "06-q12",
+  "said": "We keep the old index running with the old model. Beside it we build a second index again from the original text, and new documents go into both. When we are happy, we switch one name so that the query model and the index change together.",
+  "covers": [
+   "s0",
+   "s1",
+   "s3"
+  ],
+  "set": 2
+ },
+ {
+  "drawing": "06-q12",
+  "said": "Every vector should carry the name and version of the model that made it. The dangerous thing is that two models can give vectors of the same length, so nothing crashes, but the results are nonsense. Before switching, we let the new index see real queries without showing its results.",
+  "covers": [
+   "s19",
+   "s20",
+   "s2"
+  ],
+  "set": 2
+ },
+ {
+  "drawing": "07-q18",
+  "said": "When someone opens the app, we first pick a few hundred possible videos. A model scores each one for clicks, watching to the end and skips. Then we shuffle a little so it is not all the same topic, and show the list.",
+  "covers": [
+   "s1",
+   "s3",
+   "s5",
+   "s7",
+   "s9"
+  ],
+  "set": 2
+ },
+ {
+  "drawing": "07-q18",
+  "said": "Every tap and swipe is sent as a small message. A streaming job reads them and updates what we know about the user within seconds. For a brand new video nobody has watched, a vision model describes it so we still know who may like it.",
+  "covers": [
+   "s13",
+   "s15",
+   "s17",
+   "s24",
+   "s27"
+  ],
+  "set": 2
+ },
+ {
+  "drawing": "02-q06",
+  "said": "The model writes what it is thinking and what it wants to do next. My own code reads that and runs it.",
+  "covers": [
+   "s0",
+   "s2"
+  ],
+  "set": 2
+ },
+ {
+  "drawing": "02-q06",
+  "said": "It might call a web search or a database, and what comes back is given to the model again.",
+  "covers": [
+   "s4",
+   "s0"
+  ],
+  "set": 2
+ },
+ {
+  "drawing": "02-q22",
+  "said": "The model gives back plain text, sometimes with extra words around the JSON, so I cut those off. Then I turn dates and numbers into the right types. If the check fails, I ask the model again and show it the error.",
+  "covers": [
+   "s0",
+   "s2",
+   "s4",
+   "s6",
+   "s12"
+  ],
+  "set": 2
+ },
+ {
+  "drawing": "02-q22",
+  "said": "Even when the format is perfect, the order number may be made up. I also keep an eye on how often parsing breaks for each prompt.",
+  "covers": [
+   "s29",
+   "s30"
+  ],
+  "set": 2
+ },
+ {
+  "drawing": "11-q13",
+  "said": "People send photos and text. First we turn the picture the right way up, make it smaller and remove the location. Then we decide which path it takes. A page full of writing goes to a text reader.",
+  "covers": [
+   "s0",
+   "s2",
+   "s3",
+   "s10"
+  ],
+  "set": 2
+ },
+ {
+  "drawing": "11-q13",
+  "said": "For harder pictures we use a vision language model that must answer in fixed fields and can say it cannot see something. We compare its answer with what the person wrote and with our rules. If they disagree, a person looks at it.",
+  "covers": [
+   "s12",
+   "s18",
+   "s24"
+  ],
+  "set": 2
+ },
+ {
+  "drawing": "03-q17",
+  "said": "A model reads every piece of text and pulls out the people, places and how they are connected. Groups of connected things each get a short summary. That is helpful for big questions about the whole collection.",
+  "covers": [
+   "s1",
+   "s3",
+   "s51",
+   "s57"
+  ],
+  "set": 2
+ },
+ {
+  "drawing": "03-q17",
+  "said": "If I ask about one person, it finds that person in the graph and looks at the neighbours and the original text.",
+  "covers": [
+   "s53",
+   "s55"
+  ],
+  "set": 2
+ },
+ {
+  "drawing": "07-q49",
+  "said": "We can't check every frame, so we take pictures more often from risky or very popular channels. Small fast models look at the picture and the sound. If they are unsure, a bigger model that knows the rules decides.",
+  "covers": [
+   "s5",
+   "s7",
+   "s9",
+   "s13"
+  ],
+  "set": 2
+ },
+ {
+  "drawing": "07-q49",
+  "said": "We add up the signs over a short time, so one strange frame does not end the show. First the person gets a warning, then the picture is blurred, and in the worst case the stream is stopped. The messages from viewers are checked by their own model.",
+  "covers": [
+   "s18",
+   "s24",
+   "s25",
+   "s26",
+   "s1",
+   "s3"
+  ],
+  "set": 2
+ },
+ {
+  "drawing": "09-q35",
+  "said": "First we agree what the bot is allowed to see and do, and when we are finished. Then people try to break it by hand, and scripts try thousands of attacks.",
+  "covers": [
+   "s0",
+   "s2",
+   "s5"
+  ],
+  "set": 2
+ },
+ {
+  "drawing": "09-q35",
+  "said": "We repair what was found and test again to see if we reached the goal. After that someone approves the launch, and the same tests run on every change.",
+  "covers": [
+   "s8",
+   "s10",
+   "s15"
+  ],
+  "set": 2
+ },
+ {
+  "drawing": "07-q15",
+  "said": "You give the agent a bug report. The model chooses a tool, looks at the result and goes on until the tests are green. It can look through the code to find the right place.",
+  "covers": [
+   "s0",
+   "s5",
+   "s11"
+  ],
+  "set": 2
+ },
+ {
+  "drawing": "07-q15",
+  "said": "It changes only a few lines instead of writing the whole file again. Before anything dangerous it has to ask for permission. In the end you get a pull request with a short explanation.",
+  "covers": [
+   "s14",
+   "s7",
+   "s4"
+  ],
+  "set": 2
+ },
+ {
+  "drawing": "06-q25",
+  "said": "First stop the pain and point back to the old model and index that worked. Then find out what happened, for example whether vectors from two models are mixed together.",
+  "covers": [
+   "s0",
+   "s2"
+  ],
+  "set": 2
+ },
+ {
+  "drawing": "06-q25",
+  "said": "We make the new index again from zero, test it on saved questions, and give it to a few users first. Then we switch the model and the index at the same moment. So it does not happen again, the service refuses to start when the two do not match.",
+  "covers": [
+   "s5",
+   "s7",
+   "s11",
+   "s13",
+   "s20"
+  ],
+  "set": 2
+ },
+ {
+  "drawing": "04-q36",
+  "said": "Someone writes to us. We first check that it is really them. Then we sort the message into simple or difficult. The agent looks in the help pages and uses a few safe tools.",
+  "covers": [
+   "s0",
+   "s2",
+   "s5",
+   "s11"
+  ],
+  "set": 3
+ },
+ {
+  "drawing": "04-q36",
+  "said": "If it wants to give back more money than it is allowed to, a person has to say yes. Before sending the answer we check that every sentence is backed by our documents.",
+  "covers": [
+   "s13",
+   "s16",
+   "s20",
+   "s24"
+  ],
+  "set": 3
+ },
+ {
+  "drawing": "06-q15",
+  "said": "We make the numbers smaller, for example one byte instead of four, so the search can stay in memory. It quickly finds a few hundred good candidates.",
+  "covers": [
+   "s15",
+   "s17"
+  ],
+  "set": 3
+ },
+ {
+  "drawing": "06-q15",
+  "said": "Then we take the exact vectors of those few hundred from the disk and sort them again. The user gets the best ten.",
+  "covers": [
+   "s17",
+   "s19",
+   "s21"
+  ],
+  "set": 3
+ },
+ {
+  "drawing": "03-q34",
+  "said": "The person logs in, and we ask the company login system which groups they belong to. We put those groups as a filter on the search, so documents they may not see never come back.",
+  "covers": [
+   "s0",
+   "s4",
+   "s6"
+  ],
+  "set": 3
+ },
+ {
+  "drawing": "03-q34",
+  "said": "Only the passages they are allowed to read are given to the language model.",
+  "covers": [
+   "s8"
+  ],
+  "set": 3
+ },
+ {
+  "drawing": "07-q06",
+  "said": "A strong model breaks the question into smaller questions. Several cheap helpers search and read at the same time.",
+  "covers": [
+   "s0",
+   "s2",
+   "s4",
+   "s7",
+   "s10"
+  ],
+  "set": 3
+ },
+ {
+  "drawing": "07-q06",
+  "said": "The helpers write down what they found. We then stop and ask what is still missing. At the end one model writes the report and checks that every claim has a quote behind it.",
+  "covers": [
+   "s14",
+   "s18",
+   "s24"
+  ],
+  "set": 3
+ },
+ {
+  "drawing": "04-q32",
+  "said": "The agent makes a first answer, then something outside, like a test, checks it. If it fails, it thinks about what to do differently and remembers that for next time.",
+  "covers": [
+   "s0",
+   "s2",
+   "s9",
+   "s11"
+  ],
+  "set": 3
+ },
+ {
+  "drawing": "04-q32",
+  "said": "It is risky when the model only checks itself with nothing from outside, because it can even get worse. A better way is a second model that scores the answer.",
+  "covers": [
+   "s14",
+   "s18"
+  ],
+  "set": 3
+ },
+ {
+  "drawing": "07-q40",
+  "said": "First we ask if everybody agrees to be recorded. The recording waits in a queue. Then speech is turned into text and we find out who said what.",
+  "covers": [
+   "s3",
+   "s5",
+   "s7",
+   "s10"
+  ],
+  "set": 3
+ },
+ {
+  "drawing": "07-q40",
+  "said": "One model call writes the summary, the decisions and the tasks. We check that each quote was really said at that time. Then it goes out by email or into the chat, and people can search old meetings.",
+  "covers": [
+   "s12",
+   "s14",
+   "s16",
+   "s18"
+  ],
+  "set": 3
+ },
+ {
+  "drawing": "01-q48",
+  "said": "First I ask if the job needs the whole text or just a piece of it. If it is just a piece, I search for the right passages.",
+  "covers": [
+   "s0",
+   "s2",
+   "s4"
+  ],
+  "set": 3
+ },
+ {
+  "drawing": "01-q48",
+  "said": "If I need everything, I cut the text by its sections, pull the facts out of each one, and then join them and remove what is double. I could also pay for a model that can read more at once.",
+  "covers": [
+   "s9",
+   "s11",
+   "s14",
+   "s17",
+   "s19",
+   "s5"
+  ],
+  "set": 3
+ },
+ {
+  "drawing": "11-q10",
+  "said": "When the person starts talking, the app on the phone must go quiet at once. It tells the server, and the server stops the model and forgets the words that were never heard.",
+  "covers": [
+   "s1",
+   "s3",
+   "s5"
+  ],
+  "set": 3
+ },
+ {
+  "drawing": "01-q14",
+  "said": "One part of the model reads the whole source sentence. The other part writes the translation. For each new word, it looks back at the source and picks what matters.",
+  "covers": [
+   "s0",
+   "s2",
+   "s14"
+  ],
+  "set": 3
+ },
+ {
+  "drawing": "01-q14",
+  "said": "The words written so far first look at each other. After looking at the source, there is a small feed forward layer, and then the next word comes out. Image models use the same trick to follow the text prompt.",
+  "covers": [
+   "s8",
+   "s10",
+   "s18",
+   "s20",
+   "s54"
+  ],
+  "set": 3
+ },
+ {
+  "drawing": "08-q08",
+  "said": "All apps talk to one entry point. I would begin with a paid API from a provider because it is the least work.",
+  "covers": [
+   "s0",
+   "s2",
+   "s4"
+  ],
+  "set": 3
+ },
+ {
+  "drawing": "08-q08",
+  "said": "If we run it ourselves, we send the same conversation to the same machine, because it still remembers the beginning. Each machine works on many requests together. When the queue gets long, more machines start.",
+  "covers": [
+   "s8",
+   "s9",
+   "s10",
+   "s13"
+  ],
+  "set": 3
+ }
+]

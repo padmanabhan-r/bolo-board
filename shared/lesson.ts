@@ -73,6 +73,7 @@ export type ErrorCode =
   | "wrong_code"
   | "no_trials"
   | "too_many_files"
+  | "files_today"
   | "unreadable"
   | "not_found"
   | "clip_limit"

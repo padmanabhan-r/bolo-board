@@ -88,6 +88,8 @@ export const FREE = {
   question: { mark: "ask:", day: 15, each: 3, rupees: 4 },
 };
 export type Free = keyof typeof FREE;
+/** What costs credit but no minutes, so each person gets so many a day. */
+const DAILY = { file: 15, redraw: 20 };
 /** Each kind is counted beside trials, under its own mark. The codes themselves never hold a colon. */
 const left = ({ mark, day }: (typeof FREE)[Free]) => `(SELECT COALESCE(SUM(count), 0) FROM trials WHERE day = ?1 AND visitor LIKE '${mark}%') < ${day}`;
 
@@ -162,6 +164,16 @@ export class Store {
         .bind(day, free.mark + visitor, free.rupees, this.budget * TRIAL_SHARE)
         .first(),
     );
+  }
+
+  /** Counts one more of these today. False once this person has had the day's share. */
+  async takeDaily(kind: keyof typeof DAILY, personId: string): Promise<boolean> {
+    const day = new Date().toISOString().slice(0, 10);
+    const row = await this.db
+      .prepare(`INSERT INTO trials (day, visitor, count) VALUES (?1, ?2, 1) ON CONFLICT (day, visitor) DO UPDATE SET count = count + 1 WHERE count < ${DAILY[kind]} RETURNING count`)
+      .bind(day, `${kind}:${personId}`)
+      .first();
+    return row !== null;
   }
 
   async person(id: string): Promise<Person | null> {

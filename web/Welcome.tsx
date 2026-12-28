@@ -218,7 +218,7 @@ export function Welcome({ me, lesson, onIn }: { me: Me; lesson: Lesson; onIn: ()
                       : free
                         ? "We kept nothing you said. Sign in for 15 free minutes of your own."
                         : isReal
-                          ? "A real lesson, saved on 26 December. The second try is from the 28th."
+                          ? "A real lesson, saved on 26 December. The answers were marked on the 28th."
                           : "Words written by hand. Real voices and marks."}
                 </p>
                 {canAsk && (
@@ -340,7 +340,7 @@ function Strip({ language }: { language: string }) {
     <section className="strip" aria-label="What you can do here">
       <article className="study">
         <h2>Study it</h2>
-        <p>Stuck on photosynthesis, GST or RAG at eleven at night? Ask the way you'd ask a friend, in {language === "English" ? "Hindi, Tamil or any of eleven languages" : `${language} or any of ten others`}. The technical words stay in English, so you learn the ones your exam or interviewer will use.</p>
+        <p>Stuck on photosynthesis, GST or RAG at eleven at night? Ask the way you'd ask a friend, in {language === "English" ? "Hindi, Tamil or nine other languages" : `${language} or any of ten others`}. The technical words stay in English, so you learn the ones your exam or interviewer will use.</p>
         <p className="scripts" aria-hidden="true">
           {LANGUAGES.map((l) => (
             <span key={l.code} lang={l.code}>

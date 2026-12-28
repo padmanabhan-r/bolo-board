@@ -28,7 +28,9 @@ export function Conversation({ room, lesson, language, greeting }: { room: Room;
     if (now) {
       const from = now.getBoundingClientRect();
       const to = view.getBoundingClientRect();
-      view.scrollBy({ top: from.top + from.height / 2 - (to.top + to.height * 0.45), behavior: glide() });
+      // Advice follows the marks, so it moves up only as far as it must and the marks stay in sight.
+      const top = last?.marks ? from.bottom + 12 - to.bottom : from.top + from.height / 2 - (to.top + to.height * 0.45);
+      if (!last?.marks || top > 0 || from.top < to.top) view.scrollBy({ top, behavior: glide() });
     } else if (!speaking && !wasRead) {
       // After an answer the marks come first, with the advice below them.
       const marks = last?.marks ? [...view.querySelectorAll<HTMLElement>(".result")].at(-1) : null;
@@ -261,8 +263,10 @@ export function Dock({ lesson, room, minutes, open }: { lesson: Lesson; room: Ro
     return () => void (lesson.onLevel = () => {});
   }, [lesson]);
 
-  if (minutes <= 0) return <p className="closed">Your 15 free minutes are used up. Everything you made is still here: open past sessions, drawings and marks any time.</p>;
-  if (!open) return <p className="closed">Lessons are paused because today's shared credit ran out. Your past sessions still open, and new lessons return soon.</p>;
+  // The last answer is heard to its end, with its Stop button, before the lesson closes.
+  const over = room.phase === "idle";
+  if (over && minutes <= 0) return <p className="closed">Your 15 free minutes are used up. Everything you made is still here: open past sessions, drawings and marks any time.</p>;
+  if (over && !open) return <p className="closed">Lessons are paused because today's shared credit ran out. Your past sessions still open, and new lessons return soon.</p>;
 
   const { phase, hearing, mode } = room;
   const listening = phase === "listening";

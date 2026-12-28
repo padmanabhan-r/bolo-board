@@ -50,6 +50,7 @@ const STATUS: Record<ErrorCode, number> = {
   no_speech: 422,
   too_long: 413,
   bad_request: 400,
+  files_today: 429,
   too_many_files: 409,
   unreadable: 415,
   not_found: 404,
@@ -361,6 +362,7 @@ async function redraw({ request, env, store }: Call, person: Person): Promise<Re
   if (!session) throw new Refusal("not_found");
   const { topic, explanation } = before(await store.exchanges(session.id));
   if (!topic) throw new Refusal();
+  if (!(await store.takeDaily("redraw", person.id))) throw new Refusal("busy");
   const HOLD_RUPEES = 1;
   if (!(await store.spend(HOLD_RUPEES))) throw new Refusal("busy");
   const sarvam = new Sarvam(env.SARVAM_API_KEY);
@@ -628,7 +630,8 @@ async function lesson({ request, env, ctx, store }: Call, personId: string, kind
     // Practice is filed under the topic it was about, so progress can be shown by subject.
     if (record.marks) record.topic = now.topic;
     // An answer said out loud is kept even when marking it failed.
-    if (record.said || record.marks || record.board || (kind === "practice" && record.heard)) await store.addExchange(sessionId, record);
+    // So is a question that was stopped before the tutor spoke, because the next answer may be about it.
+    if (record.said || record.marks || record.board || record.topic || (kind === "practice" && record.heard)) await store.addExchange(sessionId, record);
     const board = record.board ?? now.board;
     if (record.marks?.covered && board?.kind === "sketch") {
       const left = stillMissed(earlier, board, record.marks.covered, Date.now());

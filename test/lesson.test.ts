@@ -264,7 +264,7 @@ test("the advice still comes when marking fails, and the failure is reported", a
 
 test("when the parts cannot be checked, none is shown as left out", async () => {
   const run = listen(spoken);
-  const fake = (async (url: string, init: RequestInit) => (String(init.body).includes("part0") ? new Response("no", { status: 400 }) : run.fake(url, init))) as typeof fetch;
+  const fake = (async (url: string, init: RequestInit) => (String(init.body).includes("idea0") ? new Response("no", { status: 400 }) : run.fake(url, init))) as typeof fetch;
   await mark(answered, new Sarvam("k", fake), run.send);
   expect(run.of("marks")[0]!.marks.covered).toBeNull();
 });
@@ -333,4 +333,17 @@ test("the interviewer goes to the weakest subject and does not repeat itself", (
   expect(first.area).toBe("Multimodal AI");
   const second = pickQuestion({ source: "weak", asked: [first], progress: { ...none, areas } }, () => 0);
   expect(second.id).not.toBe(first.id);
+});
+
+test("each part is checked with the whole drawing in view, and a full answer is told it is full", async () => {
+  const run = listen({ ...spoken, yes: () => true });
+  await mark(answered, new Sarvam("k", run.fake), run.send);
+  const shapes = answered.board!.kind === "sketch" ? shapesOf(answered.board!.drawing) : [];
+  expect(run.of("marks")[0]!.marks.covered).toEqual(shapes.map((s) => s.id));
+  const check = run.calls.find((c) => c.body?.state?.all_parts_of_the_diagram)!.body;
+  expect(check.state.all_parts_of_the_diagram).toEqual(shapes.map((s) => s.label.replaceAll("\n", " ")));
+  expect(Object.keys(check.questions)).toHaveLength(shapes.length * 2);
+  const coach = run.calls.map((c) => c.body?.messages?.[0]?.content ?? "").find((c) => c.startsWith("You coach"));
+  expect(coach).toContain("They covered every part of the diagram.");
+  expect(coach).not.toContain("the most important thing they left out");
 });

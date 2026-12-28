@@ -58,6 +58,7 @@ export class Files {
 
     const id = crypto.randomUUID();
     const isText = type === ".txt" || type === ".md";
+    if (!isText && !(await this.store.takeDaily("file", personId))) return { error: "files_today" };
     if (!isText && !(await this.store.spend(HOLD_RUPEES))) return { error: "busy" };
     let jobId: string | null = null;
     try {

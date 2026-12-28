@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="assets/banner.webp" width="100%" alt="Say it out loud. See what you left out. An answer about vaccines appears word by word. The two parts it covered turn green on the drawing, the five it left out turn to dashes, and a label says: you said 2 of 7 parts">
+<img src="assets/banner.webp" width="100%" alt="Say it out loud. See what you left out. An answer about vaccines appears word by word. The three parts it covered turn green on the drawing, the four it left out turn to dashes, and a label says: you said 2 of 7 parts">
 
 # Bolo Board (बोलो Board)
 
@@ -19,7 +19,7 @@
 <tr>
 <td align="center" valign="top" width="220"><img src="assets/logos/sarvam.svg" width="56" height="56" alt="Sarvam AI"><br><b>Sarvam AI</b><br><sub>The teacher. It listens, explains, speaks, draws, marks and plans your week.</sub></td>
 <td align="center" valign="top" width="220"><img src="assets/logos/cloudflare.svg" width="56" height="56" alt="Cloudflare"><br><b>Cloudflare</b><br><sub>The classroom. It runs the lessons in Mumbai and keeps your sessions and files.</sub></td>
-<td align="center" valign="top" width="220"><img src="assets/logos/react.svg" width="56" height="56" alt="React"><br><b>React</b><br><sub>The board. It inks each drawing and lights up the part being explained.</sub></td>
+<td align="center" valign="top" width="220"><img src="assets/logos/react.svg" width="56" height="56" alt="React"><br><b>React</b><br><sub>The board. It shows each drawing whole and brings forward the part being explained.</sub></td>
 </tr>
 </table>
 
@@ -32,7 +32,7 @@
 
 </div>
 
-**A voice tutor that draws.** Ask about anything in English, Hindi or any of eleven languages. It draws the idea, then talks you
+**A voice tutor that draws.** Ask about anything in eleven languages, from English and Hindi to Tamil and Bengali. It draws the idea, then talks you
 through it, pointing as it goes. Then you say it back in English, and the drawing shows you what you left out.
 
 You know how a vaccine works. You have read it twice. Then somebody across the table says "explain it to me", in English, and the
@@ -45,18 +45,27 @@ It started as a private tool I made for my own interviews. This is the version a
 
 Built for the **Sarvam Year-End Hackathon**, in the track **Learn a New Skill**.
 
-![An answer about vaccines, just marked 7.8 out of 10. The two parts it covered have ticks and the ones it left out are dashed. The tutor is explaining memory cells, and a stronger answer keeps the learner's own words with the additions highlighted](assets/screens/marks.jpg)
+![An answer about vaccines, just marked 7.8 out of 10. The three parts it covered have ticks and the ones it left out are dashed. The tutor is explaining memory cells, which come forward on the board](assets/screens/marks.jpg)
 
-*The moment it is built for. This answer covered two parts of seven. The rest went back to a dashed sketch, the tutor names the
+*The moment it is built for. This answer covered three parts of seven. The rest went back to a dashed sketch, the tutor names the
 gap, and the answer comes back in the learner's own words with what was missing highlighted.*
 
-**Can you trust the ticks?** A small test with recorded answers. The first row uses the same answers the checking was tuned on:
+**Every step is a Sarvam product.** Saaras v4 hears you. Sarvam 105B explains. Token Factory draws. Bulbul v4 Flash says it out loud. Prism picks what to
+point at, then decides which parts of the drawing you covered. Embeddings find the facts, in 566 written answers or your own notes. Six more turn a photo, a lecture or
+a goal into something to learn from: [why each one is here](#why-each-sarvam-product-is-here).
 
-| Test | Result |
-|---|---|
-| Three English answers checked against three drawings, with 20 parts covered in all | 19 found, and nothing counted that was not said |
-| The same good English answer, marked five times | 8.2, 8.2, 8.3, 8.2 and 8.2 out of 10 |
-| The same wrong answer, marked five times | 3.0 out of 10, every time |
+**Can you trust the ticks?** Mostly, and here is how often. We wrote 63 answers the way people talk, about 32 drawings, and noted which parts each one mentions before
+checking any of them. The first row is the fair one: those answers were written last, and never used to improve the checking. All 63
+were checked as text, so a misheard word is not counted here.
+
+| Test, on 28 December | Said, and ticked | Not said, but ticked |
+|---|---|---|
+| 19 answers it had never seen | 52 of 66 | 8 of 81 |
+| 44 answers used to improve it | 145 of 157 | 8 of 213 |
+
+It is stricter than it is generous, so an unticked part is worth a second look, not a verdict. The marks out of 10 are steadier: on 25 December the same good answer, marked five times, got 8.2, 8.2,
+8.3, 8.2 and 8.2, and the same wrong answer got 3.0 every time. The answers and the script are in the repository
+([`cases.json`](test/marking/cases.json), [`check-marking.ts`](scripts/check-marking.ts)).
 
 Speeds and the rest are in [Real runs](#real-runs).
 
@@ -66,8 +75,8 @@ Open **[boloboard.padmanabhan.xyz](https://boloboard.padmanabhan.xyz)** and pres
 seconds after opening the page, the tutor is explaining how a vaccine protects you from a virus you have never met, with a drawing to point at.
 
 It is a real lesson, saved on 26 December: the tutor's words, the drawing, the marks and the advice are what the app gave. The question and the answer
-were read by a computer voice. Then the learner tries again, saying the stronger answer they were given, and the drawing fills in: 2 of 7 parts the first time, 6 of 7 the second. That try was
-saved on 28 December. Short of time? **Skip to the marks**, where the answer gets checked against the drawing. Then press **Now hear it in हिन्दी**.
+were read by a computer voice. Then the learner tries again, saying the stronger answer they were given, and the drawing fills in: 3 of 7 parts the first time, all 7 the second. Both answers were
+marked on 28 December. Short of time? **Skip to the marks**, where the answer gets checked against the drawing. Then press **Now hear it in हिन्दी**.
 
 **Then ask your own, still without signing in.** Press **Ask your own question** and say anything you have been meaning to understand, in any of the eleven languages. Pick
 yours from the strip along the bottom. You get a drawing, and a voice that walks you through it. One question a day for each browser, fifteen a day for everyone.
@@ -182,7 +191,7 @@ two in English and two in Hindi, that came 0.8 to 0.9 s after a typed question. 
 | An 18-second English clip, from adding it to hearing it in Hindi, on 26 December | 72 s |
 | A planned week, from the tap to seven days on the page, on 26 December | 13 s |
 
-The code has 236 automated tests. They use no key and make no paid calls.
+The code has 241 automated tests. They use no key and make no paid calls.
 
 ## Why each Sarvam product is here
 
@@ -266,7 +275,8 @@ Study, English practice, interviews, lecture clips, planned weeks, saved session
 - A week can be planned once a day.
 - Files can be up to 8 MB and 20 pages, five at a time.
 - Labels on the drawings are always in English.
-- The board follows the voice on sketches, not yet on diagrams and charts.
+- The board follows the voice on sketches and most diagrams, not yet on charts.
+- The ticks can be wrong. On answers it had never seen, about one part in five that was said got no tick.
 
 ## Next steps
 
