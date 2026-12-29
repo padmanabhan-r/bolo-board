@@ -6,7 +6,7 @@
 - **Problem:** People who understand a topic still struggle to explain it in English under interview pressure.
 - **Status:** working end to end
 - **Live app:** https://boloboard.padmanabhan.xyz
-- **Demo:** https://www.youtube.com/watch?v=b7BV6TqvSoY
+- **Demo:** https://www.youtube.com/watch?v=swGWFGWkJBg
 - **Repo:** https://github.com/padmanabhan-r/bolo-board
 - **Stack:** TypeScript 7, React 19, Vite 8, Mermaid 13, Vega-Lite 6, KaTeX
 - **Hosting:** Cloudflare Workers (placed in Mumbai), D1, R2
@@ -17,7 +17,7 @@
 - **Sarvam products used:** Saaras v4, Bulbul v4 Flash, Sarvam 105B, Prism, Embeddings, Document AI, Token Factory, Mayura, Dictate, Voice Agents, Content Studio (Dubbing), Managed Agents
 - **Credits spent:** about Rs 339
 - **Started:** 2026-12-25T18:15:43+05:30
-- **Last updated:** 2026-12-29T07:46:01+05:30
+- **Last updated:** 2026-12-29
 
 ## Log
 
@@ -438,3 +438,11 @@ one short line sits under the headline on every screen: "Your live voice tutor a
 - **Sarvam endpoints:** none added.
 - **Credits:** none.
 - **Tests:** `npm test` ran, 254 passed. Five are new and check these introductions (`test/intro.test.ts`). Type checks and build passed.
+
+### 2026-12-29 - a new demo to watch
+The demo linked from the front of this repository now shows the app as it is today: the whole drawing first, each part stepping forward as it is
+explained, a second try beside the first, and the live interview.
+
+- **Checked:** the new link opens without signing in, and so do the app, the setup guide and the source of the study quoted in the README.
+- **Sarvam endpoints:** none added.
+- **Credits:** none.
