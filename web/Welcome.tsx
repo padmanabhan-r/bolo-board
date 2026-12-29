@@ -90,7 +90,9 @@ export function Welcome({ me, lesson, onIn }: { me: Me; lesson: Lesson; onIn: ()
                 <br />
                 See what you left out.
               </h1>
-              <p>Ask about anything. Bolo Board draws it, then talks you through it in your language. Then you say it back in English.</p>
+              <p>
+                Your live voice tutor and interview coach.<span className="more"> Ask about anything: it draws the answer and talks you through it in your language. Then you say it back in English.</span>
+              </p>
               <div className="act">
                 {canAsk && (
                   <>

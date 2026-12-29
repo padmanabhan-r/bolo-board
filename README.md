@@ -32,8 +32,9 @@
 
 </div>
 
-**A voice tutor that draws.** Ask about anything in eleven languages, from English and Hindi to Tamil and Bengali. It draws the idea, then talks you
-through it, pointing as it goes. Then you say it back in English, and the drawing shows you what you left out.
+**A live voice tutor and interview coach that explains on screen.** Ask about anything in eleven languages, from English and Hindi to Tamil and
+Bengali. It draws the idea, then talks you through it, pointing as it goes. Then you say it back in English, and the drawing shows you what you left
+out. With an interview coming up, you can practise a live one, with an interviewer who listens and follows up.
 
 You know how a vaccine works. You have read it twice. Then somebody across the table says "explain it to me", in English, and the
 words scatter. It happens before a board exam, and it happens in a job interview with something you built yourself.
@@ -191,7 +192,7 @@ two in English and two in Hindi, that came 0.8 to 0.9 s after a typed question. 
 | An 18-second English clip, from adding it to hearing it in Hindi, on 26 December | 72 s |
 | A planned week, from the tap to seven days on the page, on 26 December | 13 s |
 
-The code has 249 automated tests. They use no key and make no paid calls.
+The code has 254 automated tests. They use no key and make no paid calls.
 
 ## Why each Sarvam product is here
 

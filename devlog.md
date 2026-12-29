@@ -2,7 +2,7 @@
 
 - **Project:** Bolo Board
 - **Event:** Sarvam Year-End Hackathon
-- **What it does:** A voice tutor that draws any subject and talks the learner through it in their own language. AI engineering is its best-prepared subject.
+- **What it does:** A live voice tutor and interview coach. It explains any subject on screen in the learner's own language, then shows what they left out when they say it back. AI engineering is its best-prepared subject.
 - **Problem:** People who understand a topic still struggle to explain it in English under interview pressure.
 - **Status:** working end to end
 - **Live app:** https://boloboard.padmanabhan.xyz
@@ -17,7 +17,7 @@
 - **Sarvam products used:** Saaras v4, Bulbul v4 Flash, Sarvam 105B, Prism, Embeddings, Document AI, Token Factory, Mayura, Dictate, Voice Agents, Content Studio (Dubbing), Managed Agents
 - **Credits spent:** about Rs 339
 - **Started:** 2026-12-25T18:15:43+05:30
-- **Last updated:** 2026-12-28T13:56:18+05:30
+- **Last updated:** 2026-12-29T07:46:01+05:30
 
 ## Log
 
@@ -426,3 +426,15 @@ scrolls along with the voice (`shared/tall.ts`, `web/BoardPanel.tsx`).
 - **Sarvam endpoints:** none added.
 - **Credits:** Rs 3.38, for the new recordings.
 - **Tests:** `npm test` ran, 249 passed. Type checks and build passed.
+
+### 2026-12-29 - says what it is, at first sight
+On a phone, the front page never said what Bolo Board is. The headline was there, and the line that explains it was hidden to save room. Now
+one short line sits under the headline on every screen: "Your live voice tutor and interview coach" (`web/Welcome.tsx`, `web/app.css`).
+
+- **Same words everywhere:** the browser tab, a search result, a shared link and the page shown without JavaScript now say it too. None of
+  them mentioned interviews before (`index.html`).
+- **Checked in a browser:** the front page at six phone widths from 320 to 430 pixels, a tablet and a laptop. The line fits on one row on every phone, and
+  the main button still shows without scrolling.
+- **Sarvam endpoints:** none added.
+- **Credits:** none.
+- **Tests:** `npm test` ran, 254 passed. Five are new and check these introductions (`test/intro.test.ts`). Type checks and build passed.
